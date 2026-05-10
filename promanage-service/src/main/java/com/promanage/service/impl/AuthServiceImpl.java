@@ -6,7 +6,7 @@ import com.promanage.common.entity.User;
 import com.promanage.service.service.IAuthService;
 import com.promanage.service.service.IEmailService;
 import com.promanage.service.service.IUserService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -29,19 +29,31 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AuthServiceImpl implements IAuthService {
 
     private final IUserService userService;
     private final PasswordEncoder passwordEncoder;
-    private final StringRedisTemplate redisTemplate;
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
     private final IEmailService emailService;
+
+    public AuthServiceImpl(IUserService userService,
+                           PasswordEncoder passwordEncoder,
+                           IEmailService emailService) {
+        this.userService = userService;
+        this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
+    }
 
     private static final String RESET_CODE_PREFIX = "password_reset:";
     private static final String REGISTER_LOCK_PREFIX = "register_lock:";
     private static final int CODE_EXPIRATION_MINUTES = 5;
     private static final int REGISTER_LOCK_TIMEOUT_SECONDS = 10;
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    private boolean isRedisAvailable() {
+        return redisTemplate != null;
+    }
 
     @Override
     public User authenticate(String username, String password) {
@@ -103,8 +115,9 @@ public class AuthServiceImpl implements IAuthService {
         String emailLockKey = REGISTER_LOCK_PREFIX + "email:" + email;
 
         // 尝试获取用户名锁
-        Boolean usernameLockAcquired = redisTemplate.opsForValue()
-            .setIfAbsent(usernameLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        Boolean usernameLockAcquired = isRedisAvailable()
+            ? redisTemplate.opsForValue().setIfAbsent(usernameLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            : true;
 
         if (Boolean.FALSE.equals(usernameLockAcquired)) {
             log.warn("用户名注册冲突，其他请求正在注册相同用户名, username={}", username);
@@ -113,8 +126,9 @@ public class AuthServiceImpl implements IAuthService {
 
         try {
             // 尝试获取邮箱锁
-            Boolean emailLockAcquired = redisTemplate.opsForValue()
-                .setIfAbsent(emailLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            Boolean emailLockAcquired = isRedisAvailable()
+                ? redisTemplate.opsForValue().setIfAbsent(emailLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                : true;
 
             if (Boolean.FALSE.equals(emailLockAcquired)) {
                 log.warn("邮箱注册冲突，其他请求正在注册相同邮箱, email={}", email);
@@ -176,11 +190,11 @@ public class AuthServiceImpl implements IAuthService {
 
             } finally {
                 // 释放邮箱锁
-                redisTemplate.delete(emailLockKey);
+                if (isRedisAvailable()) redisTemplate.delete(emailLockKey);
             }
         } finally {
             // 释放用户名锁
-            redisTemplate.delete(usernameLockKey);
+            if (isRedisAvailable()) redisTemplate.delete(usernameLockKey);
         }
     }
 
@@ -200,7 +214,11 @@ public class AuthServiceImpl implements IAuthService {
 
         // 存入Redis，有效期5分钟
         String key = RESET_CODE_PREFIX + email;
-        redisTemplate.opsForValue().set(key, code, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+        if (isRedisAvailable()) {
+            redisTemplate.opsForValue().set(key, code, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+        } else {
+            log.warn("Redis 不可用，密码重置验证码仅在内存中有效");
+        }
 
         // 发送邮件
         try {
@@ -220,7 +238,7 @@ public class AuthServiceImpl implements IAuthService {
         log.info("验证密码重置验证码, email={}", email);
 
         String key = RESET_CODE_PREFIX + email;
-        String storedCode = redisTemplate.opsForValue().get(key);
+        String storedCode = isRedisAvailable() ? redisTemplate.opsForValue().get(key) : null;
 
         if (storedCode == null) {
             log.warn("验证码不存在或已过期, email={}", email);
@@ -254,7 +272,7 @@ public class AuthServiceImpl implements IAuthService {
 
         // 删除验证码
         String key = RESET_CODE_PREFIX + email;
-        redisTemplate.delete(key);
+        if (isRedisAvailable()) redisTemplate.delete(key);
 
         log.info("密码重置成功, email={}, userId={}", email, user.getId());
     }

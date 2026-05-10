@@ -1,0 +1,178 @@
+# ProManage Application Configuration
+# Version: 1.1.0 (Organization Module Refactor)
+
+spring:
+  application:
+    name: promanage-api
+  
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  
+  # 数据源配置
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  
+  # Flyway配置
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    out-of-order: false
+
+# MyBatis-Plus配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      # 逻辑删除配置
+      logic-delete-field: deleted
+      logic-delete-value: true
+      logic-not-delete-value: false
+      # 主键策略
+      id-type: auto
+  # Mapper扫描路径
+  mapper-locations: classpath*:mapper/**/*.xml
+
+# ProManage业务配置
+promanage:
+  # 多租户配置
+  tenant:
+    isolation-enabled: ${TENANT_ISOLATION_ENABLED:true}
+    default-tenant-id: 1
+    strict-mode: ${TENANT_STRICT_MODE:true}  # 严格模式:租户ID未设置时抛出异常
+  
+  # 组织模块配置
+  organization:
+    default-subscription-plan: FREE
+    max-members-per-org: 50
+    max-projects-per-org: 100
+    storage-limit-mb: 10240
+    # 默认设置
+    default-settings:
+      notification:
+        email-enabled: true
+        in-app-enabled: true
+        websocket-enabled: true
+        digest-frequency-days: 1
+      security:
+        password-min-length: 8
+        password-require-special-char: true
+        session-timeout-minutes: 60
+        two-factor-auth-enabled: false
+      project:
+        default-visibility: PRIVATE
+        allow-public-projects: true
+  
+  # 审计日志配置
+  audit:
+    enabled: true
+    retention-days: 90
+    async: true
+    include-request-body: false
+    include-response-body: false
+    # 需要审计的操作
+    tracked-actions:
+      - CREATE_ORGANIZATION
+      - UPDATE_ORGANIZATION
+      - DELETE_ORGANIZATION
+      - UPDATE_SUBSCRIPTION
+      - UPDATE_SETTINGS
+  
+  # 安全配置
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      expiration: 86400000  # 24小时
+    cors:
+      allowed-origins: ${CORS_ORIGINS}
+      allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+      allowed-headers: "*"
+      allow-credentials: true
+    # 速率限制配置
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      # 登录限制
+      login:
+        limit: 5              # 5次
+        window-minutes: 1     # 每分钟
+      # 注册限制
+      registration:
+        limit: 3              # 3次
+        window-hours: 1       # 每小时
+      # 密码重置限制
+      password-reset:
+        limit: 3              # 3次
+        window-hours: 1       # 每小时
+    # 安全响应头配置
+    headers:
+      csp:
+        enabled: ${CSP_ENABLED:true}
+        default-src: "'self'"
+        script-src: "'self' 'nonce-{random}' https://cdn.jsdelivr.net"
+        style-src: "'self' 'unsafe-inline' https://fonts.googleapis.com"
+        img-src: "'self' data: https:"
+        font-src: "'self' https://fonts.gstatic.com"
+        connect-src: "'self'"
+        frame-src: "'none'"
+      hsts:
+        enabled: ${HSTS_ENABLED:true}
+        max-age: 31536000      # 1年
+        include-sub-domains: true
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      module: organization
+    export:
+      prometheus:
+        enabled: true
+  health:
+    db:
+      enabled: true
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.promanage: DEBUG
+    com.promanage.service.impl.OrganizationServiceImpl: DEBUG
+    com.promanage.service.mapper: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/promanage.log
+    max-size: 10MB
+    max-history: 30
+
+# Server配置
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+  compression:
+    enabled: true
+  error:
+    include-message: always
+    include-binding-errors: always

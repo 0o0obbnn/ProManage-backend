@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!--
+    Checkstyle Suppressions for ProManage Backend
+    This file suppresses specific checks for certain files or patterns
+-->
+
+<suppressions>
+    <!-- Suppress checks for generated code -->
+    <suppress checks=".*" files=".*[\\/]generated[\\/].*"/>
+    <suppress checks=".*" files=".*[\\/]target[\\/].*"/>
+
+    <!-- Suppress checks for test files (more lenient) -->
+    <suppress checks="MagicNumber" files=".*[\\/]test[\\/].*"/>
+    <suppress checks="MethodLength" files=".*[\\/]test[\\/].*"/>
+    <suppress checks="ParameterNumber" files=".*[\\/]test[\\/].*"/>
+
+    <!-- Suppress checks for Lombok generated code -->
+    <suppress checks=".*" files=".*[\\/]lombok[\\/].*"/>
+    <suppress checks="HiddenField" files=".*Builder\.java"/>
+
+    <!-- Suppress checks for specific patterns -->
+    <suppress checks="LineLength" files=".*Controller\.java" lines="1-9999"/>
+    <suppress checks="LineLength" files=".*ServiceImpl\.java" lines="1-9999"/>
+
+    <!-- Suppress specific rules for migration code -->
+    <suppress checks=".*" files=".*fix_.*\.java"/>
+</suppressions>

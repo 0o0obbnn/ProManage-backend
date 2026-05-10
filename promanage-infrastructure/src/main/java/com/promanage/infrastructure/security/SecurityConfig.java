@@ -60,18 +60,14 @@ public class SecurityConfig {
      */
     private static final String[] PUBLIC_ENDPOINTS = {
             // Authentication endpoints
-            "/api/auth/login",
-            "/api/auth/register",
-            "/api/auth/refresh-token",
-            "/api/auth/forgot-password",
-            "/api/auth/reset-password",
-
-            // Authentication endpoints (v1)
             "/api/v1/auth/login",
             "/api/v1/auth/register",
             "/api/v1/auth/refresh",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
+            "/api/v1/auth/forgot-password/send-code",
+            "/api/v1/auth/forgot-password/reset",
+            "/api/v1/auth/check-password-strength",
 
             // Public documentation
             "/api/public/**",
@@ -128,16 +124,16 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
 
                         // Specific HTTP method permissions
-                        .requestMatchers(HttpMethod.GET, "/api/documents/public/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/projects/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/documents/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/projects/public/**").permitAll()
 
                         // Admin-only endpoints
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/system/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/system/**").hasRole("ADMIN")
 
                         // Manager and Admin can access certain endpoints
-                        .requestMatchers("/api/projects/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/api/workspaces/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/api/v1/projects/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/api/v1/workspaces/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
 
                         // All other requests require authentication
                         .anyRequest().authenticated()

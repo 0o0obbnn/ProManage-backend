@@ -24,7 +24,7 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/test")
+@RequestMapping("/api/v1/test")
 @Tag(name = "测试接口", description = "系统测试和健康检查相关接口")
 public class TestController {
 

@@ -110,7 +110,7 @@ public class ProManageApplication {
                 "                                            |___/      \n" +
                 "   Project & Document Management System\n" +
                 "   Version: 1.0.0-SNAPSHOT\n" +
-                "   Spring Boot: 3.2.5\n" +
+                "   Spring Boot: 3.5.6\n" +
                 "================================================\n");
     }
 

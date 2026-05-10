@@ -46,7 +46,7 @@ class ProjectPermissionIntegrationTest {
         
         when(permissionService.isProjectMember(anyLong(), eq(100L))).thenReturn(true);
 
-        mockMvc.perform(get("/api/projects/100"))
+        mockMvc.perform(get("/api/v1/projects/100"))
                 .andExpect(status().isOk());
     }
 
@@ -55,7 +55,7 @@ class ProjectPermissionIntegrationTest {
     void whenNotMember_thenForbidden() throws Exception {
         when(permissionService.isProjectMember(anyLong(), eq(100L))).thenReturn(false);
 
-        mockMvc.perform(get("/api/projects/100"))
+        mockMvc.perform(get("/api/v1/projects/100"))
                 .andExpect(status().isForbidden());
     }
 
@@ -65,7 +65,7 @@ class ProjectPermissionIntegrationTest {
         // Even if not a member, hasRole('ADMIN') should allow access
         when(permissionService.isProjectMember(anyLong(), eq(100L))).thenReturn(false);
 
-        mockMvc.perform(get("/api/projects/100"))
+        mockMvc.perform(get("/api/v1/projects/100"))
                 .andExpect(status().isOk());
     }
 
@@ -74,7 +74,7 @@ class ProjectPermissionIntegrationTest {
     void whenNotAdmin_thenCannotDeleteProject() throws Exception {
         when(permissionService.isProjectAdmin(anyLong(), eq(100L))).thenReturn(false);
 
-        mockMvc.perform(delete("/api/projects/100").with(csrf()))
+        mockMvc.perform(delete("/api/v1/projects/100").with(csrf()))
                 .andExpect(status().isForbidden());
     }
 
@@ -83,7 +83,7 @@ class ProjectPermissionIntegrationTest {
     void whenProjectAdmin_thenCanDeleteProject() throws Exception {
         when(permissionService.isProjectAdmin(anyLong(), eq(100L))).thenReturn(true);
 
-        mockMvc.perform(delete("/api/projects/100").with(csrf()))
+        mockMvc.perform(delete("/api/v1/projects/100").with(csrf()))
                 .andExpect(status().isOk());
     }
 }

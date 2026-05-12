@@ -93,7 +93,7 @@ promanage:
   # 安全配置
   security:
     jwt:
-      secret: ${JWT_SECRET:promanage-backend-dev-jwt-secret-key-2026-do-not-use-in-production-!!}
+      secret: ${JWT_SECRET}
       expiration: 86400000  # 24小时
     cors:
       allowed-origins: ${CORS_ORIGINS}

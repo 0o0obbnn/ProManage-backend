@@ -20,7 +20,7 @@ import org.springframework.util.StringUtils;
 @Component
 public class SecurityConfigurationValidator implements ApplicationRunner {
 
-    @Value("${promanage.security.jwt.secret:}")
+    @Value("${jwt.secret:${promanage.security.jwt.secret:}}")
     private String jwtSecret;
 
     @Value("${spring.datasource.password:}")
@@ -59,9 +59,10 @@ public class SecurityConfigurationValidator implements ApplicationRunner {
 
         // 默认值检查
         String lowerSecret = jwtSecret.toLowerCase();
-        if (lowerSecret.contains("your-secret-key") || 
-            lowerSecret.contains("change-me") || 
+        if (lowerSecret.contains("your-secret-key") ||
+            lowerSecret.contains("change-me") ||
             lowerSecret.contains("promanage-secret") ||
+            lowerSecret.contains("promanage-backend-dev-jwt-secret") ||
             lowerSecret.contains("123456")) {
             log.error("JWT_SECRET 使用了不安全的默认值或常用弱密码");
             throw new IllegalStateException(

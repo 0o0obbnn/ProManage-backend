@@ -5,7 +5,7 @@ spring:
     druid:
       url: ${DB_URL:jdbc:postgresql://db.promanage.supabase.co:5432/postgres?sslmode=require}
       username: promanage
-      password: Admin19911006.
+      password: ${DB_PASSWORD}
       driver-class-name: org.postgresql.Driver
 
       # Connection Pool Configuration
@@ -135,7 +135,7 @@ mybatis-plus:
 # JWT Configuration
 # SECURITY WARNING: Never use default secrets. Set JWT_SECRET environment variable.
 jwt:
-  secret: ${JWT_SECRET:promanage-backend-dev-jwt-secret-key-2026-do-not-use-in-production-!!}
+  secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION:3600000}  # 1 hour
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}  # 24 hours
   issuer: ProManage

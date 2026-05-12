@@ -29,7 +29,7 @@ spring:
       # Monitoring and Statistics
       filters: stat,slf4j
       wall:
-        enabled: false
+        enabled: true
       stat-view-servlet:
         enabled: true
         url-pattern: /druid/*

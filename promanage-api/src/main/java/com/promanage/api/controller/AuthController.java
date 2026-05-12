@@ -325,7 +325,7 @@ public class AuthController {
      * @param response HttpServletResponse to set cache control headers
      * @return 用户信息
      */
-    @PostMapping("/me")
+    @GetMapping("/me")
     @Operation(summary = "获取当前用户信息", description = "获取当前登录用户的详细信息")
     public Result<UserResponse> getCurrentUser(Authentication authentication, HttpServletResponse responseWrapper) {
         // 设置禁止缓存的HTTP头，避免304状态码问题

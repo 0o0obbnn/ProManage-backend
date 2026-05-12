@@ -26,7 +26,7 @@ public class PasswordServiceImpl implements IPasswordService {
     private static final Pattern LOWERCASE_PATTERN = Pattern.compile("[a-z]");
     private static final Pattern UPPERCASE_PATTERN = Pattern.compile("[A-Z]");
     private static final Pattern NUMBER_PATTERN = Pattern.compile("\\d");
-    private static final Pattern SPECIAL_CHAR_PATTERN = Pattern.compile("[!@#$%^&*(),.?\":{}|<>]");
+    private static final Pattern SPECIAL_CHAR_PATTERN = Pattern.compile("[!@#$%^&*(),.?\":{}|<>\\[\\]_+\\-=;'/\\\\~`]");
 
     // 最低密码要求
     private static final int MIN_LENGTH = 6;
@@ -165,7 +165,12 @@ public class PasswordServiceImpl implements IPasswordService {
         // 检查常见弱密码
         String[] weakPasswords = {
             "password", "12345678", "qwerty123", "admin123", "Password123",
-            "abc123456", "11111111", "00000000", "password1", "123456789"
+            "abc123456", "11111111", "00000000", "password1", "123456789",
+            "iloveyou", "sunshine", "princess", "football", "charlie",
+            "access", "shadow", "master", "superman", "michael",
+            "password123", "admin", "letmein", "welcome", "monkey",
+            "dragon", "login", "qwerty", "solo", "passw0rd",
+            "starwars", "trustno1", "batman", "test"
         };
 
         String lowerPassword = password.toLowerCase();

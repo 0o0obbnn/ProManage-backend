@@ -186,7 +186,7 @@ public class SecurityConfig {
         ));
 
         // Allow all headers
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
 
         // Expose headers
         configuration.setExposedHeaders(Arrays.asList(

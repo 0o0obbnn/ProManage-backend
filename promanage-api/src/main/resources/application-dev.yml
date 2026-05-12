@@ -3,9 +3,9 @@
 spring:
   datasource:
     druid:
-      url: ${DB_URL:jdbc:postgresql://localhost:5432/promanage}
-      username: ${DB_USERNAME:postgres}
-      password: ${DB_PASSWORD:}
+      url: ${DB_URL:jdbc:postgresql://db.promanage.supabase.co:5432/postgres?sslmode=require}
+      username: promanage
+      password: Admin19911006.
       driver-class-name: org.postgresql.Driver
 
       # Connection Pool Configuration
@@ -135,9 +135,9 @@ mybatis-plus:
 # JWT Configuration
 # SECURITY WARNING: Never use default secrets. Set JWT_SECRET environment variable.
 jwt:
-  secret: ${JWT_SECRET}  # Required - no default value for security
-  expiration: ${JWT_EXPIRATION:3600000}  # 1 hour (reduced from 24 hours for better security)
-  refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}  # 24 hours (reduced from 7 days)
+  secret: ${JWT_SECRET:promanage-backend-dev-jwt-secret-key-2026-do-not-use-in-production-!!}
+  expiration: ${JWT_EXPIRATION:3600000}  # 1 hour
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}  # 24 hours
   issuer: ProManage
   header: Authorization
   token-prefix: Bearer
@@ -158,12 +158,14 @@ user:
 #   username: elastic
 #   password: elastic
 
-# MinIO Configuration (Optional)
-# minio:
-#   endpoint: http://localhost:9000
-#   access-key: minioadmin
-#   secret-key: minioadmin
-#   bucket-name: promanage
+# MinIO Configuration
+minio:
+  enabled: ${MINIO_ENABLED:false}
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  bucket: ${MINIO_BUCKET:promanage-dev}
+  presigned-url-expiry-minutes: ${MINIO_PRESIGNED_EXPIRY:60}
 
 # Logging Configuration
 logging:

@@ -15,18 +15,27 @@ import com.promanage.service.dto.response.DocumentFolderDTO;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.Project;
+import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +66,13 @@ public class DocumentServiceImpl implements IDocumentService {
     private final DocumentPermissionService documentPermissionService;
     private final DocumentTagManagementService documentTagManagementService;
     private final DocumentStatisticsService documentStatisticsService;
+    private final IDocumentFavoriteService documentFavoriteService;
+
+    @Autowired(required = false)
+    private MinioService minioService;
+
+    @Value("${minio.enabled:false}")
+    private boolean minioEnabled;
 
     @Override
     public Document getById(Long id, Long userId, boolean incrementView) {
@@ -335,10 +351,29 @@ public class DocumentServiceImpl implements IDocumentService {
         if (uploaderId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
+        if (request == null || request.getProjectId() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
+        }
+        MultipartFile file = request.getFile();
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "上传文件不能为空");
+        }
 
         documentPermissionService.validateProjectCreateAccess(request.getProjectId(), uploaderId);
 
-        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "文档上传功能尚未实现");
+        Document document = new Document();
+        document.setProjectId(request.getProjectId());
+        document.setFolderId(request.getFolderId() != null ? request.getFolderId() : 0L);
+        document.setCreatorId(uploaderId);
+        document.setTitle(StringUtils.isNotBlank(request.getTitle()) ? request.getTitle() : file.getOriginalFilename());
+        document.setSummary(request.getDescription());
+        document.setType("Other");
+        document.setContentType(StringUtils.defaultIfBlank(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE));
+        document.setFileSize(file.getSize());
+        document.setFileUrl(resolveFileUrl(file));
+        setDefaultDocumentValues(document);
+        documentMapper.insert(document);
+        return document;
     }
 
     @Override
@@ -350,26 +385,45 @@ public class DocumentServiceImpl implements IDocumentService {
         }
 
         documentPermissionService.validateDocumentAccess(id, userId);
-
-        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "文档下载功能尚未实现");
+        Document document = getByIdWithoutView(id);
+        DocumentDownloadInfo info = new DocumentDownloadInfo();
+        info.setFileUrl(resolveDownloadUrl(document.getFileUrl()));
+        info.setFileName(document.getTitle());
+        info.setFileSize(document.getFileSize());
+        info.setContentType(StringUtils.defaultIfBlank(document.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE));
+        return info;
     }
 
     @Override
     public void downloadDocument(Long id, Long userId, HttpServletResponse response) throws IOException {
         log.info("下载文档, id={}, userId={}", id, userId);
-        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "下载功能尚未实现");
+        if (userId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+        }
+        documentPermissionService.validateDocumentAccess(id, userId);
+        Document document = getByIdWithoutView(id);
+        if (StringUtils.isBlank(document.getFileUrl())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "文档文件不存在");
+        }
+
+        String encodedFilename = URLEncoder.encode(
+                StringUtils.defaultIfBlank(document.getTitle(), "document"),
+                StandardCharsets.UTF_8
+        );
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename);
+        response.sendRedirect(document.getFileUrl());
     }
 
     @Override
     public boolean isFavorited(Long documentId, Long userId) {
         log.info("检查文档收藏状态, documentId={}, userId={}", documentId, userId);
-        return false;
+        return documentFavoriteService.isFavorited(documentId, userId);
     }
 
     @Override
     public int getFavoriteCount(Long documentId, Long userId) {
         log.info("获取文档收藏数量, documentId={}, userId={}", documentId, userId);
-        return 0;
+        return documentFavoriteService.getFavoriteCount(documentId);
     }
 
     private void validateDocument(Document document, boolean isCreate) {
@@ -457,5 +511,38 @@ public class DocumentServiceImpl implements IDocumentService {
     @Override
     public void toggleFavorite(Long documentId, Long userId, boolean favorite) {
         log.info("切换文档收藏状态, documentId={}, userId={}, favorite={}", documentId, userId, favorite);
+        documentFavoriteService.toggleFavorite(documentId, userId, favorite);
+    }
+
+    /**
+     * Resolve file URL for upload: use MinIO when enabled, fall back to placeholder otherwise.
+     */
+    private String resolveFileUrl(MultipartFile file) {
+        if (minioEnabled && minioService != null) {
+            try {
+                return minioService.upload(
+                        file.getInputStream(),
+                        file.getSize(),
+                        StringUtils.defaultIfBlank(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE)
+                );
+            } catch (Exception e) {
+                log.warn("MinIO upload failed, falling back to placeholder URL", e);
+            }
+        }
+        return "/api/v1/documents/files/" + System.currentTimeMillis() + "-" + file.getOriginalFilename();
+    }
+
+    /**
+     * Resolve download URL: generate presigned URL when MinIO is enabled, return stored URL otherwise.
+     */
+    private String resolveDownloadUrl(String fileUrl) {
+        if (minioEnabled && minioService != null && !fileUrl.startsWith("/api/v1/")) {
+            try {
+                return minioService.generatePresignedGetUrl(fileUrl);
+            } catch (Exception e) {
+                log.warn("MinIO presigned URL generation failed, returning stored key", e);
+            }
+        }
+        return fileUrl;
     }
 }

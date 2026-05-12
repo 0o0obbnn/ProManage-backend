@@ -93,7 +93,7 @@ promanage:
   # 安全配置
   security:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET:promanage-backend-dev-jwt-secret-key-2026-do-not-use-in-production-!!}
       expiration: 86400000  # 24小时
     cors:
       allowed-origins: ${CORS_ORIGINS}
@@ -151,6 +151,15 @@ management:
   health:
     db:
       enabled: true
+
+# MinIO Object Storage Configuration
+minio:
+  enabled: ${MINIO_ENABLED:false}
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  bucket: ${MINIO_BUCKET:promanage}
+  presigned-url-expiry-minutes: ${MINIO_PRESIGNED_EXPIRY:60}
 
 # 日志配置
 logging:

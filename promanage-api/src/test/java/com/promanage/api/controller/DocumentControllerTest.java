@@ -4,8 +4,12 @@ import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.CommentMapper;
+import com.promanage.service.mapper.DocumentAttachmentMapper;
 import com.promanage.service.service.IDocumentFolderService;
+import com.promanage.service.service.IDocumentRelationService;
 import com.promanage.service.service.IDocumentService;
+import com.promanage.service.service.IDocumentVersionService;
+import com.promanage.service.service.IPermissionService;
 import com.promanage.service.service.ITagService;
 import com.promanage.service.service.IUserService;
 import org.junit.jupiter.api.AfterEach;
@@ -46,7 +50,15 @@ class DocumentControllerTest {
     @Mock
     private CommentMapper commentMapper;
     @Mock
+    private DocumentAttachmentMapper documentAttachmentMapper;
+    @Mock
     private ITagService tagService;
+    @Mock
+    private IDocumentRelationService documentRelationService;
+    @Mock
+    private IDocumentVersionService documentVersionService;
+    @Mock
+    private IPermissionService permissionService;
 
     @InjectMocks
     private DocumentController documentController;

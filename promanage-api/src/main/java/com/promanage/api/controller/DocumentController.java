@@ -1,9 +1,13 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.dto.request.CreateDocumentFolderRequest;
+import com.promanage.api.dto.request.CreateDocumentRelationRequest;
 import com.promanage.api.dto.request.UpdateDocumentFolderRequest;
+import com.promanage.api.dto.response.DocumentAttachmentResponse;
+import com.promanage.api.dto.response.DocumentDownloadInfoResponse;
 import com.promanage.api.dto.response.DocumentDetailResponse;
 import com.promanage.api.dto.response.DocumentFolderResponse;
+import com.promanage.api.dto.response.DocumentRelationResponse;
 import com.promanage.api.dto.response.DocumentResponse;
 import com.promanage.api.dto.response.DocumentStatistics;
 import com.promanage.api.dto.response.DocumentUserSummary;
@@ -16,13 +20,18 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.request.CreateDocumentRequest;
+import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
+import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentAttachment;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.mapper.CommentMapper;
+import com.promanage.service.mapper.DocumentAttachmentMapper;
 import com.promanage.service.service.IDocumentFolderService;
+import com.promanage.service.service.IDocumentRelationService;
 import com.promanage.service.service.IDocumentService;
 import com.promanage.service.service.IDocumentVersionService;
 import com.promanage.service.service.IPermissionService;
@@ -56,6 +65,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 文档管理控制器。
@@ -72,8 +82,10 @@ public class DocumentController {
     private final IDocumentService documentService;
     private final IDocumentVersionService documentVersionService;
     private final IDocumentFolderService documentFolderService;
+    private final IDocumentRelationService documentRelationService;
     private final IUserService userService;
     private final CommentMapper commentMapper;
+    private final DocumentAttachmentMapper documentAttachmentMapper;
     private final ITagService tagService;
     private final IPermissionService permissionService;
 
@@ -109,6 +121,79 @@ public class DocumentController {
 
         log.info("获取文档详情成功, documentId={}", documentId);
         return Result.success(response);
+    }
+
+    @PostMapping("/projects/{projectId}/documents/upload")
+    @Operation(summary = "上传文档文件", description = "上传文档文件并创建文档记录")
+    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    public ResponseEntity<Result<DocumentDetailResponse>> uploadDocument(
+            @PathVariable Long projectId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(name = "title", required = false) String title,
+            @RequestParam(name = "description", required = false) String description,
+            @RequestParam(name = "folder_id", required = false) Long folderId
+    ) throws java.io.IOException {
+        Long currentUserId = currentUserId();
+        DocumentUploadRequest request = new DocumentUploadRequest();
+        request.setFile(file);
+        request.setProjectId(projectId);
+        request.setTitle(title);
+        request.setDescription(description);
+        request.setFolderId(folderId);
+        Document document = documentService.upload(request, currentUserId);
+        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(document);
+        populateDetailResponse(response, document, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(response));
+    }
+
+    @GetMapping("/documents/{documentId}/download-info")
+    @Operation(summary = "获取文档下载信息", description = "返回文档下载地址和元数据")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<DocumentDownloadInfoResponse> getDownloadInfo(@PathVariable Long documentId) {
+        Long currentUserId = currentUserId();
+        DocumentDownloadInfo info = documentService.getDownloadInfo(documentId, currentUserId);
+        return Result.success(DocumentDownloadInfoResponse.from(info));
+    }
+
+    @GetMapping("/documents/{documentId}/download")
+    @Operation(summary = "下载文档", description = "下载或跳转到文档文件地址")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public void downloadDocument(@PathVariable Long documentId, jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        Long currentUserId = currentUserId();
+        documentService.downloadDocument(documentId, currentUserId, response);
+    }
+
+    @GetMapping("/documents/{documentId}/relations")
+    @Operation(summary = "获取文档关联", description = "基于标签返回关联文档")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<List<DocumentRelationResponse>> listRelations(@PathVariable Long documentId,
+                                                                @RequestParam(name = "limit", defaultValue = "10") Integer limit) {
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+        List<DocumentRelationResponse> relations = documentRelationService.findRelatedByTags(documentId, Math.max(1, limit)).stream()
+                .map(related -> DocumentRelationResponse.builder()
+                        .targetDocument(DocumentResponse.fromEntity(related))
+                        .relationType("RELATED")
+                        .description("基于共享标签推荐")
+                        .build())
+                .collect(Collectors.toList());
+        return Result.success(relations);
+    }
+
+    @PostMapping("/documents/{documentId}/relations")
+    @Operation(summary = "创建文档关联", description = "校验并返回关联关系结果")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public ResponseEntity<Result<DocumentRelationResponse>> createRelation(@PathVariable Long documentId,
+                                                                           @Valid @RequestBody CreateDocumentRelationRequest request) {
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+        Document target = documentService.getById(request.getTargetDocumentId(), currentUserId, false);
+        DocumentRelationResponse relation = DocumentRelationResponse.builder()
+                .targetDocument(DocumentResponse.fromEntity(target))
+                .relationType(request.getRelationType())
+                .description(request.getDescription())
+                .build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(relation));
     }
 
     @PutMapping("/documents/{documentId}")
@@ -520,6 +605,71 @@ public class DocumentController {
         DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
         populateDetailResponse(response, restored, currentUserId);
         return ResponseEntity.ok(Result.success(response));
+    }
+
+    @GetMapping("/documents/{documentId}/attachments")
+    @Operation(summary = "获取文档附件列表", description = "获取指定文档的所有附件")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<List<DocumentAttachmentResponse>> listAttachments(@PathVariable Long documentId) {
+        log.info("获取文档附件列表请求, documentId={}", documentId);
+
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+
+        com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<DocumentAttachment> wrapper =
+                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+        wrapper.eq("document_id", documentId)
+               .eq("deleted", false)
+               .orderByDesc("create_time");
+        List<DocumentAttachment> attachments = documentAttachmentMapper.selectList(wrapper);
+
+        List<DocumentAttachmentResponse> responses = attachments.stream()
+                .map(this::toAttachmentResponse)
+                .collect(Collectors.toList());
+
+        log.info("获取文档附件列表成功, documentId={}, count={}", documentId, responses.size());
+        return Result.success(responses);
+    }
+
+    @PostMapping("/documents/{documentId}/attachments")
+    @Operation(summary = "上传文档附件", description = "为指定文档上传附件文件")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public ResponseEntity<Result<DocumentAttachmentResponse>> uploadAttachment(
+            @PathVariable Long documentId,
+            @RequestParam("file") MultipartFile file) throws java.io.IOException {
+        log.info("上传文档附件请求, documentId={}, fileName={}", documentId, file.getOriginalFilename());
+
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+
+        DocumentAttachment attachment = new DocumentAttachment();
+        attachment.setDocumentId(documentId);
+        attachment.setFileName(file.getOriginalFilename());
+        attachment.setFilePath("/uploads/" + documentId + "/" + file.getOriginalFilename());
+        attachment.setFileSize(file.getSize());
+        attachment.setMimeType(file.getContentType());
+        attachment.setUploaderId(currentUserId);
+        attachment.setCreatorId(currentUserId);
+        attachment.setUpdaterId(currentUserId);
+
+        documentAttachmentMapper.insert(attachment);
+
+        DocumentAttachmentResponse response = toAttachmentResponse(attachment);
+
+        log.info("上传文档附件成功, documentId={}, attachmentId={}", documentId, attachment.getId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(response));
+    }
+
+    private DocumentAttachmentResponse toAttachmentResponse(DocumentAttachment attachment) {
+        return DocumentAttachmentResponse.builder()
+                .id(attachment.getId())
+                .filename(attachment.getFileName())
+                .originalName(attachment.getFileName())
+                .url(attachment.getFilePath())
+                .fileSize(attachment.getFileSize())
+                .contentType(attachment.getMimeType())
+                .uploadedAt(attachment.getCreateTime())
+                .build();
     }
 
     private Long currentUserId() {

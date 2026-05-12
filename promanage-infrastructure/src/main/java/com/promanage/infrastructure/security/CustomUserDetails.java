@@ -18,20 +18,41 @@ public class CustomUserDetails implements UserDetails {
     private final String password;
     private final Long organizationId;
     private final boolean isActive;
+    private final boolean locked;
     private final Collection<? extends GrantedAuthority> authorities;
 
-    public CustomUserDetails(Long id, String username, String password, Long organizationId, boolean isActive, Collection<? extends GrantedAuthority> authorities) {
+    public CustomUserDetails(Long id, String username, String password, Long organizationId, boolean isActive, boolean locked, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.username = username;
         this.password = password;
         this.organizationId = organizationId;
         this.isActive = isActive;
+        this.locked = locked;
         this.authorities = authorities;
     }
 
+    /**
+     * Create a CustomUserDetails with explicit authorities (roles + permissions).
+     * This is the preferred factory method - call it with authorities loaded from the database.
+     */
+    public static CustomUserDetails create(User user, Collection<? extends GrantedAuthority> authorities) {
+        return new CustomUserDetails(
+                user.getId(),
+                user.getUsername(),
+                user.getPassword(),
+                user.getOrganizationId(),
+                user.getStatus() != null && user.getStatus() == 1,
+                user.getStatus() != null && user.getStatus() == 2,
+                authorities
+        );
+    }
+
+    /**
+     * @deprecated Use {@link #create(User, Collection)} instead, passing real authorities loaded from the database.
+     *             This fallback always grants ROLE_USER which is incorrect for admin/manager users.
+     */
+    @Deprecated
     public static CustomUserDetails create(User user) {
-        // In a real application, you would fetch user's roles/authorities from the database.
-        // For now, we'll grant a simple 'ROLE_USER'.
         List<GrantedAuthority> authorities = Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
 
         return new CustomUserDetails(
@@ -40,6 +61,7 @@ public class CustomUserDetails implements UserDetails {
                 user.getPassword(),
                 user.getOrganizationId(),
                 user.getStatus() != null && user.getStatus() == 1, // status 1 = active
+                user.getStatus() != null && user.getStatus() == 2, // status 2 = locked
                 authorities
         );
     }
@@ -74,7 +96,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return !locked;
     }
 
     @Override

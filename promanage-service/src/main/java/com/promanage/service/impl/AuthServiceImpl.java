@@ -72,8 +72,8 @@ public class AuthServiceImpl implements IAuthService {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
         }
 
-        // 检查用户状态
-        if (user.getStatus() == null || user.getStatus() != 0) {
+        // 检查用户状态 (1=启用, 0=禁用, 2=锁定)
+        if (user.getStatus() == null || user.getStatus() != 1) {
             log.warn("用户状态异常, username={}, status={}", username, user.getStatus());
             String message = "账户已被禁用";
             if (user.getStatus() != null && user.getStatus() == 2) {
@@ -155,7 +155,7 @@ public class AuthServiceImpl implements IAuthService {
                 user.setEmail(email);
                 user.setPhone(phone);
                 user.setRealName(realName);
-                user.setStatus(0);  // 0-正常
+                user.setStatus(1);  // 1-启用
                 user.setDeleted(false);
 
                 // 调用 userService.register 创建用户并分配默认角色
@@ -267,8 +267,8 @@ public class AuthServiceImpl implements IAuthService {
             throw new BusinessException(ResultCode.NOT_FOUND, "用户不存在");
         }
 
-        // 重置密码 (使用resetPassword方法，不需要验证旧密码)
-        userService.resetPassword(user.getId(), newPassword);
+        // 重置密码 (使用验证码重置方法，不需要当前用户登录)
+        userService.resetPasswordByVerification(user.getId(), newPassword);
 
         // 删除验证码
         String key = RESET_CODE_PREFIX + email;

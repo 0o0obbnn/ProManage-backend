@@ -38,6 +38,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.promanage.infrastructure.security.CustomUserDetails;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -76,10 +78,47 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new UsernameNotFoundException("User not found with username: " + username);
         }
 
-        // [FIX] Load user's authorities (roles and permissions)
-        this.getUserPermissions(user.getId());
+        // Load user's roles and permissions from the database
+        List<GrantedAuthority> authorities = loadUserAuthorities(user.getId());
 
-        return CustomUserDetails.create(user);
+        return CustomUserDetails.create(user, authorities);
+    }
+
+    /**
+     * Build GrantedAuthority list from user's roles and permissions.
+     * Roles are prefixed with "ROLE_" (Spring Security convention).
+     * Permissions are added as-is by their code (e.g., "document:create").
+     */
+    private List<GrantedAuthority> loadUserAuthorities(Long userId) {
+        List<GrantedAuthority> authorities = new ArrayList<>();
+
+        // Load roles
+        List<Role> roles = getUserRoles(userId);
+        if (roles.isEmpty()) {
+            // Fallback: no roles assigned, grant ROLE_USER
+            authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+            return authorities;
+        }
+
+        for (Role role : roles) {
+            String roleCode = role.getRoleCode();
+            if (roleCode != null && !roleCode.isBlank()) {
+                // Add ROLE_ prefix if the code doesn't already have it
+                String authority = roleCode.startsWith("ROLE_") ? roleCode : "ROLE_" + roleCode;
+                authorities.add(new SimpleGrantedAuthority(authority));
+            }
+        }
+
+        // Load permissions
+        List<Permission> permissions = getUserPermissions(userId);
+        for (Permission permission : permissions) {
+            String permCode = permission.getPermissionCode();
+            if (permCode != null && !permCode.isBlank()) {
+                authorities.add(new SimpleGrantedAuthority(permCode));
+            }
+        }
+
+        return authorities;
     }
 
     @Override
@@ -241,7 +280,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
         // 设置默认值
         if (user.getStatus() == null) {
-            user.setStatus(0); // 默认正常状态
+            user.setStatus(1); // 默认启用状态
         }
 
         // 保存用户
@@ -435,6 +474,27 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         userMapper.updateById(user);
 
         log.info("重置密码成功, userId={}", id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "users:id", key = "#id")
+    public void resetPasswordByVerification(Long id, String newPassword) {
+        log.info("通过验证码重置密码, userId={}", id);
+
+        // 参数验证
+        if (StringUtils.isBlank(newPassword)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
+        }
+
+        // 检查用户是否存在
+        User user = getByIdWithoutPermissionCheck(id);
+
+        // 加密新密码并保存
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userMapper.updateById(user);
+
+        log.info("通过验证码重置密码成功, userId={}", id);
     }
 
     @Override

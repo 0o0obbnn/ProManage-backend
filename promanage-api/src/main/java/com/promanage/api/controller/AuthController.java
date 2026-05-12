@@ -282,6 +282,12 @@ public class AuthController {
             return Result.error(401, "用户不存在");
         }
 
+        // 检查用户状态 - 拒绝禁用或锁定的用户刷新令牌
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            log.warn("用户状态异常, username={}, status={}", username, user.getStatus());
+            return Result.error(401, "账户已被禁用或锁定");
+        }
+
         // 获取用户角色
         List<Role> roles = userService.getUserRoles(user.getId());
 

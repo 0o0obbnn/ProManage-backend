@@ -5,9 +5,10 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.service.IProjectService;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Project;
+import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.service.IPermissionService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,11 +26,21 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class DocumentPermissionService {
 
     private final IProjectService projectService;
     private final IPermissionService permissionService;
+    private final DocumentMapper documentMapper;
+
+    public DocumentPermissionService(
+            IProjectService projectService,
+            IPermissionService permissionService,
+            @Lazy DocumentMapper documentMapper
+    ) {
+        this.projectService = projectService;
+        this.permissionService = permissionService;
+        this.documentMapper = documentMapper;
+    }
 
     /**
      * 验证文档访问权限
@@ -215,8 +226,9 @@ public class DocumentPermissionService {
      * 注意：此方法仅为权限验证服务内部使用
      */
     private Document getDocumentWithoutView(Long id) {
-        // 这个方法需要依赖 DocumentMapper 或 DocumentService
-        // 为避免循环依赖，这里抛出异常，实际使用时应该通过构造函数注入依赖
-        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "权限服务内部错误：需要注入文档数据访问层");
+        if (id == null) {
+            return null;
+        }
+        return documentMapper.selectById(id);
     }
 }

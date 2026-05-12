@@ -14,10 +14,14 @@ import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.service.entity.ChangeRequestImpact;
 import com.promanage.service.entity.Project;
+import com.promanage.service.entity.Task;
+import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
 import com.promanage.service.mapper.ChangeRequestImpactMapper;
 import com.promanage.service.mapper.CommentMapper;
+import com.promanage.service.mapper.TaskMapper;
+import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.service.IChangeRequestService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.service.IPermissionService;
@@ -27,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -51,6 +56,8 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     private final CommentMapper commentMapper;
     private final IProjectService projectService;
     private final IPermissionService permissionService;
+    private final TaskMapper taskMapper;
+    private final DocumentMapper documentMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -795,34 +802,54 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     /**
-     * 执行基础影响分析（简化版）
+     * 执行基础影响分析（基于项目中的实际任务和文档）
      */
     private List<ChangeRequestImpact> performBasicImpactAnalysis(ChangeRequest changeRequest) {
-        // 这里应该调用更复杂的智能分析算法
-        // 目前返回一些基础的影响分析结果
+        List<ChangeRequestImpact> impacts = new ArrayList<>();
+        Long projectId = changeRequest.getProjectId();
 
-        ChangeRequestImpact impact1 = new ChangeRequestImpact();
-        impact1.setEntityType("DOCUMENT");
-        impact1.setEntityTitle("项目文档");
-        impact1.setImpactDescription("可能需要更新相关文档");
-        impact1.setImpactLevel("MEDIUM");
-        impact1.setConfidenceScore(0.85);
-        impact1.setIsVerified(false);
-        impact1.setAnalysisVersion("v1.0");
-        impact1.setAnalysisDetails("{\"type\": \"document_update\", \"effort\": 4}");
-        impact1.setIsValid(true);
+        // Query tasks in the same project
+        LambdaQueryWrapper<Task> taskWrapper = new LambdaQueryWrapper<Task>()
+                .eq(Task::getProjectId, projectId)
+                .eq(Task::getDeleted, false);
+        List<Task> tasks = taskMapper.selectList(taskWrapper);
 
-        ChangeRequestImpact impact2 = new ChangeRequestImpact();
-        impact2.setEntityType("TASK");
-        impact2.setEntityTitle("项目任务");
-        impact2.setImpactDescription("可能影响相关任务的执行");
-        impact2.setImpactLevel("HIGH");
-        impact2.setConfidenceScore(0.75);
-        impact2.setIsVerified(false);
-        impact2.setAnalysisVersion("v1.0");
-        impact2.setAnalysisDetails("{\"type\": \"task_dependency\", \"effort\": 8}");
-        impact2.setIsValid(true);
+        for (Task task : tasks) {
+            ChangeRequestImpact impact = new ChangeRequestImpact();
+            impact.setEntityType("TASK");
+            impact.setEntityId(task.getId());
+            impact.setEntityTitle(task.getTitle());
+            impact.setImpactDescription("变更可能影响此任务的执行");
+            impact.setImpactLevel("MEDIUM");
+            impact.setConfidenceScore(0.7);
+            impact.setIsVerified(false);
+            impact.setAnalysisVersion("v1.0");
+            impact.setAnalysisDetails("{\"type\": \"task_dependency\"}");
+            impact.setIsValid(true);
+            impacts.add(impact);
+        }
 
-        return List.of(impact1, impact2);
+        // Query documents in the same project
+        LambdaQueryWrapper<Document> docWrapper = new LambdaQueryWrapper<Document>()
+                .eq(Document::getProjectId, projectId)
+                .eq(Document::getDeleted, false);
+        List<Document> documents = documentMapper.selectList(docWrapper);
+
+        for (Document doc : documents) {
+            ChangeRequestImpact impact = new ChangeRequestImpact();
+            impact.setEntityType("DOCUMENT");
+            impact.setEntityId(doc.getId());
+            impact.setEntityTitle(doc.getTitle());
+            impact.setImpactDescription("变更可能需要更新此文档");
+            impact.setImpactLevel("MEDIUM");
+            impact.setConfidenceScore(0.7);
+            impact.setIsVerified(false);
+            impact.setAnalysisVersion("v1.0");
+            impact.setAnalysisDetails("{\"type\": \"document_update\"}");
+            impact.setIsValid(true);
+            impacts.add(impact);
+        }
+
+        return impacts;
     }
 }

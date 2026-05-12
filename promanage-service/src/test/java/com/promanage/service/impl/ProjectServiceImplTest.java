@@ -193,4 +193,94 @@ class ProjectServiceImplTest {
         assertThat(dto.getRoleCode()).isEqualTo("PROJECT_DEV");
         assertThat(dto.getUsername()).isEqualTo("jdoe");
     }
+
+    @Test
+    void shouldUpdateMemberRole_whenValidRequest() {
+        Long projectId = 100L;
+        Long targetUserId = 55L;
+        Long roleId = 9L;
+        Long operatorId = 30L;
+
+        Project project = new Project();
+        project.setId(projectId);
+        project.setOrganizationId(1L);
+
+        ProjectMember member = new ProjectMember();
+        member.setId(1L);
+        member.setProjectId(projectId);
+        member.setUserId(targetUserId);
+        member.setRoleId(7L);
+        member.setStatus(1);
+        member.setDeleted(false);
+
+        User user = new User();
+        user.setId(targetUserId);
+        user.setUsername("jdoe");
+        user.setRealName("John Doe");
+        user.setEmail("john@example.com");
+
+        Role role = new Role();
+        role.setId(roleId);
+        role.setRoleName("Tester");
+        role.setRoleCode("PROJECT_TESTER");
+
+        given(permissionService.isSuperAdmin(operatorId)).willReturn(false);
+        given(permissionService.isProjectAdmin(operatorId, projectId)).willReturn(true);
+        given(projectMapper.selectById(projectId)).willReturn(project);
+        given(roleService.getById(roleId)).willReturn(role);
+        given(projectMemberMapper.selectOne(any())).willReturn(member);
+        given(userService.getById(targetUserId)).willReturn(user);
+
+        ProjectMemberDTO result = projectService.updateProjectMemberRole(projectId, targetUserId, roleId, operatorId);
+
+        assertThat(result.getUserId()).isEqualTo(targetUserId);
+        assertThat(result.getRoleId()).isEqualTo(roleId);
+        assertThat(result.getRoleCode()).isEqualTo("PROJECT_TESTER");
+        verify(projectMemberMapper).updateById(member);
+        verify(projectActivityService).recordActivity(projectId, operatorId, "MEMBER_ROLE_UPDATED", "更新项目成员角色");
+    }
+
+    @Test
+    void shouldReturn404_whenMemberNotFound() {
+        Long projectId = 100L;
+        Long targetUserId = 55L;
+        Long roleId = 9L;
+        Long operatorId = 30L;
+
+        Project project = new Project();
+        project.setId(projectId);
+        project.setOrganizationId(1L);
+
+        given(permissionService.isSuperAdmin(operatorId)).willReturn(false);
+        given(permissionService.isProjectAdmin(operatorId, projectId)).willReturn(true);
+        given(projectMapper.selectById(projectId)).willReturn(project);
+        given(roleService.getById(roleId)).willReturn(new Role());
+        given(projectMemberMapper.selectOne(any())).willReturn(null);
+
+        assertThatThrownBy(() -> projectService.updateProjectMemberRole(projectId, targetUserId, roleId, operatorId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code")
+                .isEqualTo(404);
+    }
+
+    @Test
+    void shouldReturn403_whenNoPermission() {
+        Long projectId = 100L;
+        Long targetUserId = 55L;
+        Long roleId = 9L;
+        Long operatorId = 30L;
+
+        Project project = new Project();
+        project.setId(projectId);
+        project.setOrganizationId(1L);
+
+        given(permissionService.isSuperAdmin(operatorId)).willReturn(false);
+        given(permissionService.isProjectAdmin(operatorId, projectId)).willReturn(false);
+        given(permissionService.isOrganizationAdmin(operatorId, 1L)).willReturn(false);
+        given(projectMapper.selectById(projectId)).willReturn(project);
+
+        assertThatThrownBy(() -> projectService.updateProjectMemberRole(projectId, targetUserId, roleId, operatorId))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("无权操作该项目");
+    }
 }

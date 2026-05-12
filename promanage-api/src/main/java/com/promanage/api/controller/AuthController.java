@@ -1,6 +1,7 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.dto.request.LoginRequest;
+import com.promanage.api.dto.request.RefreshTokenRequest;
 import com.promanage.api.dto.request.RegisterRequest;
 import com.promanage.api.dto.request.ResetPasswordRequest;
 import com.promanage.api.dto.request.SendResetCodeRequest;
@@ -251,8 +252,9 @@ public class AuthController {
      */
     @PostMapping("/refresh")
     @Operation(summary = "刷新令牌", description = "使用刷新令牌获取新的访问令牌")
-    public Result<LoginResponse> refresh(@RequestBody String refreshToken) {
+    public Result<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest refreshTokenRequest) {
         log.info("刷新令牌请求");
+        String refreshToken = refreshTokenRequest.refreshToken();
 
         // 检查刷新令牌是否在黑名单中
         if (tokenBlacklistService.isBlacklisted(refreshToken)) {
@@ -317,7 +319,7 @@ public class AuthController {
      * @param response HttpServletResponse to set cache control headers
      * @return 用户信息
      */
-    @GetMapping("/me")
+    @PostMapping("/me")
     @Operation(summary = "获取当前用户信息", description = "获取当前登录用户的详细信息")
     public Result<UserResponse> getCurrentUser(Authentication authentication, HttpServletResponse responseWrapper) {
         // 设置禁止缓存的HTTP头，避免304状态码问题

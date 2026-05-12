@@ -37,6 +37,9 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     private static final int DOC_STATUS_PUBLISHED = 2;
     private static final int DOC_STATUS_ARCHIVED = 3;
 
+    /** Test case status constants */
+    private static final int TESTCASE_STATUS_PASSED = 3;
+
     /** Document types */
     private static final String[] DOC_TYPES = {"PRD", "Design", "API", "Test", "Other"};
 
@@ -132,7 +135,7 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         long total = countTestCases(projectId);
         // Reusability rate = passed test cases / total test cases
         // A passed test case (status=3) is considered "reusable" as it has been validated
-        long passedCount = countTestCasesByStatus(projectId, 3);
+        long passedCount = countTestCasesByStatus(projectId, TESTCASE_STATUS_PASSED);
         double reusableRate = total == 0 ? 0.0 : (double) passedCount / total;
 
         // Round to 2 decimal places for clean output
@@ -145,6 +148,7 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     }
 
     // --- Count helpers ---
+    // TODO: Consider replacing per-status loops with GROUP BY queries for performance
 
     private long countDocuments(Long projectId) {
         LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();

@@ -38,6 +38,8 @@ public interface IProjectService extends IService<Project> {
 
     ProjectMemberDTO addProjectMember(Long projectId, Long userId, Long roleId, Long operatorId);
 
+    ProjectMemberDTO updateProjectMemberRole(Long projectId, Long userId, Long roleId, Long operatorId);
+
     void removeProjectMember(Long projectId, Long userId, Long operatorId);
 
     void archive(Long projectId, Long operatorId);

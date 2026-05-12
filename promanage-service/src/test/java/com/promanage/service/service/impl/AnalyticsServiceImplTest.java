@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.TestCaseMapper;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -121,8 +120,18 @@ class AnalyticsServiceImplTest {
             assertThat(stats).containsKey("by_status");
             assertThat(stats).containsKey("by_type");
             assertThat(stats.get("total")).isEqualTo(10L);
-            assertThat(stats.get("by_status")).isInstanceOf(Map.class);
-            assertThat(stats.get("by_type")).isInstanceOf(Map.class);
+
+            // Verify by_status map contains all expected status keys with correct types
+            @SuppressWarnings("unchecked")
+            Map<String, Object> byStatus = (Map<String, Object>) stats.get("by_status");
+            assertThat(byStatus).containsKeys("draft", "review", "published", "archived");
+            assertThat(byStatus.values()).allMatch(v -> v instanceof Long);
+
+            // Verify by_type map contains all expected type keys with correct types
+            @SuppressWarnings("unchecked")
+            Map<String, Object> byType = (Map<String, Object>) stats.get("by_type");
+            assertThat(byType).containsKeys("prd", "design", "api", "test", "other");
+            assertThat(byType.values()).allMatch(v -> v instanceof Long);
         }
 
         @Test

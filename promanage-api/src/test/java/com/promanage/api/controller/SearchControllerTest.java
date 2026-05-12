@@ -37,7 +37,7 @@ class SearchControllerTest {
                 ), 
                 2L, 1, 20
         );
-        when(searchService.globalSearch(anyString(), anyString(), any(), anyInt(), anyInt()))
+        when(searchService.globalSearch(anyString(), anyString(), org.mockito.ArgumentMatchers.<String>isNull(), anyInt(), anyInt()))
                 .thenReturn(searchResult);
 
         // When & Then
@@ -64,7 +64,7 @@ class SearchControllerTest {
                 ), 
                 1L, 1, 20
         );
-        when(searchService.globalSearch(anyString(), anyString(), eq(1L), anyInt(), anyInt()))
+        when(searchService.globalSearch(anyString(), anyString(), eq("1"), anyInt(), anyInt()))
                 .thenReturn(searchResult);
 
         // When & Then
@@ -83,12 +83,16 @@ class SearchControllerTest {
     @Test
     void getSearchSuggestions_withValidKeyword_shouldReturnSuggestions() throws Exception {
         // Given
-        List<String> suggestions = Arrays.asList("Test Document", "Test Project", "Test Task");
-        when(searchService.getSearchSuggestions(anyString())).thenReturn(suggestions);
+        List<com.promanage.service.dto.response.SearchSuggestionResponse> suggestions = Arrays.asList(
+                new com.promanage.service.dto.response.SearchSuggestionResponse("Test Document", "document", 1.0d, null),
+                new com.promanage.service.dto.response.SearchSuggestionResponse("Test Project", "project", 0.9d, null),
+                new com.promanage.service.dto.response.SearchSuggestionResponse("Test Task", "task", 0.8d, null)
+        );
+        when(searchService.getSearchSuggestions(anyString(), any(), any(), anyInt())).thenReturn(suggestions);
 
         // When & Then
-        mockMvc.perform(get("/api/v1/search/suggest")
-                .param("q", "test")
+        mockMvc.perform(get("/api/v1/search/suggestions")
+                .param("prefix", "test")
                 .param("limit", "10")
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -213,7 +217,7 @@ class SearchControllerTest {
         PageResult<ISearchService.SearchResult> searchResult = PageResult.of(
                 Collections.emptyList(), 0L, 1, 20
         );
-        when(searchService.globalSearch(anyString(), anyString(), any(), anyInt(), anyInt()))
+        when(searchService.globalSearch(anyString(), anyString(), org.mockito.ArgumentMatchers.<String>isNull(), anyInt(), anyInt()))
                 .thenReturn(searchResult);
 
         // When & Then

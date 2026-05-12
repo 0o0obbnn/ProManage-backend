@@ -421,6 +421,42 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public ProjectMemberDTO updateProjectMemberRole(Long projectId, Long userId, Long roleId, Long operatorId) {
+        Long actorId = Optional.ofNullable(operatorId)
+                .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
+        if (actorId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+        }
+        if (roleId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "角色ID不能为空");
+        }
+
+        ensureProjectWritable(projectId, actorId);
+
+        Role role = roleService.getById(roleId);
+        if (role == null || role.getDeleted()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
+        }
+
+        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ProjectMember::getProjectId, projectId)
+               .eq(ProjectMember::getUserId, userId);
+        ProjectMember member = projectMemberMapper.selectOne(wrapper);
+        if (member == null || member.getDeleted()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "项目成员不存在");
+        }
+
+        member.setRoleId(roleId);
+        member.setUpdaterId(actorId);
+        member.setUpdateTime(LocalDateTime.now());
+        projectMemberMapper.updateById(member);
+
+        projectActivityService.recordActivity(projectId, actorId, "MEMBER_ROLE_UPDATED", "更新项目成员角色");
+        return toMemberDto(member);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void removeProjectMember(Long projectId, Long userId, Long operatorId) {
         Long actorId = Optional.ofNullable(operatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));

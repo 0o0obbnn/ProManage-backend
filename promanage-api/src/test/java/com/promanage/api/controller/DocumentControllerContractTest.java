@@ -6,7 +6,7 @@ import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentAttachment;
 import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.mapper.DocumentAttachmentMapper;
+import com.promanage.service.service.IDocumentAttachmentService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentRelationService;
 import com.promanage.service.service.IDocumentService;
@@ -60,7 +60,7 @@ class DocumentControllerContractTest {
     @Mock
     private IDocumentRelationService documentRelationService;
     @Mock
-    private DocumentAttachmentMapper documentAttachmentMapper;
+    private IDocumentAttachmentService documentAttachmentService;
 
     @InjectMocks
     private DocumentController documentController;
@@ -192,7 +192,7 @@ class DocumentControllerContractTest {
         attachment.setFileSize(204800L);
         attachment.setMimeType("application/pdf");
         attachment.setUploaderId(99L);
-        when(documentAttachmentMapper.selectList(any(com.baomidou.mybatisplus.core.conditions.query.QueryWrapper.class)))
+        when(documentAttachmentService.listAttachments(200L))
                 .thenReturn(List.of(attachment));
 
         try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
@@ -215,7 +215,17 @@ class DocumentControllerContractTest {
         document.setProjectId(10L);
         document.setTitle("上传附件的文档");
         when(documentService.getById(300L, 99L, false)).thenReturn(document);
-        when(documentAttachmentMapper.insert(any(DocumentAttachment.class))).thenReturn(1);
+
+        DocumentAttachment savedAttachment = new DocumentAttachment();
+        savedAttachment.setId(1L);
+        savedAttachment.setDocumentId(300L);
+        savedAttachment.setFileName("notes.txt");
+        savedAttachment.setFilePath("/uploads/300/notes.txt");
+        savedAttachment.setFileSize(5L);
+        savedAttachment.setMimeType("text/plain");
+        savedAttachment.setUploaderId(99L);
+        when(documentAttachmentService.uploadAttachment(eq(300L), any(), eq(99L)))
+                .thenReturn(savedAttachment);
 
         try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
             securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));

@@ -1,6 +1,7 @@
 package com.promanage.api.controller;
 
 import com.promanage.service.dto.SearchResponse;
+import com.promanage.service.dto.response.SearchSuggestionResponse;
 import com.promanage.api.dto.response.TaskResponse;
 import com.promanage.api.dto.response.DocumentResponse;
 import com.promanage.dto.ProjectDTO;
@@ -22,6 +23,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -65,13 +67,20 @@ public class SearchController {
     @Operation(summary = "全局搜索", description = "在文档、项目、任务中进行全局搜索")
     public Result<PageResult<SearchResponse>> globalSearch(
             @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
-            @Parameter(description = "搜索类型") @RequestParam(defaultValue = "all") String type,
+            @Parameter(description = "搜索类型") @RequestParam(required = false) String type,
+            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
             @Parameter(description = "项目ID") @RequestParam(required = false) Long projectId,
+            @Parameter(description = "项目ID列表，逗号分隔") @RequestParam(name = "project_ids", required = false) String projectIds,
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
             @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
 
-        log.info("全局搜索请求, q={}, type={}, projectId={}, page={}, size={}", 
-                q, type, projectId, page, size);
+        String effectiveTypes = StringUtils.hasText(types) ? types : type;
+        String effectiveProjectIds = StringUtils.hasText(projectIds)
+                ? projectIds
+                : (projectId == null ? null : String.valueOf(projectId));
+
+        log.info("全局搜索请求, q={}, types={}, projectIds={}, page={}, size={}",
+                q, effectiveTypes, effectiveProjectIds, page, size);
         
         Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
         if (projectId != null && !SecurityUtils.isAdmin()) {
@@ -81,7 +90,7 @@ public class SearchController {
         }
 
         PageResult<ISearchService.SearchResult> searchResults = 
-                searchService.globalSearch(q, type, projectId, page, size);
+                searchService.globalSearch(q, effectiveTypes, effectiveProjectIds, page, size);
 
         // 转换为响应DTO
         List<SearchResponse> responseList = searchResults.getList().stream()
@@ -106,18 +115,21 @@ public class SearchController {
      * @param limit 返回数量限制
      * @return 搜索建议列表
      */
-    @GetMapping("/suggest")
+    @GetMapping("/suggestions")
     @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
     @Operation(summary = "搜索建议", description = "根据关键词提供搜索建议")
-    public Result<List<String>> getSuggestions(
-            @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
+    public Result<List<SearchSuggestionResponse>> getSuggestions(
+            @Parameter(description = "搜索前缀", required = true) @RequestParam(name = "prefix") String prefix,
+            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
+            @Parameter(description = "项目ID") @RequestParam(name = "project_id", required = false) Long projectId,
             @Parameter(description = "返回数量限制") @RequestParam(defaultValue = "10") Integer limit) {
 
-        log.info("获取搜索建议请求, q={}, limit={}", q, limit);
+        log.info("获取搜索建议请求, prefix={}, types={}, projectId={}, limit={}",
+                prefix, types, projectId, limit);
 
-        List<String> suggestions = searchService.getSearchSuggestions(q);
+        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions(prefix, types, projectId, limit);
 
-        log.info("搜索建议获取完成, q={}, 建议数量={}", q, suggestions.size());
+        log.info("搜索建议获取完成, prefix={}, 建议数量={}", prefix, suggestions.size());
         return Result.success(suggestions);
     }
 

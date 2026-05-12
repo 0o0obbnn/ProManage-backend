@@ -2,6 +2,7 @@ package com.promanage.api.controller;
 
 import com.promanage.api.dto.request.AddProjectMemberRequest;
 import com.promanage.api.dto.request.CreateProjectRequest;
+import com.promanage.api.dto.request.UpdateProjectMemberRoleRequest;
 import com.promanage.api.dto.request.UpdateProjectRequest;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
@@ -159,6 +160,19 @@ public class ProjectController {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         ProjectMemberDTO member = projectService.addProjectMember(projectId, request.getUserId(), request.getRoleId(), userId);
+        return Result.success(member);
+    }
+
+    @PutMapping("/{projectId}/members/{memberUserId}")
+    @PreAuthorize("hasAuthority('project:update')")
+    @Operation(summary = "更新项目成员角色", description = "修改指定项目成员的角色")
+    public Result<ProjectMemberDTO> updateProjectMemberRole(
+            @PathVariable Long projectId,
+            @PathVariable Long memberUserId,
+            @Valid @RequestBody UpdateProjectMemberRoleRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+        ProjectMemberDTO member = projectService.updateProjectMemberRole(projectId, memberUserId, request.getRoleId(), userId);
         return Result.success(member);
     }
 

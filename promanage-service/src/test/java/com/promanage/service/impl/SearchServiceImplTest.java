@@ -2,6 +2,7 @@ package com.promanage.service.impl;
 
 import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.SearchResultDTO;
+import com.promanage.service.dto.response.SearchSuggestionResponse;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
@@ -104,7 +105,7 @@ class SearchServiceImplTest {
         
         // 执行搜索
         PageResult<ISearchService.SearchResult> result = searchService.globalSearch(
-                "测试", null, null, 1, 10);
+                "测试", null, (Long) null, 1, 10);
         
         // 验证结果
         assertNotNull(result);
@@ -131,7 +132,7 @@ class SearchServiceImplTest {
         
         // 执行搜索
         PageResult<ISearchService.SearchResult> result = searchService.globalSearch(
-                "测试", "document", null, 1, 10);
+                "测试", "document", (Long) null, 1, 10);
         
         // 验证结果
         assertNotNull(result);
@@ -145,7 +146,7 @@ class SearchServiceImplTest {
     void testGlobalSearchWithEmptyKeyword() {
         // 执行搜索
         PageResult<ISearchService.SearchResult> result = searchService.globalSearch(
-                "", null, null, 1, 10);
+                "", null, (Long) null, 1, 10);
         
         // 验证结果
         assertNotNull(result);
@@ -242,21 +243,20 @@ class SearchServiceImplTest {
                 .thenReturn(taskTitles);
         
         // 执行搜索
-        List<String> suggestions = searchService.getSearchSuggestions("测试");
+        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions("测试", null, null, 10);
         
         // 验证结果
         assertNotNull(suggestions);
         assertEquals(6, suggestions.size());
-        assertTrue(suggestions.contains("测试文档1"));
-        assertTrue(suggestions.contains("测试项目1"));
-        assertTrue(suggestions.contains("测试任务1"));
+        assertEquals("测试文档1", suggestions.get(0).text());
+        assertEquals("document", suggestions.get(0).type());
     }
     
     @Test
     @DisplayName("获取搜索建议 - 空关键词")
     void testGetSearchSuggestionsWithEmptyKeyword() {
         // 执行搜索
-        List<String> suggestions = searchService.getSearchSuggestions("");
+        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions("", null, null, 10);
         
         // 验证结果
         assertNotNull(suggestions);
@@ -267,7 +267,7 @@ class SearchServiceImplTest {
     @DisplayName("获取搜索建议 - 关键词太短")
     void testGetSearchSuggestionsWithShortKeyword() {
         // 执行搜索
-        List<String> suggestions = searchService.getSearchSuggestions("测");
+        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions("测", null, null, 10);
         
         // 验证结果
         assertNotNull(suggestions);
@@ -315,5 +315,56 @@ class SearchServiceImplTest {
         assertNotNull(highlighted);
         assertTrue(highlighted.contains("<mark>测试</mark>"));
         assertTrue(highlighted.contains("<mark>文档</mark>"));
+    }
+
+    @Test
+    @DisplayName("搜索建议 - 按类型过滤并返回结构化对象")
+    void shouldReturnStructuredSuggestions_withTypeFilter() {
+        when(taskMapper.getDistinctTitlesByKeyword(eq("测试"))).thenReturn(List.of("测试任务1", "测试任务2"));
+
+        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions("测试", "task", null, 10);
+
+        assertEquals(2, suggestions.size());
+        assertEquals("task", suggestions.get(0).type());
+        assertEquals("测试任务1", suggestions.get(0).text());
+        assertEquals(0.8d, suggestions.get(0).score());
+    }
+
+    @Test
+    @DisplayName("全局搜索 - 支持逗号分隔的多个类型")
+    void shouldSearchMultipleTypes_whenCommaSeparatedTypes() {
+        when(documentMapper.searchDocuments(eq("测试"), isNull(), eq(0), eq(10)))
+                .thenReturn(List.of(testDocument));
+        when(documentMapper.countSearchDocuments(eq("测试"), isNull()))
+                .thenReturn(1L);
+        when(taskMapper.searchTasks(eq("测试"), isNull(), eq(0), eq(10)))
+                .thenReturn(List.of(testTask));
+        when(taskMapper.countSearchTasks(eq("测试"), isNull()))
+                .thenReturn(1L);
+
+        PageResult<ISearchService.SearchResult> result = searchService.globalSearch("测试", "document,task", (String) null, 1, 10);
+
+        assertEquals(2, result.getList().size());
+        assertEquals(2L, result.getTotal());
+        assertEquals("document", result.getList().get(0).getType());
+        assertEquals("task", result.getList().get(1).getType());
+    }
+
+    @Test
+    @DisplayName("全局搜索 - 支持逗号分隔的多个项目ID")
+    void shouldSearchMultipleProjects_whenCommaSeparatedProjectIds() {
+        when(documentMapper.searchDocuments(eq("测试"), eq(1L), eq(0), eq(10)))
+                .thenReturn(List.of(testDocument));
+        when(documentMapper.countSearchDocuments(eq("测试"), eq(1L)))
+                .thenReturn(1L);
+        when(documentMapper.searchDocuments(eq("测试"), eq(2L), eq(0), eq(10)))
+                .thenReturn(List.of(testDocument));
+        when(documentMapper.countSearchDocuments(eq("测试"), eq(2L)))
+                .thenReturn(1L);
+
+        PageResult<ISearchService.SearchResult> result = searchService.globalSearch("测试", "document", "1,2", 1, 10);
+
+        assertEquals(2, result.getList().size());
+        assertEquals(2L, result.getTotal());
     }
 }

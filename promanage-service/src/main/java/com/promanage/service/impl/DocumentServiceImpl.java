@@ -68,6 +68,7 @@ public class DocumentServiceImpl implements IDocumentService {
     private final DocumentStatisticsService documentStatisticsService;
     private final IDocumentFavoriteService documentFavoriteService;
 
+    // Conditionally injected - MinioService bean only exists when minio.enabled=true
     @Autowired(required = false)
     private MinioService minioService;
 
@@ -330,21 +331,6 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public List<DocumentFolderDTO> getFolderTree(Long projectId, Long userId) {
-        log.info("获取文档文件夹树形结构, projectId={}, userId={}", projectId, userId);
-
-        if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
-        }
-
-        if (projectId != null) {
-            documentPermissionService.validateProjectAccess(projectId, userId);
-        }
-
-        return List.of();
-    }
-
-    @Override
     public Document upload(DocumentUploadRequest request, Long uploaderId) throws IOException {
         log.info("上传文档, uploaderId={}", uploaderId);
 
@@ -411,7 +397,8 @@ public class DocumentServiceImpl implements IDocumentService {
                 StandardCharsets.UTF_8
         );
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename);
-        response.sendRedirect(document.getFileUrl());
+        String downloadUrl = resolveDownloadUrl(document.getFileUrl());
+        response.sendRedirect(downloadUrl);
     }
 
     @Override

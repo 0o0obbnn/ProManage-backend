@@ -1,6 +1,7 @@
 package com.promanage.service.service;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.service.dto.response.SearchSuggestionResponse;
 
 import java.util.List;
 
@@ -132,8 +133,13 @@ public interface ISearchService {
      * @param pageSize 页大小
      * @return 分页结果
      */
-    PageResult<SearchResult> globalSearch(String keyword, String type, Long projectId, 
-                                         Integer page, Integer pageSize);
+    default PageResult<SearchResult> globalSearch(String keyword, String type, Long projectId,
+                                                  Integer page, Integer pageSize) {
+        return globalSearch(keyword, type, projectId == null ? null : String.valueOf(projectId), page, pageSize);
+    }
+
+    PageResult<SearchResult> globalSearch(String keyword, String types, String projectIds,
+                                          Integer page, Integer pageSize);
     
     /**
      * 搜索文档
@@ -171,7 +177,11 @@ public interface ISearchService {
      * @param keyword 关键词
      * @return 建议列表
      */
-    List<String> getSearchSuggestions(String keyword);
+    default List<SearchSuggestionResponse> getSearchSuggestions(String keyword) {
+        return getSearchSuggestions(keyword, null, null, 10);
+    }
+
+    List<SearchSuggestionResponse> getSearchSuggestions(String keyword, String types, Long projectId, Integer limit);
     
     /**
      * 高亮显示内容

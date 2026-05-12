@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMapper, TaskTimeTracking> 
+public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMapper, TaskTimeTracking>
         implements ITaskTimeTrackingService {
 
     private final ITaskService taskService;
@@ -67,9 +67,14 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
         
         // 如果指定了项目ID，需要关联查询任务表
         if (projectId != null) {
-            // 由于没有直接的方法获取项目下的所有任务，暂时返回空列表
-            List<Long> taskIds = java.util.List.of();
-            
+            // 查询项目下的所有任务 (使用大页码获取所有任务)
+            PageResult<Task> taskPageResult = taskService.listTasks(projectId, 1, 10000,
+                    null, null, null, null);
+
+            List<Long> taskIds = taskPageResult.getList().stream()
+                    .map(Task::getId)
+                    .collect(Collectors.toList());
+
             if (taskIds.isEmpty()) {
                 return PageResult.of(List.of(), 0L, page, size);
             }
@@ -334,20 +339,24 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
     @Override
     public Double getTotalHoursByProject(Long projectId) {
         log.info("获取项目总工时: projectId={}", projectId);
-        
+
         // 获取项目下的所有任务
-        // 由于没有直接的方法获取项目下的所有任务，暂时返回空列表
-        List<Long> taskIds = java.util.List.of();
-        
+        PageResult<Task> taskPageResult = taskService.listTasks(projectId, 1, 10000,
+                null, null, null, null);
+
+        List<Long> taskIds = taskPageResult.getList().stream()
+                .map(Task::getId)
+                .collect(Collectors.toList());
+
         if (taskIds.isEmpty()) {
             return 0.0;
         }
-        
+
         // 获取这些任务的时间追踪记录
         LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(TaskTimeTracking::getTaskId, taskIds);
         wrapper.eq(TaskTimeTracking::getStatus, 2); // 只统计已完成的记录
-        
+
         List<TaskTimeTracking> list = list(wrapper);
         return list.stream()
                 .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0)

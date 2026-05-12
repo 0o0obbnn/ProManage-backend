@@ -61,7 +61,7 @@ public class MinioService {
             return objectKey;
         } catch (Exception e) {
             log.error("Failed to upload file to MinIO, objectKey={}", objectKey, e);
-            throw new RuntimeException("MinIO upload failed", e);
+            throw new MinioException("MinIO upload failed", e);
         }
     }
 
@@ -83,7 +83,7 @@ public class MinioService {
             );
         } catch (Exception e) {
             log.error("Failed to generate presigned URL, objectKey={}", objectKey, e);
-            throw new RuntimeException("MinIO presigned URL generation failed", e);
+            throw new MinioException("MinIO presigned URL generation failed", e);
         }
     }
 
@@ -103,7 +103,7 @@ public class MinioService {
             log.info("File deleted from MinIO, objectKey={}", objectKey);
         } catch (Exception e) {
             log.error("Failed to delete file from MinIO, objectKey={}", objectKey, e);
-            throw new RuntimeException("MinIO delete failed", e);
+            throw new MinioException("MinIO delete failed", e);
         }
     }
 
@@ -127,7 +127,7 @@ public class MinioService {
             }
         } catch (Exception e) {
             log.error("Failed to check/create MinIO bucket: {}", bucketName, e);
-            throw new RuntimeException("MinIO bucket initialization failed", e);
+            throw new MinioException("MinIO bucket initialization failed", e);
         }
     }
 

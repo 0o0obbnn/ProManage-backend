@@ -29,7 +29,7 @@ import com.promanage.service.entity.DocumentAttachment;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.mapper.DocumentAttachmentMapper;
+import com.promanage.service.service.IDocumentAttachmentService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentRelationService;
 import com.promanage.service.service.IDocumentService;
@@ -85,7 +85,7 @@ public class DocumentController {
     private final IDocumentRelationService documentRelationService;
     private final IUserService userService;
     private final CommentMapper commentMapper;
-    private final DocumentAttachmentMapper documentAttachmentMapper;
+    private final IDocumentAttachmentService documentAttachmentService;
     private final ITagService tagService;
     private final IPermissionService permissionService;
 
@@ -616,12 +616,7 @@ public class DocumentController {
         Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<DocumentAttachment> wrapper =
-                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
-        wrapper.eq("document_id", documentId)
-               .eq("deleted", false)
-               .orderByDesc("create_time");
-        List<DocumentAttachment> attachments = documentAttachmentMapper.selectList(wrapper);
+        List<DocumentAttachment> attachments = documentAttachmentService.listAttachments(documentId);
 
         List<DocumentAttachmentResponse> responses = attachments.stream()
                 .map(this::toAttachmentResponse)
@@ -636,23 +631,13 @@ public class DocumentController {
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public ResponseEntity<Result<DocumentAttachmentResponse>> uploadAttachment(
             @PathVariable Long documentId,
-            @RequestParam("file") MultipartFile file) throws java.io.IOException {
+            @RequestParam("file") MultipartFile file) {
         log.info("上传文档附件请求, documentId={}, fileName={}", documentId, file.getOriginalFilename());
 
         Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        DocumentAttachment attachment = new DocumentAttachment();
-        attachment.setDocumentId(documentId);
-        attachment.setFileName(file.getOriginalFilename());
-        attachment.setFilePath("/uploads/" + documentId + "/" + file.getOriginalFilename());
-        attachment.setFileSize(file.getSize());
-        attachment.setMimeType(file.getContentType());
-        attachment.setUploaderId(currentUserId);
-        attachment.setCreatorId(currentUserId);
-        attachment.setUpdaterId(currentUserId);
-
-        documentAttachmentMapper.insert(attachment);
+        DocumentAttachment attachment = documentAttachmentService.uploadAttachment(documentId, file, currentUserId);
 
         DocumentAttachmentResponse response = toAttachmentResponse(attachment);
 

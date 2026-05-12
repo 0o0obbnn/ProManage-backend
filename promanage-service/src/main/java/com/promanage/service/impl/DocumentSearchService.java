@@ -7,13 +7,19 @@ import com.promanage.common.enums.DocumentStatus;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.Tag;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.mapper.DocumentTagMapper;
+import com.promanage.service.mapper.TagMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 文档搜索服务。
@@ -33,6 +39,8 @@ import java.util.List;
 public class DocumentSearchService {
 
     private final DocumentMapper documentMapper;
+    private final TagMapper tagMapper;
+    private final DocumentTagMapper documentTagMapper;
 
     /**
      * 分页查询文档列表
@@ -131,7 +139,32 @@ public class DocumentSearchService {
             queryWrapper.le(Document::getCreateTime, request.getEndTime());
         }
         if (StringUtils.isNotBlank(request.getTags())) {
-            log.info("暂不支持标签过滤, 参数已接收 tags={}", request.getTags());
+            List<String> tagNames = Arrays.stream(request.getTags().split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .distinct()
+                    .toList();
+
+            List<Long> matchedDocumentIds = null;
+            for (String tagName : tagNames) {
+                Tag tag = tagMapper.findByName(tagName, request.getProjectId());
+                if (tag == null) {
+                    continue;
+                }
+                List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tag.getId());
+                if (matchedDocumentIds == null) {
+                    matchedDocumentIds = new ArrayList<>(docIds);
+                } else {
+                    matchedDocumentIds.retainAll(docIds);
+                }
+            }
+
+            if (matchedDocumentIds != null && !matchedDocumentIds.isEmpty()) {
+                queryWrapper.in(Document::getId, matchedDocumentIds);
+            } else if (matchedDocumentIds != null) {
+                // Tags were specified but no documents matched any tag
+                queryWrapper.in(Document::getId, List.of(-1L));
+            }
         }
 
         if (StringUtils.isNotBlank(request.getKeyword())) {

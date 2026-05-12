@@ -186,3 +186,4 @@ secrets/
 *.secret
 *-secret.yml
 *-secret.yamlcode-review/
+.omx/

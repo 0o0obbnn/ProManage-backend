@@ -74,7 +74,7 @@ public class NotificationController {
 
     @Operation(summary = "获取用户通知列表")
     @PreAuthorize("hasAuthority('notification:view')")
-    @GetMapping("/list")
+    @GetMapping("")
     public Result<Page<NotificationResponse>> getUserNotifications(
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") int page,
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "10") int size) {
@@ -165,7 +165,7 @@ public class NotificationController {
 
     @Operation(summary = "标记所有通知为已读")
     @PreAuthorize("hasAuthority('notification:update')")
-    @PostMapping("/read-all")
+    @PostMapping("/mark-all-read")
     public Result<Boolean> markAllAsRead() {
         try {
             Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);

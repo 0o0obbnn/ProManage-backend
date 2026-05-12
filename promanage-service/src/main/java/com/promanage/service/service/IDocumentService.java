@@ -6,7 +6,6 @@ import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
-import com.promanage.service.dto.response.DocumentFolderDTO;
 import com.promanage.service.entity.Document;
 import com.promanage.common.enums.DocumentStatus;
 import jakarta.servlet.http.HttpServletResponse;
@@ -219,15 +218,6 @@ public interface IDocumentService {
      * @return 分页结果
      */
     PageResult<Document> searchDocuments(DocumentSearchRequest request, Long userId);
-
-    /**
-     * 获取文档文件夹树形结构
-     *
-     * @param projectId 项目ID（可选，为null时返回所有项目的文件夹）
-     * @param userId    用户ID
-     * @return 文件夹树形结构列表
-     */
-    List<DocumentFolderDTO> getFolderTree(Long projectId, Long userId);
 
     /**
      * 统计文档的周浏览量(最近7天)

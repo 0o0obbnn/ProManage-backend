@@ -967,6 +967,64 @@ paths:
         '204':
           description: 文档删除成功
 
+  /documents/{documentId}/preview:
+    get:
+      tags: [Documents]
+      summary: 获取文档预览
+      description: 将文档内容渲染为HTML预览；支持 markdown、html、rich_text、text，二进制内容返回 unsupported 原因。
+      operationId: previewDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: 文档预览结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPreview'
+
+  /documents/{documentId}/anchors:
+    get:
+      tags: [Documents]
+      summary: 获取文档锚点列表
+      description: 获取指定文档的标题锚点，用于构造稳定深链接。
+      operationId: listDocumentAnchors
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: 文档锚点列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentAnchor'
+
+  /documents/{documentId}/anchors/{anchorKey}:
+    get:
+      tags: [Documents]
+      summary: 获取文档单个锚点
+      description: 根据锚点键返回指定文档的标题锚点。
+      operationId: getDocumentAnchor
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+        - name: anchorKey
+          in: path
+          required: true
+          description: 锚点键
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 文档锚点详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentAnchor'
+        '404':
+          description: 锚点不存在
+
   /documents/{documentId}/versions:
     get:
       tags: [Documents]
@@ -1299,17 +1357,13 @@ paths:
       operationId: analyzeChangeRequestImpact
       parameters:
         - $ref: '#/components/parameters/ChangeRequestIdParam'
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                force_refresh:
-                  type: boolean
-                  description: 是否强制重新分析
-                  default: false
+        - name: forceRefresh
+          in: query
+          required: false
+          description: 是否强制重新分析
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: 影响分析完成
@@ -2742,6 +2796,59 @@ components:
               type: integer
               description: 评论数量
 
+    DocumentPreview:
+      type: object
+      required: [documentId, previewType, supported]
+      properties:
+        documentId:
+          type: integer
+          format: int64
+          description: 文档ID
+        previewType:
+          type: string
+          enum: [HTML]
+          description: 预览内容类型
+        content:
+          type: string
+          description: 渲染后的预览内容；unsupported 时可能为空
+        supported:
+          type: boolean
+          description: 当前文档内容类型是否支持预览
+        reason:
+          type: string
+          nullable: true
+          description: unsupported 时的原因
+
+    DocumentAnchor:
+      type: object
+      required: [id, documentId, anchorKey, anchorType]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 锚点ID
+        documentId:
+          type: integer
+          format: int64
+          description: 所属文档ID
+        anchorKey:
+          type: string
+          description: URL友好的锚点键
+        anchorType:
+          type: string
+          enum: [HEADING]
+          description: 锚点类型
+        sourceText:
+          type: string
+          description: 原始标题文本
+        lineNumber:
+          type: integer
+          description: 近似行号
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+
     DocumentVersion:
       type: object
       required: [id, version, title, author, created_at]
@@ -3066,10 +3173,24 @@ components:
           type: boolean
           description: 是否已人工验证
         verified_by:
-          $ref: '#/components/schemas/User'
+          type: string
+          description: 验证人显示名
         verified_at:
           type: string
           format: date-time
+        analysis_version:
+          type: string
+          description: 分析算法版本
+          example: v3.0
+        analysis_details:
+          type: string
+          description: 分析详情JSON文本，包含匹配信号和算法元数据
+        analysis_explanation:
+          type: string
+          description: 影响分析可读解释
+        is_valid:
+          type: boolean
+          description: 人工验证结果是否有效
 
     ChangeApproval:
       type: object

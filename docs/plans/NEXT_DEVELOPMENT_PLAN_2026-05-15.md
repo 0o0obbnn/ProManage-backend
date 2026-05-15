@@ -377,9 +377,9 @@ Expected result: PASS.
 
 #### Task 5.1: Update Documentation
 
-- [ ] Update `docs/reviews/PRD_IMPLEMENTATION_AUDIT_2026-05-15.md` with a new "Post-Remediation Status" section.
-- [ ] Update `docs/api/ProManage_API_Specification.yaml` for new or changed endpoints.
-- [ ] Create `docs/reports/PRD_GAP_CLOSURE_REPORT_2026-05-15.md` with:
+- [x] Update `docs/reviews/PRD_IMPLEMENTATION_AUDIT_2026-05-15.md` with a new "Post-Remediation Status" section.
+- [x] Update `docs/api/ProManage_API_Specification.yaml` for new or changed endpoints.
+- [x] Create `docs/reports/PRD_GAP_CLOSURE_REPORT_2026-05-15.md` with:
   - implemented gaps
   - remaining gaps
   - test evidence
@@ -387,7 +387,7 @@ Expected result: PASS.
 
 #### Task 5.2: Final Verification
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 mvn -q test
@@ -399,7 +399,13 @@ Expected result:
 
 - tests pass
 - package passes
-- working tree clean
+- working tree clean after commit
+
+Verification performed on 2026-05-15:
+
+- `mvn -q clean test`: PASS (`670` tests, `0` failures, `0` errors, `117` skipped in fresh surefire reports)
+- `mvn -q -DskipTests package`: PASS
+- `git status --short`: not clean before commit, as expected while Phase 5 changes are still unstaged
 
 #### Task 5.3: Push and Open PR
 

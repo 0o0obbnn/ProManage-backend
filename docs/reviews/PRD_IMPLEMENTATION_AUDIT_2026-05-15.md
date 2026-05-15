@@ -50,6 +50,25 @@ Confidence level is **medium-high** for the conclusions below because each findi
 - this review is limited to the current backend repo
 - frontend-only behavior in the PRD cannot be treated as fully verified here
 
+## Post-Remediation Status
+
+**Update Date**: 2026-05-15
+**Branch**: `feature/phase9-10-subscription-analytics-minio-cleanup`
+**Scope**: Backend remediation evidence after the next-development plan phases.
+
+The follow-up backend work closes several gaps that were called out in the original matrix:
+
+| Area | Updated Status | Evidence | Notes |
+|---|---|---|---|
+| Workspace aggregation | Implemented foundation | [WorkspaceController.java](/Users/liuyibin/project/promanage-backend/promanage-api/src/main/java/com/promanage/api/controller/WorkspaceController.java), [V1.0.12__create_content_follow_table.sql](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/resources/db/migration/V1.0.12__create_content_follow_table.sql) | Current-user dashboard, pending actions, recent documents, activity stream, my change requests, and subscription feed surfaces are present. Feed behavior is backed by explicit follow records with membership fallback retained for compatibility. |
+| Folder-level sharing | Implemented foundation | [DocumentPermissionService.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/DocumentPermissionService.java), [FolderShareServiceImpl.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/FolderShareServiceImpl.java) | Document permission checks now include folder share permission semantics while preserving project admin access. |
+| Notification rules and external delivery | Implemented foundation | [NotificationRuleServiceImpl.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/NotificationRuleServiceImpl.java), [NotificationDeliveryChannel.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/notification/NotificationDeliveryChannel.java), [V1.0.13__add_notification_delivery_config.sql](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/resources/db/migration/V1.0.13__add_notification_delivery_config.sql) | Delivery rules can affect channel selection, and email/webhook channels are isolated so external delivery failures do not block in-app notification persistence. Production credentials and endpoint configuration remain deployment concerns. |
+| Document preview | Implemented for text-backed content | [DocumentController.java](/Users/liuyibin/project/promanage-backend/promanage-api/src/main/java/com/promanage/api/controller/DocumentController.java), [DocumentPreviewServiceImpl.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/DocumentPreviewServiceImpl.java) | `GET /api/v1/documents/{documentId}/preview` renders `markdown`, `html`, `rich_text`, and `text` content to HTML-style previews. Binary conversion intentionally returns explicit unsupported results. |
+| Document deep links | Implemented for heading anchors | [DocumentAnchorServiceImpl.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/DocumentAnchorServiceImpl.java), [V1.0.14__create_document_anchors_table.sql](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/resources/db/migration/V1.0.14__create_document_anchors_table.sql) | `GET /api/v1/documents/{documentId}/anchors` and `GET /api/v1/documents/{documentId}/anchors/{anchorKey}` support stable heading anchors for markdown/html content with duplicate slug normalization. Paragraph-level anchors are still out of scope. |
+| Change impact analysis | Improved deterministic explanation | [ChangeRequestServiceImpl.java](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/java/com/promanage/service/impl/ChangeRequestServiceImpl.java), [ChangeRequestImpactResponse.java](/Users/liuyibin/project/promanage-backend/promanage-api/src/main/java/com/promanage/api/dto/response/ChangeRequestImpactResponse.java), [V1.0.15__enhance_change_impact_analysis.sql](/Users/liuyibin/project/promanage-backend/promanage-service/src/main/resources/db/migration/V1.0.15__enhance_change_impact_analysis.sql) | Impact responses expose entity type, impact level, confidence score, verification fields, analysis version/details, and a readable explanation. The analysis remains deterministic and heuristic, not an AI semantic engine. |
+
+Residual gaps remain around full collaborative editing, binary document conversion, Elasticsearch-backed search, upload progress/resumable upload, and production-grade external notification provider configuration. The updated status should therefore be read as **backend PRD gap closure for the planned remediation scope**, not complete product parity with every PRD sentence.
+
 ## Audit Matrix
 
 ### 1. Unified Knowledge Base Module (P0)

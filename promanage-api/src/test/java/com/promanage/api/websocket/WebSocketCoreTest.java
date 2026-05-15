@@ -69,7 +69,6 @@ class WebSocketCoreTest {
     @Test
     void testSessionManagerAddUser() {
         when(sessionHandler.isActive()).thenReturn(true);
-        when(sessionHandler.sendMessage(any(WebSocketMessage.class))).thenReturn(true);
 
         sessionManager.addUserSession(1L, "session1", sessionHandler);
 
@@ -140,7 +139,6 @@ class WebSocketCoreTest {
 
     @Test
     void testSessionManagerUpdateHeartbeat() {
-        when(sessionHandler.isActive()).thenReturn(true);
         sessionManager.addUserSession(1L, "session1", sessionHandler);
 
         WebSocketSessionInfo sessionInfo = sessionManager.getUserSessionInfo(1L);

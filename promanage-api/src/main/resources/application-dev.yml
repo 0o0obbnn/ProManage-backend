@@ -2,60 +2,22 @@
 
 spring:
   datasource:
-    druid:
-      url: ${DB_URL:jdbc:postgresql://db.promanage.supabase.co:5432/postgres?sslmode=require}
-      username: promanage
-      password: ${DB_PASSWORD}
-      driver-class-name: org.postgresql.Driver
+    url: jdbc:h2:file:./data/promanage-dev;AUTO_SERVER=TRUE;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
 
-      # Connection Pool Configuration
-      initial-size: 5
-      min-idle: 5
-      max-active: 20
-      max-wait: 60000
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        web-allow-others: false
 
-      # Connection Test Configuration
-      test-while-idle: true
-      test-on-borrow: false
-      test-on-return: false
-      validation-query: SELECT 1
-      validation-query-timeout: 3000
-
-      # Connection Timeout Configuration
-      time-between-eviction-runs-millis: 60000
-      min-evictable-idle-time-millis: 300000
-      max-evictable-idle-time-millis: 600000
-
-      # Monitoring and Statistics
-      filters: stat,slf4j
-      wall:
-        enabled: true
-      stat-view-servlet:
-        enabled: true
-        url-pattern: /druid/*
-        reset-enable: false
-      login-username: ${DRUID_USERNAME}
-      login-password: ${DRUID_PASSWORD}
-      web-stat-filter:
-        enabled: true
-        url-pattern: /*
-        exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*"
-
-  # Redis Configuration
+  # Redis Configuration (disabled for local dev)
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      database: 0
-      timeout: 3000ms
-      lettuce:
-        pool:
-          max-total: 8
-          max-idle: 8
-          min-idle: 0
-          max-wait: -1ms
-        shutdown-timeout: 100ms
+      enabled: false
 
   # Flyway Database Migration Configuration
   flyway:
@@ -63,14 +25,8 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
     baseline-version: 0
-    validate-on-migrate: true
+    validate-on-migrate: false
     out-of-order: false
-    clean-disabled: true
-    table: flyway_schema_history
-    encoding: UTF-8
-    placeholder-replacement: true
-    placeholders:
-      database: promanage
 
   # Elasticsearch Configuration (disabled by default)
   elasticsearch:
@@ -133,11 +89,10 @@ mybatis-plus:
   type-aliases-package: com.promanage.service.entity
 
 # JWT Configuration
-# SECURITY WARNING: Never use default secrets. Set JWT_SECRET environment variable.
 jwt:
-  secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:3600000}  # 1 hour
-  refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}  # 24 hours
+  secret: ${JWT_SECRET:zMt7b8gOlPv3B6Sp/bamrqIuIej5YcCZ0jPmsr4NH+0BqAbanYYTlRSRQWydDqOI}
+  expiration: ${JWT_EXPIRATION:3600000}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}
   issuer: ProManage
   header: Authorization
   token-prefix: Bearer

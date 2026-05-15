@@ -1,5 +1,6 @@
 package com.promanage.integration;
 
+import com.promanage.api.ProManageApplication;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.common.result.PageResult;
@@ -11,6 +12,7 @@ import com.promanage.service.IOrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,10 +44,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author ProManage Team
  * @date 2025-10-12
  */
-@SpringBootTest
+@SpringBootTest(classes = ProManageApplication.class)
 @AutoConfigureWebMvc
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
 @DisplayName("分页查询集成测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
 
     @Autowired

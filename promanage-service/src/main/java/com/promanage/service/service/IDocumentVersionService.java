@@ -2,6 +2,7 @@ package com.promanage.service.service;
 
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentVersion;
+import com.promanage.service.dto.VersionDiffResult;
 
 import java.util.List;
 
@@ -55,4 +56,25 @@ public interface IDocumentVersionService {
      * @param updaterId  更新人ID
      */
     Document rollbackToVersion(Long documentId, String version, Long updaterId);
+
+    /**
+     * 自动为文档更新创建版本记录
+     *
+     * @param documentId    文档ID
+     * @param changeLog     变更说明
+     * @param creatorId     创建人ID
+     * @return 新版本号
+     */
+    String autoCreateVersion(Long documentId, String changeLog, Long creatorId);
+
+    /**
+     * 比较两个文档版本的差异
+     *
+     * @param documentId 文档ID
+     * @param fromVersion 源版本号
+     * @param toVersion   目标版本号
+     * @param userId      当前用户ID（用于权限校验）
+     * @return 版本差异比较结果
+     */
+    VersionDiffResult compareVersions(Long documentId, String fromVersion, String toVersion, Long userId);
 }

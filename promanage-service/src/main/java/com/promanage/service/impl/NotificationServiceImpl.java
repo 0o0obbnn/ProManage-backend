@@ -7,6 +7,7 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Notification;
+import com.promanage.service.INotificationRuleService;
 import com.promanage.service.INotificationService;
 import com.promanage.service.mapper.NotificationMapper;
 import com.promanage.service.IWebSocketMessageService;
@@ -26,6 +27,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
     private final NotificationMapper notificationMapper;
     private final IWebSocketMessageService webSocketMessageService;
+    private final INotificationRuleService notificationRuleService;
 
     @Override
     @Transactional
@@ -35,9 +37,14 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
     @Override
     @Transactional
-    public boolean sendNotification(Long userId, String type, String title, String content, 
+    public boolean sendNotification(Long userId, String type, String title, String content,
                                   Long relatedId, String relatedType, Long creatorId) {
         try {
+            // Check notification rule before sending
+            if (!notificationRuleService.isNotificationEnabled(userId, type)) {
+                log.debug("Notification suppressed by user rule: userId={}, type={}", userId, type);
+                return true; // treat as success - user opted out
+            }
             Notification notification = new Notification();
             notification.setUserId(userId);
             notification.setType(type);
@@ -77,7 +84,16 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     public boolean sendNotificationBatch(List<Long> userIds, String type, String title, String content,
                                        Long relatedId, String relatedType, Long creatorId) {
         try {
-            List<Notification> notifications = userIds.stream().map(userId -> {
+            // Filter out users who have disabled this notification type
+            List<Long> enabledUserIds = userIds.stream()
+                    .filter(uid -> notificationRuleService.isNotificationEnabled(uid, type))
+                    .toList();
+            if (enabledUserIds.isEmpty()) {
+                log.debug("All users have disabled notification type={}, skipping batch", type);
+                return true;
+            }
+
+            List<Notification> notifications = enabledUserIds.stream().map(userId -> {
                 Notification notification = new Notification();
                 notification.setUserId(userId);
                 notification.setType(type);
@@ -92,13 +108,13 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
             
             boolean result = saveBatch(notifications);
             if (result) {
-                log.info("批量通知发送成功, 用户数量: {}, 类型: {}, 标题: {}", userIds.size(), type, title);
-                
+                log.info("批量通知发送成功, 用户数量: {}, 类型: {}, 标题: {}", enabledUserIds.size(), type, title);
+
                 // 同时发送WebSocket消息
                 try {
-                    webSocketMessageService.sendNotificationToUsers(userIds, title, content, relatedId, relatedType);
+                    webSocketMessageService.sendNotificationToUsers(enabledUserIds, title, content, relatedId, relatedType);
                 } catch (Exception e) {
-                    log.warn("批量发送WebSocket消息失败, 用户数量: {}, 错误: {}", userIds.size(), e.getMessage());
+                    log.warn("批量发送WebSocket消息失败, 用户数量: {}, 错误: {}", enabledUserIds.size(), e.getMessage());
                 }
             }
             return result;

@@ -34,6 +34,9 @@ class NotificationServiceImplTest {
     @Mock
     private com.promanage.service.IWebSocketMessageService webSocketMessageService;
 
+    @Mock
+    private com.promanage.service.INotificationRuleService notificationRuleService;
+
     @InjectMocks
     private NotificationServiceImpl notificationService;
 
@@ -70,6 +73,7 @@ class NotificationServiceImplTest {
         String title = "测试通知";
         String content = "这是一个测试通知";
 
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
         when(notificationMapper.insert((Notification) any())).thenReturn(1);
 
         // When
@@ -91,6 +95,7 @@ class NotificationServiceImplTest {
         String relatedType = "TASK";
         Long creatorId = 1L;
 
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
         when(notificationMapper.insert((Notification) any())).thenReturn(1);
 
         // When

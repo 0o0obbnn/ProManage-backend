@@ -79,6 +79,7 @@ class DocumentControllerTest {
     void searchDocuments_shouldReturnDocuments() throws Exception {
         PageResult<Document> pageResult = PageResult.of(Collections.emptyList(), 0L, 1, 20);
         when(documentService.searchDocuments(any(DocumentSearchRequest.class), anyLong())).thenReturn(pageResult);
+        when(permissionService.isProjectMember(100L, 1L)).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/documents/search")
                         .param("page", "1")
@@ -93,7 +94,7 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L, "document:search")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("success"));
+                .andExpect(jsonPath("$.message").value("操作成功"));
     }
 
     @Test
@@ -110,7 +111,7 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L, "document:search")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("success"));
+                .andExpect(jsonPath("$.message").value("操作成功"));
     }
 
     private RequestPostProcessor authenticatedUser(Long userId, String... authorities) {

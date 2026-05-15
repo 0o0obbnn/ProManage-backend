@@ -13,12 +13,14 @@ import com.promanage.api.dto.response.DocumentStatistics;
 import com.promanage.api.dto.response.DocumentUserSummary;
 import com.promanage.api.dto.response.DocumentVersionResponse;
 import com.promanage.api.dto.response.PaginatedDataResponse;
+import com.promanage.api.dto.response.VersionDiffResponse;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.dto.request.AutosaveRequest;
 import com.promanage.service.dto.request.CreateDocumentRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.DocumentSearchRequest;
@@ -27,6 +29,7 @@ import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentAttachment;
 import com.promanage.service.entity.DocumentFolder;
+import com.promanage.service.entity.DocumentRelation;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.service.IDocumentAttachmentService;
@@ -164,36 +167,122 @@ public class DocumentController {
     }
 
     @GetMapping("/documents/{documentId}/relations")
-    @Operation(summary = "获取文档关联", description = "基于标签返回关联文档")
+    @Operation(summary = "获取文档关联", description = "返回文档的显式关联关系和基于标签的推荐关联")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<List<DocumentRelationResponse>> listRelations(@PathVariable Long documentId,
                                                                 @RequestParam(name = "limit", defaultValue = "10") Integer limit) {
         Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
-        List<DocumentRelationResponse> relations = documentRelationService.findRelatedByTags(documentId, Math.max(1, limit)).stream()
-                .map(related -> DocumentRelationResponse.builder()
+        List<DocumentRelationResponse> relations = new ArrayList<>();
+
+        // 1. Explicit persisted relations
+        List<DocumentRelation> persisted = documentRelationService.findRelationsByDocumentId(documentId);
+        for (DocumentRelation rel : persisted) {
+            Long targetId = rel.getSourceDocumentId().equals(documentId)
+                    ? rel.getTargetDocumentId() : rel.getSourceDocumentId();
+            try {
+                Document targetDoc = documentService.getById(targetId, currentUserId, false);
+                User creator = rel.getCreatorId() != null ? userService.getById(rel.getCreatorId()) : null;
+                DocumentUserSummary creatorSummary = null;
+                if (creator != null) {
+                    String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
+                            ? creator.getRealName() : creator.getUsername();
+                    creatorSummary = DocumentUserSummary.builder()
+                            .id(creator.getId())
+                            .username(creator.getUsername())
+                            .displayName(displayName)
+                            .avatar(creator.getAvatar())
+                            .build();
+                }
+                relations.add(DocumentRelationResponse.builder()
+                        .id(rel.getId())
+                        .targetDocument(DocumentResponse.fromEntity(targetDoc))
+                        .relationType(rel.getRelationType())
+                        .description(rel.getDescription())
+                        .createdBy(creatorSummary)
+                        .createdAt(rel.getCreateTime())
+                        .build());
+            } catch (Exception e) {
+                log.warn("构建关联文档响应失败, relationId={}, targetId={}", rel.getId(), targetId, e);
+            }
+        }
+
+        // 2. Tag-based recommendations (append if not already covered)
+        Set<Long> alreadyListed = persisted.stream()
+                .map(r -> r.getSourceDocumentId().equals(documentId) ? r.getTargetDocumentId() : r.getSourceDocumentId())
+                .collect(Collectors.toSet());
+        documentRelationService.findRelatedByTags(documentId, Math.max(1, limit)).stream()
+                .filter(related -> !alreadyListed.contains(related.getId()))
+                .limit(Math.max(0, limit - relations.size()))
+                .forEach(related -> relations.add(DocumentRelationResponse.builder()
                         .targetDocument(DocumentResponse.fromEntity(related))
                         .relationType("RELATED")
                         .description("基于共享标签推荐")
-                        .build())
-                .collect(Collectors.toList());
+                        .build()));
+
         return Result.success(relations);
     }
 
     @PostMapping("/documents/{documentId}/relations")
-    @Operation(summary = "创建文档关联", description = "校验并返回关联关系结果")
+    @Operation(summary = "创建文档关联", description = "创建并持久化文档之间的显式关联关系")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public ResponseEntity<Result<DocumentRelationResponse>> createRelation(@PathVariable Long documentId,
                                                                            @Valid @RequestBody CreateDocumentRelationRequest request) {
         Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
         Document target = documentService.getById(request.getTargetDocumentId(), currentUserId, false);
+
+        // Persist the relation
+        DocumentRelation persisted = documentRelationService.createRelation(
+                documentId, request.getTargetDocumentId(),
+                request.getRelationType(), request.getDescription(), currentUserId);
+
+        // Build creator summary
+        User creator = userService.getById(currentUserId);
+        DocumentUserSummary creatorSummary = null;
+        if (creator != null) {
+            String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
+                    ? creator.getRealName() : creator.getUsername();
+            creatorSummary = DocumentUserSummary.builder()
+                    .id(creator.getId())
+                    .username(creator.getUsername())
+                    .displayName(displayName)
+                    .avatar(creator.getAvatar())
+                    .build();
+        }
+
         DocumentRelationResponse relation = DocumentRelationResponse.builder()
+                .id(persisted.getId())
                 .targetDocument(DocumentResponse.fromEntity(target))
-                .relationType(request.getRelationType())
-                .description(request.getDescription())
+                .relationType(persisted.getRelationType())
+                .description(persisted.getDescription())
+                .createdBy(creatorSummary)
+                .createdAt(persisted.getCreateTime())
                 .build();
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(relation));
+    }
+
+    @DeleteMapping("/documents/{documentId}/relations/{relationId}")
+    @Operation(summary = "删除文档关联", description = "删除指定的文档关联关系")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public ResponseEntity<Result<Void>> deleteRelation(@PathVariable Long documentId,
+                                                        @PathVariable Long relationId) {
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+
+        // Find the relation and delete it
+        List<DocumentRelation> relations = documentRelationService.findRelationsByDocumentId(documentId);
+        DocumentRelation target = relations.stream()
+                .filter(r -> r.getId().equals(relationId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND, "关联关系不存在"));
+
+        documentRelationService.deleteRelation(
+                target.getSourceDocumentId(), target.getTargetDocumentId(),
+                target.getRelationType(), currentUserId);
+
+        log.info("删除文档关联成功, documentId={}, relationId={}", documentId, relationId);
+        return ResponseEntity.ok(Result.success());
     }
 
     @PutMapping("/documents/{documentId}")
@@ -209,6 +298,22 @@ public class DocumentController {
         populateDetailResponse(response, document, currentUserId);
 
         log.info("文档更新成功, documentId={}", documentId);
+        return ResponseEntity.ok(Result.success(response));
+    }
+
+    @PutMapping("/documents/{documentId}/autosave")
+    @Operation(summary = "自动保存文档", description = "在线编辑时自动保存文档内容，不创建版本记录，不强制要求 changelog")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public ResponseEntity<Result<DocumentDetailResponse>> autosaveDocument(@PathVariable Long documentId,
+                                                                           @Valid @RequestBody AutosaveRequest request) {
+        log.info("自动保存文档请求, documentId={}", documentId);
+
+        Long currentUserId = currentUserId();
+        Document document = documentService.autosave(documentId, request, currentUserId);
+        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(document);
+        populateDetailResponse(response, document, currentUserId);
+
+        log.info("自动保存文档成功, documentId={}", documentId);
         return ResponseEntity.ok(Result.success(response));
     }
 
@@ -605,6 +710,41 @@ public class DocumentController {
         DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
         populateDetailResponse(response, restored, currentUserId);
         return ResponseEntity.ok(Result.success(response));
+    }
+
+    @GetMapping("/documents/{documentId}/versions/diff")
+    @Operation(summary = "比较文档版本差异", description = "比较两个文档版本的内容差异，返回逐行变更明细和汇总统计")
+    @RequirePermission("document:view")
+    public Result<VersionDiffResponse> diffVersions(@PathVariable Long documentId,
+                                                     @RequestParam("from") String fromVersion,
+                                                     @RequestParam("to") String toVersion) {
+        log.info("比较文档版本差异请求, documentId={}, from={}, to={}", documentId, fromVersion, toVersion);
+
+        Long currentUserId = currentUserId();
+        var diffResult = documentVersionService.compareVersions(documentId, fromVersion, toVersion, currentUserId);
+
+        List<VersionDiffResponse.DiffChange> changes = diffResult.getChanges().stream()
+                .map(c -> VersionDiffResponse.DiffChange.builder()
+                        .type(c.getType())
+                        .lineNumber(c.getLineNumber())
+                        .content(c.getContent())
+                        .build())
+                .collect(Collectors.toList());
+
+        VersionDiffResponse response = VersionDiffResponse.builder()
+                .fromVersion(diffResult.getFromVersion())
+                .toVersion(diffResult.getToVersion())
+                .fromContent(diffResult.getFromContent())
+                .toContent(diffResult.getToContent())
+                .changes(changes)
+                .summary(VersionDiffResponse.DiffSummary.builder()
+                        .addedLines(diffResult.getSummary().getAddedLines())
+                        .removedLines(diffResult.getSummary().getRemovedLines())
+                        .modifiedLines(diffResult.getSummary().getModifiedLines())
+                        .build())
+                .build();
+
+        return Result.success(response);
     }
 
     @GetMapping("/documents/{documentId}/attachments")

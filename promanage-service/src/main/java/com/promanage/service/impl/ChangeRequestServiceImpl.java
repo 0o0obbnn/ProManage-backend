@@ -13,18 +13,28 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.service.entity.ChangeRequestImpact;
+import com.promanage.service.entity.Comment;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.Task;
+import com.promanage.service.entity.TaskDependency;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentTag;
+import com.promanage.service.entity.TestCase;
+import com.promanage.service.dto.ChangeRequestTimelineResponse;
+import com.promanage.service.dto.TimelineEvent;
 import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
 import com.promanage.service.mapper.ChangeRequestImpactMapper;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.TaskMapper;
+import com.promanage.service.mapper.TaskDependencyMapper;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.mapper.DocumentTagMapper;
+import com.promanage.service.mapper.TestCaseMapper;
 import com.promanage.service.service.IChangeRequestService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.service.IPermissionService;
+import com.promanage.service.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,7 +42,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -56,8 +70,12 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     private final CommentMapper commentMapper;
     private final IProjectService projectService;
     private final IPermissionService permissionService;
+    private final IUserService userService;
     private final TaskMapper taskMapper;
     private final DocumentMapper documentMapper;
+    private final TaskDependencyMapper taskDependencyMapper;
+    private final DocumentTagMapper documentTagMapper;
+    private final TestCaseMapper testCaseMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -685,6 +703,263 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
+    public ChangeRequestTimelineResponse getTimeline(Long changeRequestId, Long userId) {
+        log.info("获取变更请求时间线, changeRequestId={}, userId={}", changeRequestId, userId);
+
+        if (changeRequestId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
+        }
+
+        // 权限检查
+        if (!hasChangeRequestViewPermission(changeRequestId, userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "没有权限查看此变更请求的时间线");
+        }
+
+        ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
+        if (changeRequest == null) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
+        }
+
+        List<TimelineEvent> events = new ArrayList<>();
+
+        // 1. CREATED event
+        addCreatedEvent(events, changeRequest);
+
+        // 2. SUBMITTED event
+        addSubmittedEvent(events, changeRequest);
+
+        // 3. APPROVED / REJECTED events from approval records
+        addApprovalEvents(events, changeRequest);
+
+        // 4. APPROVED state event (from change request approvedAt)
+        addApprovedStateEvent(events, changeRequest);
+
+        // 5. IMPLEMENTED event
+        addImplementedEvent(events, changeRequest);
+
+        // 6. CLOSED event
+        addClosedEvent(events, changeRequest);
+
+        // 7. REOPENED event (if status was reset to DRAFT from CLOSED)
+        addReopenedEvent(events, changeRequest);
+
+        // 8. IMPACT_ANALYSIS events
+        addImpactAnalysisEvents(events, changeRequest);
+
+        // 9. COMMENT_ADDED events
+        addCommentEvents(events, changeRequest);
+
+        // Sort all events by timestamp ascending
+        events.sort((a, b) -> {
+            if (a.getTimestamp() == null && b.getTimestamp() == null) return 0;
+            if (a.getTimestamp() == null) return 1;
+            if (b.getTimestamp() == null) return -1;
+            return a.getTimestamp().compareTo(b.getTimestamp());
+        });
+
+        log.info("获取变更请求时间线成功, changeRequestId={}, eventCount={}", changeRequestId, events.size());
+
+        return ChangeRequestTimelineResponse.builder()
+                .changeRequestId(changeRequestId)
+                .events(events)
+                .build();
+    }
+
+    private void addCreatedEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        if (cr.getCreateTime() != null) {
+            events.add(TimelineEvent.builder()
+                    .id(cr.getId())
+                    .timestamp(cr.getCreateTime())
+                    .eventType("CREATED")
+                    .actorId(cr.getCreatorId())
+                    .actorName(resolveUserName(cr.getCreatorId()))
+                    .description("创建变更请求: " + cr.getTitle())
+                    .build());
+        }
+    }
+
+    private void addSubmittedEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        if (cr.getSubmittedAt() != null) {
+            events.add(TimelineEvent.builder()
+                    .id(cr.getId() + 100000)
+                    .timestamp(cr.getSubmittedAt())
+                    .eventType("SUBMITTED")
+                    .actorId(cr.getRequesterId())
+                    .actorName(resolveUserName(cr.getRequesterId()))
+                    .description("提交变更请求审批")
+                    .build());
+        }
+    }
+
+    private void addApprovalEvents(List<TimelineEvent> events, ChangeRequest cr) {
+        List<ChangeRequestApproval> approvals = getChangeRequestApprovalHistory(cr.getId());
+        for (ChangeRequestApproval approval : approvals) {
+            String eventType = "APPROVED".equals(approval.getStatus()) ? "APPROVED" : "REJECTED";
+            LocalDateTime ts = approval.getApprovedAt() != null
+                    ? approval.getApprovedAt()
+                    : approval.getCreateTime();
+
+            Map<String, Object> metadata = new HashMap<>();
+            if (approval.getComments() != null) {
+                metadata.put("comments", approval.getComments());
+            }
+            if (approval.getApprovalStep() != null) {
+                metadata.put("approvalStep", approval.getApprovalStep());
+            }
+            if (approval.getApprovalLevel() != null) {
+                metadata.put("approvalLevel", approval.getApprovalLevel());
+            }
+
+            String desc = "APPROVED".equals(eventType)
+                    ? "审批通过"
+                    : "审批拒绝";
+
+            events.add(TimelineEvent.builder()
+                    .id(approval.getId())
+                    .timestamp(ts)
+                    .eventType(eventType)
+                    .actorId(approval.getApproverId())
+                    .actorName(approval.getApproverName() != null
+                            ? approval.getApproverName()
+                            : resolveUserName(approval.getApproverId()))
+                    .description(desc)
+                    .metadata(metadata.isEmpty() ? null : metadata)
+                    .build());
+        }
+    }
+
+    private void addApprovedStateEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        // Only add if there is an approvedAt timestamp but no matching approval record
+        if (cr.getApprovedAt() != null) {
+            boolean hasApprovalRecord = events.stream()
+                    .anyMatch(e -> "APPROVED".equals(e.getEventType())
+                            && cr.getApprovedAt().equals(e.getTimestamp()));
+            if (!hasApprovalRecord) {
+                events.add(TimelineEvent.builder()
+                        .id(cr.getId() + 200000)
+                        .timestamp(cr.getApprovedAt())
+                        .eventType("APPROVED")
+                        .actorId(cr.getReviewerId())
+                        .actorName(resolveUserName(cr.getReviewerId()))
+                        .description("审批通过")
+                        .build());
+            }
+        }
+    }
+
+    private void addImplementedEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        if (cr.getImplementedAt() != null) {
+            events.add(TimelineEvent.builder()
+                    .id(cr.getId() + 300000)
+                    .timestamp(cr.getImplementedAt())
+                    .eventType("IMPLEMENTED")
+                    .actorId(cr.getAssigneeId())
+                    .actorName(resolveUserName(cr.getAssigneeId()))
+                    .description("变更已实施")
+                    .build());
+        }
+    }
+
+    private void addClosedEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        if (cr.getClosedAt() != null) {
+            events.add(TimelineEvent.builder()
+                    .id(cr.getId() + 400000)
+                    .timestamp(cr.getClosedAt())
+                    .eventType("CLOSED")
+                    .actorId(cr.getUpdaterId())
+                    .actorName(resolveUserName(cr.getUpdaterId()))
+                    .description("关闭变更请求")
+                    .build());
+        }
+    }
+
+    private void addReopenedEvent(List<TimelineEvent> events, ChangeRequest cr) {
+        // If current status is DRAFT but the CR was previously submitted (submittedAt exists),
+        // this indicates a reopen from CLOSED or rejection re-edit
+        if ("DRAFT".equals(cr.getStatus()) && cr.getSubmittedAt() != null && cr.getClosedAt() != null) {
+            // The reopen happened between closedAt and the current updateTime
+            // Use updateTime as the best approximation
+            events.add(TimelineEvent.builder()
+                    .id(cr.getId() + 500000)
+                    .timestamp(cr.getUpdateTime())
+                    .eventType("REOPENED")
+                    .actorId(cr.getUpdaterId())
+                    .actorName(resolveUserName(cr.getUpdaterId()))
+                    .description("重新打开变更请求")
+                    .build());
+        }
+    }
+
+    private void addImpactAnalysisEvents(List<TimelineEvent> events, ChangeRequest cr) {
+        List<ChangeRequestImpact> impacts = getChangeRequestImpacts(cr.getId());
+        for (ChangeRequestImpact impact : impacts) {
+            Map<String, Object> metadata = new HashMap<>();
+            if (impact.getEntityType() != null) {
+                metadata.put("entityType", impact.getEntityType());
+            }
+            if (impact.getEntityTitle() != null) {
+                metadata.put("entityTitle", impact.getEntityTitle());
+            }
+            if (impact.getImpactLevel() != null) {
+                metadata.put("impactLevel", impact.getImpactLevel());
+            }
+            if (impact.getConfidenceScore() != null) {
+                metadata.put("confidenceScore", impact.getConfidenceScore());
+            }
+
+            events.add(TimelineEvent.builder()
+                    .id(impact.getId() + 600000)
+                    .timestamp(impact.getCreateTime())
+                    .eventType("IMPACT_ANALYSIS")
+                    .actorId(impact.getCreatorId())
+                    .actorName(resolveUserName(impact.getCreatorId()))
+                    .description("执行影响分析，发现 " + impacts.size() + " 个受影响实体")
+                    .metadata(metadata.isEmpty() ? null : metadata)
+                    .build());
+        }
+    }
+
+    private void addCommentEvents(List<TimelineEvent> events, ChangeRequest cr) {
+        try {
+            List<Comment> comments = commentMapper.findByEntityTypeAndEntityId("CHANGE_REQUEST", cr.getId());
+            for (Comment comment : comments) {
+                Map<String, Object> metadata = new HashMap<>();
+                if (comment.getContent() != null) {
+                    String content = comment.getContent();
+                    metadata.put("contentPreview", content.length() > 100
+                            ? content.substring(0, 100) + "..."
+                            : content);
+                }
+
+                events.add(TimelineEvent.builder()
+                        .id(comment.getId() + 700000)
+                        .timestamp(comment.getCreateTime())
+                        .eventType("COMMENT_ADDED")
+                        .actorId(comment.getAuthorId())
+                        .actorName(resolveUserName(comment.getAuthorId()))
+                        .description("添加评论")
+                        .metadata(metadata.isEmpty() ? null : metadata)
+                        .build());
+            }
+        } catch (Exception e) {
+            log.warn("查询变更请求评论事件失败, changeRequestId={}", cr.getId(), e);
+        }
+    }
+
+    private String resolveUserName(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        try {
+            var user = userService.getById(userId);
+            return user != null ? user.getRealName() : null;
+        } catch (Exception e) {
+            log.warn("查询用户名称失败, userId={}", userId);
+            return null;
+        }
+    }
+
+    @Override
     public int getChangeRequestCommentCount(Long changeRequestId) {
         log.debug("统计变更请求评论数量, changeRequestId={}", changeRequestId);
 
@@ -802,54 +1077,126 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     /**
-     * 执行基础影响分析（基于项目中的实际任务和文档）
+     * 执行增强影响分析
+     * 综合标签匹配、依赖链追踪、测试用例关联计算影响评分
      */
     private List<ChangeRequestImpact> performBasicImpactAnalysis(ChangeRequest changeRequest) {
         List<ChangeRequestImpact> impacts = new ArrayList<>();
         Long projectId = changeRequest.getProjectId();
 
-        // Query tasks in the same project
-        LambdaQueryWrapper<Task> taskWrapper = new LambdaQueryWrapper<Task>()
-                .eq(Task::getProjectId, projectId)
-                .eq(Task::getDeleted, false);
-        List<Task> tasks = taskMapper.selectList(taskWrapper);
+        List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                .eq(Task::getProjectId, projectId).eq(Task::getDeleted, false));
+        List<Document> documents = documentMapper.selectList(new LambdaQueryWrapper<Document>()
+                .eq(Document::getProjectId, projectId).eq(Document::getDeleted, false));
+        List<TestCase> testCases = testCaseMapper.selectList(new LambdaQueryWrapper<TestCase>()
+                .eq(TestCase::getProjectId, projectId));
+
+        Set<Long> crTags = getChangeRequestTagIds(changeRequest);
 
         for (Task task : tasks) {
-            ChangeRequestImpact impact = new ChangeRequestImpact();
-            impact.setEntityType("TASK");
-            impact.setEntityId(task.getId());
-            impact.setEntityTitle(task.getTitle());
-            impact.setImpactDescription("变更可能影响此任务的执行");
-            impact.setImpactLevel("MEDIUM");
-            impact.setConfidenceScore(0.7);
-            impact.setIsVerified(false);
-            impact.setAnalysisVersion("v1.0");
-            impact.setAnalysisDetails("{\"type\": \"task_dependency\"}");
-            impact.setIsValid(true);
-            impacts.add(impact);
+            double confidence = computeTaskConfidence(task, changeRequest, crTags);
+            if (confidence > 0.1) {
+                impacts.add(buildImpact("TASK", task.getId(), task.getTitle(),
+                        confidence, "变更可能影响此任务的执行"));
+            }
         }
-
-        // Query documents in the same project
-        LambdaQueryWrapper<Document> docWrapper = new LambdaQueryWrapper<Document>()
-                .eq(Document::getProjectId, projectId)
-                .eq(Document::getDeleted, false);
-        List<Document> documents = documentMapper.selectList(docWrapper);
 
         for (Document doc : documents) {
-            ChangeRequestImpact impact = new ChangeRequestImpact();
-            impact.setEntityType("DOCUMENT");
-            impact.setEntityId(doc.getId());
-            impact.setEntityTitle(doc.getTitle());
-            impact.setImpactDescription("变更可能需要更新此文档");
-            impact.setImpactLevel("MEDIUM");
-            impact.setConfidenceScore(0.7);
-            impact.setIsVerified(false);
-            impact.setAnalysisVersion("v1.0");
-            impact.setAnalysisDetails("{\"type\": \"document_update\"}");
-            impact.setIsValid(true);
-            impacts.add(impact);
+            double confidence = computeDocumentConfidence(doc, changeRequest, crTags);
+            if (confidence > 0.1) {
+                impacts.add(buildImpact("DOCUMENT", doc.getId(), doc.getTitle(),
+                        confidence, "变更可能需要更新此文档"));
+            }
         }
 
+        for (TestCase tc : testCases) {
+            double confidence = computeTestCaseConfidence(tc, changeRequest);
+            if (confidence > 0.1) {
+                impacts.add(buildImpact("TEST_CASE", tc.getId(), tc.getTitle(),
+                        confidence, "变更可能影响此测试用例的验证结果"));
+            }
+        }
+
+        impacts.sort((a, b) -> Double.compare(
+                b.getConfidenceScore() != null ? b.getConfidenceScore() : 0,
+                a.getConfidenceScore() != null ? a.getConfidenceScore() : 0));
+
         return impacts;
+    }
+
+    private Set<Long> getChangeRequestTagIds(ChangeRequest cr) {
+        return Set.of();
+    }
+
+    private double computeTaskConfidence(Task task, ChangeRequest cr, Set<Long> crTags) {
+        double score = 0.5;
+
+        if (cr.getRequesterId() != null && cr.getRequesterId().equals(task.getAssigneeId())) {
+            score += 0.4;
+        }
+
+        List<TaskDependency> deps = taskDependencyMapper.selectList(
+                new LambdaQueryWrapper<TaskDependency>()
+                        .eq(TaskDependency::getDependentTaskId, task.getId()));
+        if (!deps.isEmpty()) {
+            score += 0.1;
+        }
+
+        return Math.min(score, 1.0);
+    }
+
+    private double computeDocumentConfidence(Document doc, ChangeRequest cr, Set<Long> crTags) {
+        double score = 0.4;
+
+        List<DocumentTag> docTags = documentTagMapper.selectList(
+                new LambdaQueryWrapper<DocumentTag>()
+                        .eq(DocumentTag::getDocumentId, doc.getId()));
+        if (!docTags.isEmpty() && !crTags.isEmpty()) {
+            long overlap = docTags.stream()
+                    .filter(dt -> crTags.contains(dt.getTagId()))
+                    .count();
+            if (overlap > 0) {
+                score += 0.3 * ((double) overlap / docTags.size());
+            }
+        }
+
+        if (cr.getProjectId() != null && cr.getProjectId().equals(doc.getProjectId())) {
+            score += 0.1;
+        }
+
+        return Math.min(score, 1.0);
+    }
+
+    private double computeTestCaseConfidence(TestCase tc, ChangeRequest cr) {
+        double score = 0.3;
+
+        if (tc.getRequirementId() != null) {
+            score += 0.4;
+        }
+
+        if (tc.getTaskId() != null && cr.getProjectId() != null) {
+            Task task = taskMapper.selectById(tc.getTaskId());
+            if (task != null && task.getProjectId().equals(cr.getProjectId())) {
+                score += 0.2;
+            }
+        }
+
+        return Math.min(score, 1.0);
+    }
+
+    private ChangeRequestImpact buildImpact(String type, Long entityId, String title,
+                                             double confidence, String description) {
+        ChangeRequestImpact impact = new ChangeRequestImpact();
+        impact.setEntityType(type);
+        impact.setEntityId(entityId);
+        impact.setEntityTitle(title);
+        impact.setImpactDescription(description);
+        impact.setImpactLevel(confidence >= 0.8 ? "HIGH" : confidence >= 0.5 ? "MEDIUM" : "LOW");
+        impact.setConfidenceScore(Math.round(confidence * 100.0) / 100.0);
+        impact.setIsVerified(false);
+        impact.setAnalysisVersion("v2.0");
+        impact.setAnalysisDetails("{\"type\": \"enhanced_analysis\"}");
+        impact.setIsValid(true);
+        return impact;
     }
 }

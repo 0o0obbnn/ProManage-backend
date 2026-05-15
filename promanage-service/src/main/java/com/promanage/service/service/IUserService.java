@@ -151,14 +151,27 @@ public interface IUserService {
     /**
      * 重置密码 (管理员操作)
      * <p>
-     * 不需要验证旧密码,直接设置新密码
+     * 不需要验证旧密码,直接设置新密码。需要当前用户已登录且为系统管理员。
      * </p>
      *
      * @param id 用户ID
      * @param newPassword 新密码 (明文)
-     * @throws com.promanage.common.exception.BusinessException 如果用户不存在
+     * @throws com.promanage.common.exception.BusinessException 如果用户不存在或无权限
      */
     void resetPassword(Long id, String newPassword);
+
+    /**
+     * 通过验证码重置密码 (忘记密码场景)
+     * <p>
+     * 用于忘记密码流程中,用户已通过邮箱验证码验证身份后重置密码。
+     * 不需要当前用户已登录,因为调用此方法前已通过验证码确认了用户身份。
+     * </p>
+     *
+     * @param id 用户ID (由验证码流程中查询邮箱获得)
+     * @param newPassword 新密码 (明文)
+     * @throws com.promanage.common.exception.BusinessException 如果用户不存在
+     */
+    void resetPasswordByVerification(Long id, String newPassword);
 
     /**
      * 更新用户状态

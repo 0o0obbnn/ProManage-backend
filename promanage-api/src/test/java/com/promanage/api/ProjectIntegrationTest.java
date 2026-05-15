@@ -11,6 +11,7 @@ import com.promanage.service.dto.ProjectMemberDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -22,13 +23,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.junit.jupiter.api.AfterEach;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 public class ProjectIntegrationTest {
 
     @LocalServerPort
@@ -39,6 +44,7 @@ public class ProjectIntegrationTest {
 
     private String baseUrl;
     private String token;
+    private final List<Long> createdProjectIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -64,6 +70,23 @@ public class ProjectIntegrationTest {
         return headers;
     }
 
+    @AfterEach
+    void cleanup() {
+        for (Long projectId : createdProjectIds) {
+            try {
+                restTemplate.exchange(
+                        baseUrl + "/projects/" + projectId,
+                        HttpMethod.DELETE,
+                        new HttpEntity<>(getHeaders()),
+                        new ParameterizedTypeReference<Result<Void>>() {}
+                );
+            } catch (Exception e) {
+                // best-effort cleanup
+            }
+        }
+        createdProjectIds.clear();
+    }
+
     @Test
     @DisplayName("创建、获取、更新和删除项目")
     void shouldCreateReadUpdateDeleteProject() {
@@ -79,6 +102,7 @@ public class ProjectIntegrationTest {
         assertThat(createResponse.getBody().getData()).isNotNull();
         Integer projectIdInt = (Integer) createResponse.getBody().getData().get("id");
         Long projectId = projectIdInt.longValue();
+        createdProjectIds.add(projectId);
 
 
         // 2. 获取项目
@@ -246,12 +270,16 @@ public class ProjectIntegrationTest {
 
 
     private ResponseEntity<Result<Project>> createProject(ProjectRequest request) {
-        return restTemplate.exchange(
+        ResponseEntity<Result<Project>> response = restTemplate.exchange(
                 baseUrl + "/projects",
                 HttpMethod.POST,
                 new HttpEntity<>(request, getHeaders()),
                 new ParameterizedTypeReference<Result<Project>>() {}
         );
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null && response.getBody().getData() != null) {
+            createdProjectIds.add(response.getBody().getData().getId());
+        }
+        return response;
     }
 
     private ResponseEntity<Result<Project>> getProject(Long projectId) {

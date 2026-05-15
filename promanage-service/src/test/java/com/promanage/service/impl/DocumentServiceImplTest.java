@@ -1,9 +1,11 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.IProjectService;
+import com.promanage.service.dto.request.AutosaveRequest;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
@@ -11,6 +13,7 @@ import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
 import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.service.IDocumentAccessLogService;
 import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentVersionService;
@@ -66,6 +69,9 @@ class DocumentServiceImplTest {
     private MinioService minioService;
 
     @Mock
+    private IDocumentAccessLogService documentAccessLogService;
+
+    @Mock
     private HttpServletResponse response;
 
     @InjectMocks
@@ -79,6 +85,8 @@ class DocumentServiceImplTest {
         ReflectionTestUtils.setField(documentService, "minioService", minioService);
         // Inject DocumentVersionService mock (injected via @Autowired in service)
         ReflectionTestUtils.setField(documentService, "documentVersionService", documentVersionService);
+        // Inject DocumentAccessLogService mock (injected via @Autowired in service)
+        ReflectionTestUtils.setField(documentService, "documentAccessLogService", documentAccessLogService);
     }
 
     @Test
@@ -178,6 +186,126 @@ class DocumentServiceImplTest {
         assertEquals(5L, document.getFileSize());
         assertNotNull(document.getFileUrl());
         verify(documentMapper).insert(any(Document.class));
+    }
+
+    // ==========================================
+    // File Upload Validation Tests
+    // ==========================================
+
+    @Nested
+    @ExtendWith(MockitoExtension.class)
+    class FileUploadValidation {
+
+        @Test
+        void shouldThrowException_whenFileSizeExceedsLimit() {
+            // Given - 创建超过500MB的文件
+            byte[] largeFileContent = new byte[524288001]; // 500MB + 1 byte
+            DocumentUploadRequest request = new DocumentUploadRequest();
+            request.setProjectId(1L);
+            request.setTitle("大文件");
+            request.setFile(new MockMultipartFile("file", "large.pdf", "application/pdf", largeFileContent));
+
+            // 使用 lenient stubbing 因为异常在权限验证之前抛出
+            lenient().doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+
+            // When & Then
+            BusinessException exception = assertThrows(BusinessException.class, () -> {
+                documentService.upload(request, 99L);
+            });
+
+            assertEquals(ResultCode.PARAM_ERROR.getCode(), exception.getCode());
+            assertTrue(exception.getMessage().contains("文件大小超过限制"));
+            assertTrue(exception.getMessage().contains("500"));
+        }
+
+        @Test
+        void shouldThrowException_whenFileTypeNotAllowed() {
+            // Given - 不允许的文件类型 .exe
+            DocumentUploadRequest request = new DocumentUploadRequest();
+            request.setProjectId(1L);
+            request.setTitle("可执行文件");
+            request.setFile(new MockMultipartFile("file", "program.exe", "application/octet-stream", "content".getBytes()));
+
+            lenient().doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+
+            // When & Then
+            BusinessException exception = assertThrows(BusinessException.class, () -> {
+                documentService.upload(request, 99L);
+            });
+
+            assertEquals(ResultCode.PARAM_ERROR.getCode(), exception.getCode());
+            assertTrue(exception.getMessage().contains("不支持的文件类型"));
+            assertTrue(exception.getMessage().contains("exe"));
+        }
+
+        @Test
+        void shouldThrowException_whenFileHasNoExtension() {
+            // Given - 没有扩展名的文件
+            DocumentUploadRequest request = new DocumentUploadRequest();
+            request.setProjectId(1L);
+            request.setTitle("无扩展名文件");
+            request.setFile(new MockMultipartFile("file", "filename", "text/plain", "content".getBytes()));
+
+            lenient().doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+
+            // When & Then
+            BusinessException exception = assertThrows(BusinessException.class, () -> {
+                documentService.upload(request, 99L);
+            });
+
+            assertEquals(ResultCode.PARAM_ERROR.getCode(), exception.getCode());
+            assertTrue(exception.getMessage().contains("无法识别文件类型"));
+        }
+
+        @Test
+        void shouldAllowUpload_whenFileTypesAreValid() throws Exception {
+            // 测试多个允许的文件类型
+            String[] allowedTypes = {"pdf", "doc", "docx", "xls", "xlsx", "txt", "md", "png", "jpg"};
+
+            for (String fileType : allowedTypes) {
+                DocumentUploadRequest request = new DocumentUploadRequest();
+                request.setProjectId(1L);
+                request.setTitle("测试文件." + fileType);
+                request.setFile(new MockMultipartFile("file",
+                    "test." + fileType,
+                    "application/octet-stream",
+                    "small content".getBytes()));
+
+                doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+                when(documentMapper.insert(any(Document.class))).thenAnswer(invocation -> {
+                    Document doc = invocation.getArgument(0);
+                    doc.setId(1L);
+                    return 1;
+                });
+
+                // Should not throw
+                Document result = documentService.upload(request, 99L);
+                assertNotNull(result);
+
+                // Reset mocks for next iteration
+                reset(documentPermissionService, documentMapper);
+            }
+        }
+
+        @Test
+        void shouldSupportCaseInsensitiveExtensions() throws Exception {
+            // Given - 大写扩展名应该也能通过
+            DocumentUploadRequest request = new DocumentUploadRequest();
+            request.setProjectId(1L);
+            request.setTitle("PDF文件");
+            request.setFile(new MockMultipartFile("file", "document.PDF", "application/pdf", "content".getBytes()));
+
+            doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+            when(documentMapper.insert(any(Document.class))).thenAnswer(invocation -> {
+                Document doc = invocation.getArgument(0);
+                doc.setId(1L);
+                return 1;
+            });
+
+            // Should not throw - 大写扩展名应该被接受
+            Document result = documentService.upload(request, 99L);
+            assertNotNull(result);
+        }
     }
 
     @Test
@@ -578,6 +706,209 @@ class DocumentServiceImplTest {
             assertNotNull(result);
             verify(documentMapper).updateById(any(Document.class));
             // Verify that version creation was NOT called (content is the same)
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+    }
+
+    // ==========================================
+    // Autosave Tests
+    // ==========================================
+
+    @Nested
+    class AutosaveDocument {
+
+        private Long documentId = 10L;
+        private Long userId = 1L;
+
+        @Test
+        void shouldUpdateTitleAndContent_whenContentChanged() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("Autosaved Title");
+            request.setContent("Autosaved content");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.autosave(documentId, request, userId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(argThat((Document doc) ->
+                    doc.getId().equals(documentId)
+                    && "Autosaved Title".equals(doc.getTitle())
+                    && "Autosaved content".equals(doc.getContent())
+            ));
+            // Must NOT create a version
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+            // Must record EDIT access
+            verify(documentAccessLogService).recordAccess(userId, documentId, "EDIT");
+        }
+
+        @Test
+        void shouldSkipUpdate_whenNothingChanged() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Same Title");
+            existingDoc.setContent("Same content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("Same Title");
+            request.setContent("Same content");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+
+            // When
+            Document result = documentService.autosave(documentId, request, userId);
+
+            // Then
+            assertNotNull(result);
+            assertSame(existingDoc, result);
+            verify(documentMapper, never()).updateById(any(Document.class));
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+            verify(documentAccessLogService, never()).recordAccess(anyLong(), anyLong(), anyString());
+        }
+
+        @Test
+        void shouldUpdateTitleOnly_whenOnlyTitleChanged() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Old Title");
+            existingDoc.setContent("Same content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("New Title");
+            request.setContent("Same content");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.autosave(documentId, request, userId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            verify(documentAccessLogService).recordAccess(userId, documentId, "EDIT");
+        }
+
+        @Test
+        void shouldUpdateContentOnly_whenOnlyContentChanged() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Same Title");
+            existingDoc.setContent("Old content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("Same Title");
+            request.setContent("New content");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.autosave(documentId, request, userId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            verify(documentAccessLogService).recordAccess(userId, documentId, "EDIT");
+        }
+
+        @Test
+        void shouldSkipUpdate_whenBothFieldsAreNull() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Title");
+            existingDoc.setContent("Content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            // Both fields are null
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+
+            // When
+            Document result = documentService.autosave(documentId, request, userId);
+
+            // Then - null fields mean "no change requested"
+            assertNotNull(result);
+            assertSame(existingDoc, result);
+            verify(documentMapper, never()).updateById(any(Document.class));
+        }
+
+        @Test
+        void shouldThrowException_whenUserHasNoEditPermission() {
+            // Given
+            doThrow(new BusinessException(ResultCode.FORBIDDEN, "无权更新此文档"))
+                    .when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("New Title");
+            request.setContent("New content");
+
+            // When & Then
+            BusinessException exception = assertThrows(
+                    BusinessException.class,
+                    () -> documentService.autosave(documentId, request, userId)
+            );
+
+            assertTrue(exception.getMessage().contains("无权更新"));
+            verify(documentMapper, never()).updateById(any(Document.class));
+        }
+
+        @Test
+        void shouldThrowException_whenDocumentNotFound() {
+            // Given
+            when(documentMapper.selectById(documentId)).thenReturn(null);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setTitle("New Title");
+            request.setContent("New content");
+
+            // When & Then
+            assertThrows(
+                    BusinessException.class,
+                    () -> documentService.autosave(documentId, request, userId)
+            );
+
+            verify(documentMapper, never()).updateById(any(Document.class));
+        }
+
+        @Test
+        void shouldNeverCreateVersion_evenWhenContentChanges() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Title");
+            existingDoc.setContent("Old content");
+
+            AutosaveRequest request = new AutosaveRequest();
+            request.setContent("New content");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, userId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            documentService.autosave(documentId, request, userId);
+
+            // Then - key differentiator from updateDocument: no version created
             verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
         }
     }

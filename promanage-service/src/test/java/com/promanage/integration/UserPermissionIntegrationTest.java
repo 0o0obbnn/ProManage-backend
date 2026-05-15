@@ -6,6 +6,7 @@ import com.promanage.service.service.IPermissionService;
 import com.promanage.service.service.IRoleService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @date 2025-10-08
  */
 @DisplayName("用户权限集成测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class UserPermissionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired

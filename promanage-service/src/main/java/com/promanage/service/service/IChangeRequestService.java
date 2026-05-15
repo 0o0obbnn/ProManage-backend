@@ -1,6 +1,7 @@
 package com.promanage.service.service;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.service.dto.ChangeRequestTimelineResponse;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.service.entity.ChangeRequestImpact;
@@ -216,6 +217,18 @@ public interface IChangeRequestService {
      * @return 审批历史列表
      */
     List<ChangeRequestApproval> getChangeRequestApprovalHistory(Long changeRequestId);
+
+    /**
+     * 获取变更请求完整时间线
+     * <p>
+     * 聚合变更请求全生命周期事件：创建、提交、审批、影响分析、实施、关闭、重开、评论
+     * </p>
+     *
+     * @param changeRequestId 变更请求ID
+     * @param userId 当前用户ID（用于权限校验）
+     * @return 时间线响应
+     */
+    ChangeRequestTimelineResponse getTimeline(Long changeRequestId, Long userId);
 
     /**
      * 获取变更请求评论数量

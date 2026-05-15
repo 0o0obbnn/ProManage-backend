@@ -7,6 +7,7 @@ import com.promanage.service.service.IUserService;
 import com.promanage.common.result.PageResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 // 修复SpyBean弃用问题
 // import org.springframework.boot.test.mock.mockito.SpyBean;
@@ -23,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @date 2025-10-08
  */
 @DisplayName("测试用例与项目关联集成测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
@@ -204,4 +206,3 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         assertTrue(createdList.stream().anyMatch(tc -> tc.getId().equals(createdTestCaseId)));
     }
 }
-

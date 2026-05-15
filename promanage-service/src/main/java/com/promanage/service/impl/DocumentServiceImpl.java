@@ -1,11 +1,13 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.config.UploadProperties;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.enums.DocumentStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IProjectService;
+import com.promanage.service.dto.request.AutosaveRequest;
 import com.promanage.service.dto.request.CreateDocumentRequest;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
@@ -17,6 +19,7 @@ import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.Project;
 import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.service.IDocumentAccessLogService;
 import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentService;
@@ -67,6 +70,11 @@ public class DocumentServiceImpl implements IDocumentService {
     private final DocumentTagManagementService documentTagManagementService;
     private final DocumentStatisticsService documentStatisticsService;
     private final IDocumentFavoriteService documentFavoriteService;
+    private final IDocumentAccessLogService documentAccessLogService;
+
+    // UploadProperties 将通过构造函数注入，但需要使用 @Autowired 以支持可选注入
+    @Autowired(required = false)
+    private UploadProperties uploadProperties;
 
     @Autowired
     private IDocumentVersionService documentVersionService;
@@ -91,6 +99,9 @@ public class DocumentServiceImpl implements IDocumentService {
             if (latestViewCount != null) {
                 document.setViewCount(latestViewCount);
             }
+
+            // Record view access for recent-documents tracking
+            documentAccessLogService.recordAccess(userId, id, "VIEW");
         }
 
         return document;
@@ -348,6 +359,9 @@ public class DocumentServiceImpl implements IDocumentService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "上传文件不能为空");
         }
 
+        // 验证文件大小和类型
+        validateUploadFile(file);
+
         documentPermissionService.validateProjectCreateAccess(request.getProjectId(), uploaderId);
 
         Document document = new Document();
@@ -402,6 +416,9 @@ public class DocumentServiceImpl implements IDocumentService {
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename);
         String downloadUrl = resolveDownloadUrl(document.getFileUrl());
         response.sendRedirect(downloadUrl);
+
+        // Record download access for recent-documents tracking
+        documentAccessLogService.recordAccess(userId, id, "DOWNLOAD");
     }
 
     @Override
@@ -511,6 +528,47 @@ public class DocumentServiceImpl implements IDocumentService {
         }
 
         log.info("文档更新成功, documentId={}, contentChanged={}", documentId, contentChanged);
+
+        // Record edit access for recent-documents tracking
+        documentAccessLogService.recordAccess(updaterId, documentId, "EDIT");
+
+        return getByIdWithoutView(documentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "documents", key = "#documentId")
+    public Document autosave(Long documentId, AutosaveRequest request, Long userId) {
+        log.info("自动保存文档, documentId={}, userId={}", documentId, userId);
+
+        // Reuse the same permission check as formal update
+        documentPermissionService.validateDocumentUpdateAccess(documentId, userId);
+
+        Document existing = getByIdWithoutView(documentId);
+
+        // Debounce: skip if both title and content are unchanged
+        boolean titleChanged = request.getTitle() != null
+                && !request.getTitle().equals(existing.getTitle());
+        boolean contentChanged = request.getContent() != null
+                && !request.getContent().equals(existing.getContent());
+
+        if (!titleChanged && !contentChanged) {
+            log.info("自动保存跳过（内容未变化）, documentId={}", documentId);
+            return existing;
+        }
+
+        Document update = new Document();
+        update.setId(documentId);
+        update.setTitle(request.getTitle());
+        update.setContent(request.getContent());
+        documentMapper.updateById(update);
+
+        // Record edit access for recent-documents tracking
+        documentAccessLogService.recordAccess(userId, documentId, "EDIT");
+
+        log.info("自动保存成功, documentId={}, titleChanged={}, contentChanged={}",
+                documentId, titleChanged, contentChanged);
+
         return getByIdWithoutView(documentId);
     }
 
@@ -569,5 +627,78 @@ public class DocumentServiceImpl implements IDocumentService {
             }
         }
         return fileUrl;
+    }
+
+    /**
+     * 验证上传文件的大小和类型。
+     *
+     * @param file 上传的文件
+     * @throws BusinessException 当文件大小超过限制或类型不在白名单中时抛出
+     */
+    private void validateUploadFile(MultipartFile file) {
+        // 使用默认值或配置值
+        long maxSize = uploadProperties != null ? uploadProperties.getMaxFileSize() : 524288000L; // 默认 500MB
+
+        // 验证文件大小
+        if (file.getSize() > maxSize) {
+            String maxSizeMB = String.format("%.2f", maxSize / (1024.0 * 1024.0));
+            throw new BusinessException(ResultCode.PARAM_ERROR,
+                String.format("文件大小超过限制，最大允许 %sMB", maxSizeMB));
+        }
+
+        // 验证文件类型
+        String originalFilename = file.getOriginalFilename();
+        if (StringUtils.isBlank(originalFilename)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文件名不能为空");
+        }
+
+        String fileExtension = getFileExtension(originalFilename);
+        if (StringUtils.isBlank(fileExtension)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "无法识别文件类型，请确保文件有扩展名");
+        }
+
+        // 使用默认白名单或配置白名单
+        List<String> allowedTypes = uploadProperties != null && uploadProperties.getAllowedTypes() != null
+            ? uploadProperties.getAllowedTypes()
+            : getDefaultAllowedTypes();
+
+        if (!allowedTypes.contains(fileExtension.toLowerCase())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR,
+                String.format("不支持的文件类型：%s。支持的类型：%s",
+                    fileExtension,
+                    String.join("、", allowedTypes)));
+        }
+
+        log.debug("文件校验通过: 大小={} bytes, 类型={}", file.getSize(), fileExtension);
+    }
+
+    /**
+     * 获取默认允许的文件类型列表。
+     *
+     * @return 默认允许的文件类型
+     */
+    private List<String> getDefaultAllowedTypes() {
+        return List.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "txt", "md", "csv", "json", "xml", "html",
+            "png", "jpg", "jpeg", "gif", "svg", "zip", "rar");
+    }
+
+    /**
+     * 从文件名中提取扩展名。
+     *
+     * @param filename 文件名
+     * @return 扩展名（不包含点号），如果无扩展名返回空字符串
+     */
+    private String getFileExtension(String filename) {
+        if (StringUtils.isBlank(filename)) {
+            return "";
+        }
+
+        int lastDotIndex = filename.lastIndexOf('.');
+        if (lastDotIndex == -1 || lastDotIndex == filename.length() - 1) {
+            return "";
+        }
+
+        return filename.substring(lastDotIndex + 1);
     }
 }

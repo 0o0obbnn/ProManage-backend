@@ -10,17 +10,24 @@ spring:
   
   # 数据源配置
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: org.postgresql.Driver
+    url: ${DB_URL:jdbc:h2:mem:promanage;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
-  
+
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 500MB
+      max-request-size: 500MB
+
   # Flyway配置
   flyway:
     enabled: true
@@ -52,7 +59,12 @@ promanage:
     isolation-enabled: ${TENANT_ISOLATION_ENABLED:true}
     default-tenant-id: 1
     strict-mode: ${TENANT_STRICT_MODE:true}  # 严格模式:租户ID未设置时抛出异常
-  
+
+  # 文件上传配置
+  upload:
+    max-file-size: ${UPLOAD_MAX_FILE_SIZE:524288000}  # 500MB in bytes
+    allowed-types: ${UPLOAD_ALLOWED_TYPES:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv,json,xml,html,png,jpg,jpeg,gif,svg,zip,rar}
+
   # 组织模块配置
   organization:
     default-subscription-plan: FREE
@@ -93,12 +105,12 @@ promanage:
   # 安全配置
   security:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET:zMt7b8gOlPv3B6Sp/bamrqIuIej5YcCZ0jPmsr4NH+0BqAbanYYTlRSRQWydDqOI}
       expiration: 86400000  # 24小时
     cors:
-      allowed-origins: ${CORS_ORIGINS}
+      allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
       allowed-methods: GET,POST,PUT,DELETE,OPTIONS
-      allowed-headers: "*"
+      allowed-headers: Authorization,Content-Type,X-Requested-With
       allow-credentials: true
     # 速率限制配置
     rate-limit:

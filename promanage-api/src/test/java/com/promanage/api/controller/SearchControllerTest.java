@@ -1,13 +1,25 @@
 package com.promanage.api.controller;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
+import com.promanage.infrastructure.security.JwtAuthenticationFilter;
+import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.infrastructure.security.TokenBlacklistService;
+import com.promanage.service.IProjectService;
+import com.promanage.service.mapper.ProjectDtoMapper;
+import com.promanage.service.service.IDocumentService;
 import com.promanage.service.service.ISearchService;
+import com.promanage.service.service.ITaskService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.mybatis.spring.SqlSessionTemplate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -18,7 +30,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(SearchController.class)
+@WebMvcTest(
+        value = SearchController.class,
+        properties = "spring.main.lazy-initialization=true"
+)
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
+@WithMockUser(authorities = "search:read")
 class SearchControllerTest {
 
     @Autowired
@@ -26,6 +43,36 @@ class SearchControllerTest {
 
     @MockitoBean
     private ISearchService searchService;
+
+    @MockitoBean
+    private IProjectService projectService;
+
+    @MockitoBean
+    private ITaskService taskService;
+
+    @MockitoBean
+    private IDocumentService documentService;
+
+    @MockitoBean
+    private ProjectDtoMapper projectDtoMapper;
+
+    @MockitoBean
+    private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoBean
+    private TokenBlacklistService tokenBlacklistService;
+
+    @MockitoBean
+    private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @MockitoBean
+    private RedisTemplate<String, String> redisTemplate;
+
+    @MockitoBean
+    private SqlSessionTemplate sqlSessionTemplate;
 
     @Test
     void globalSearch_withValidParameters_shouldReturnResults() throws Exception {

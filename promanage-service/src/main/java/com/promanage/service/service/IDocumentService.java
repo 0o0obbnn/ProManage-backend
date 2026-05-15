@@ -1,6 +1,7 @@
 package com.promanage.service.service;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.service.dto.request.AutosaveRequest;
 import com.promanage.service.dto.request.CreateDocumentRequest;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
@@ -94,6 +95,20 @@ public interface IDocumentService {
      * @return 文档实体
      */
     Document updateDocument(Long documentId, UpdateDocumentRequest request, Long updaterId);
+
+    /**
+     * 自动保存文档
+     * <p>
+     * 在线编辑时的自动保存，不创建版本记录，不强制要求 changelog。
+     * 仅更新 title 和 content，带防抖逻辑（内容未变则跳过）。
+     * </p>
+     *
+     * @param documentId 文档ID
+     * @param request    自动保存请求（只含 title 和 content）
+     * @param userId     操作用户ID
+     * @return 更新后的文档实体
+     */
+    Document autosave(Long documentId, AutosaveRequest request, Long userId);
 
     /**
      * 根据文档ID删除文档

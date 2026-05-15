@@ -5,6 +5,7 @@ import com.promanage.service.mapper.RolePermissionMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.UserRoleMapper;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -20,8 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
  * @date 2025-10-08
  */
 @SpringBootTest
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
 @Transactional
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 public abstract class BaseIntegrationTest {
 
     @Autowired

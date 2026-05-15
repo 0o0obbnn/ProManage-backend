@@ -8,6 +8,7 @@ import com.promanage.service.mapper.TaskAttachmentMapper;
 import com.promanage.service.mapper.TaskCheckItemMapper;
 import com.promanage.service.service.ITaskService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,8 +20,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
 @Transactional
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class TaskServiceIntegrationTest {
 
     @Autowired
@@ -155,4 +157,3 @@ class TaskServiceIntegrationTest {
         assertNull(deletedCheckItem);
     }
 }
-

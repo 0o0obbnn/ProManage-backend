@@ -6,6 +6,7 @@ import com.promanage.api.dto.request.UpdateChangeRequestRequest;
 import com.promanage.api.dto.response.ChangeRequestResponse;
 import com.promanage.api.dto.response.ChangeRequestImpactResponse;
 import com.promanage.api.dto.response.ChangeRequestApprovalResponse;
+import com.promanage.service.dto.ChangeRequestTimelineResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
 import com.promanage.common.exception.BusinessException;
@@ -412,6 +413,28 @@ public class ChangeRequestController {
                 .collect(Collectors.toList());
 
         log.info("获取变更请求审批历史成功, changeRequestId={}, approvalCount={}", changeRequestId, response.size());
+        return Result.success(response);
+    }
+
+    /**
+     * 获取变更请求完整时间线
+     *
+     * @param changeRequestId 变更请求ID
+     * @return 时间线响应
+     */
+    @GetMapping("/change-requests/{changeRequestId}/timeline")
+    @PreAuthorize("hasAuthority('change:view')")
+    @Operation(summary = "获取完整时间线", description = "获取变更请求全生命周期事件时间线")
+    public Result<ChangeRequestTimelineResponse> getChangeRequestTimeline(@PathVariable Long changeRequestId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+
+        log.info("获取变更请求时间线请求, changeRequestId={}, userId={}", changeRequestId, userId);
+
+        ChangeRequestTimelineResponse response = changeRequestService.getTimeline(changeRequestId, userId);
+
+        log.info("获取变更请求时间线成功, changeRequestId={}, eventCount={}", changeRequestId,
+                response.getEvents() != null ? response.getEvents().size() : 0);
         return Result.success(response);
     }
 

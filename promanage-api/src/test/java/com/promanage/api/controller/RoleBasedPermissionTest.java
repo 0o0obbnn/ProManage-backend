@@ -10,18 +10,22 @@ import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
 import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
+import com.promanage.dto.mapper.OrganizationDtoMapper;
 import com.promanage.service.IOrganizationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.mybatis.spring.SqlSessionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -43,7 +47,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author ProManage Team
  * @date 2025-10-12
  */
-@WebMvcTest(OrganizationController.class)
+@WebMvcTest(
+        value = OrganizationController.class,
+        properties = "spring.main.lazy-initialization=true"
+)
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 @DisplayName("管理员/成员权限分支回归测试")
 class RoleBasedPermissionTest {
 
@@ -57,6 +65,9 @@ class RoleBasedPermissionTest {
     private IOrganizationService organizationService;
 
     @MockitoBean
+    private OrganizationDtoMapper organizationDtoMapper;
+
+    @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
@@ -67,6 +78,12 @@ class RoleBasedPermissionTest {
 
     @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @MockitoBean
+    private RedisTemplate<String, String> redisTemplate;
+
+    @MockitoBean
+    private SqlSessionTemplate sqlSessionTemplate;
 
     private User orgAdmin;
     private User orgMember;

@@ -6,6 +6,7 @@ import com.promanage.api.dto.request.UpdateDocumentFolderRequest;
 import com.promanage.api.dto.response.DocumentAttachmentResponse;
 import com.promanage.api.dto.response.DocumentDownloadInfoResponse;
 import com.promanage.api.dto.response.DocumentDetailResponse;
+import com.promanage.api.dto.response.DocumentPreviewResponse;
 import com.promanage.api.dto.response.DocumentFolderResponse;
 import com.promanage.api.dto.response.DocumentRelationResponse;
 import com.promanage.api.dto.response.DocumentResponse;
@@ -27,13 +28,16 @@ import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentAnchor;
 import com.promanage.service.entity.DocumentAttachment;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.DocumentRelation;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.mapper.CommentMapper;
+import com.promanage.service.service.IDocumentAnchorService;
 import com.promanage.service.service.IDocumentAttachmentService;
 import com.promanage.service.service.IDocumentFolderService;
+import com.promanage.service.service.IDocumentPreviewService;
 import com.promanage.service.service.IDocumentRelationService;
 import com.promanage.service.service.IDocumentService;
 import com.promanage.service.service.IDocumentVersionService;
@@ -83,6 +87,7 @@ public class DocumentController {
     private static final String DOCUMENT_ENTITY_TYPE = "DOCUMENT";
 
     private final IDocumentService documentService;
+    private final IDocumentPreviewService documentPreviewService;
     private final IDocumentVersionService documentVersionService;
     private final IDocumentFolderService documentFolderService;
     private final IDocumentRelationService documentRelationService;
@@ -91,6 +96,7 @@ public class DocumentController {
     private final IDocumentAttachmentService documentAttachmentService;
     private final ITagService tagService;
     private final IPermissionService permissionService;
+    private final IDocumentAnchorService documentAnchorService;
 
     @PostMapping("/projects/{projectId}/documents")
     @Operation(summary = "创建文档", description = "在指定项目中创建新文档")
@@ -123,6 +129,28 @@ public class DocumentController {
         populateDetailResponse(response, document, currentUserId);
 
         log.info("获取文档详情成功, documentId={}", documentId);
+        return Result.success(response);
+    }
+
+    @GetMapping("/documents/{documentId}/preview")
+    @Operation(summary = "获取文档预览", description = "将文档内容渲染为HTML预览，支持markdown、html、rich_text、text类型，二进制类型返回不支持标识")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<DocumentPreviewResponse> previewDocument(@PathVariable Long documentId) {
+        log.info("获取文档预览请求, documentId={}", documentId);
+
+        Long currentUserId = currentUserId();
+        Document document = documentService.getById(documentId, currentUserId, false);
+        IDocumentPreviewService.PreviewResult previewResult = documentPreviewService.preview(document);
+
+        DocumentPreviewResponse response = DocumentPreviewResponse.builder()
+                .documentId(previewResult.documentId())
+                .previewType(previewResult.previewType())
+                .content(previewResult.content())
+                .supported(previewResult.supported())
+                .reason(previewResult.reason())
+                .build();
+
+        log.info("获取文档预览成功, documentId={}, supported={}", documentId, previewResult.supported());
         return Result.success(response);
     }
 
@@ -783,6 +811,40 @@ public class DocumentController {
 
         log.info("上传文档附件成功, documentId={}, attachmentId={}", documentId, attachment.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(response));
+    }
+
+    @GetMapping("/documents/{documentId}/anchors")
+    @Operation(summary = "获取文档锚点列表", description = "获取指定文档的所有标题锚点，用于深链接定位")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<List<DocumentAnchor>> listAnchors(@PathVariable Long documentId) {
+        log.info("获取文档锚点列表请求, documentId={}", documentId);
+
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+
+        List<DocumentAnchor> anchors = documentAnchorService.listAnchors(documentId);
+
+        log.info("获取文档锚点列表成功, documentId={}, count={}", documentId, anchors.size());
+        return Result.success(anchors);
+    }
+
+    @GetMapping("/documents/{documentId}/anchors/{anchorKey}")
+    @Operation(summary = "获取文档单个锚点", description = "根据锚点键获取指定文档的锚点信息")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<DocumentAnchor> getAnchor(@PathVariable Long documentId,
+                                             @PathVariable String anchorKey) {
+        log.info("获取文档锚点请求, documentId={}, anchorKey={}", documentId, anchorKey);
+
+        Long currentUserId = currentUserId();
+        documentService.getById(documentId, currentUserId, false);
+
+        DocumentAnchor anchor = documentAnchorService.getAnchor(documentId, anchorKey);
+        if (anchor == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "锚点不存在: " + anchorKey);
+        }
+
+        log.info("获取文档锚点成功, documentId={}, anchorKey={}", documentId, anchorKey);
+        return Result.success(anchor);
     }
 
     private DocumentAttachmentResponse toAttachmentResponse(DocumentAttachment attachment) {

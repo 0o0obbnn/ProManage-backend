@@ -6,12 +6,14 @@ import com.promanage.common.result.PageResult;
 import com.promanage.service.IProjectService;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
+import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
 import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
+import com.promanage.service.service.IDocumentVersionService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -58,6 +60,9 @@ class DocumentServiceImplTest {
     private IDocumentFavoriteService documentFavoriteService;
 
     @Mock
+    private IDocumentVersionService documentVersionService;
+
+    @Mock
     private MinioService minioService;
 
     @Mock
@@ -72,6 +77,8 @@ class DocumentServiceImplTest {
         ReflectionTestUtils.setField(documentService, "minioEnabled", false);
         // Inject MinioService mock (non-final field, not injected by @InjectMocks constructor)
         ReflectionTestUtils.setField(documentService, "minioService", minioService);
+        // Inject DocumentVersionService mock (injected via @Autowired in service)
+        ReflectionTestUtils.setField(documentService, "documentVersionService", documentVersionService);
     }
 
     @Test
@@ -365,6 +372,213 @@ class DocumentServiceImplTest {
             assertNotNull(info);
             assertEquals("docs/xyz-resilient.pdf", info.getFileUrl());
             assertEquals("Resilient doc", info.getFileName());
+        }
+    }
+
+    // ==========================================
+    // Changelog Validation Tests
+    // ==========================================
+
+    @Nested
+    class UpdateDocumentChangelogValidation {
+
+        private Long documentId = 10L;
+        private Long updaterId = 1L;
+
+        @Test
+        void shouldThrowException_whenContentChanged_andChangelogIsNull() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent("Updated content");
+            request.setChangelog(null); // Missing changelog
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+
+            // When & Then
+            BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> documentService.updateDocument(documentId, request, updaterId)
+            );
+
+            assertTrue(exception.getMessage().contains("必须提供变更说明"));
+            assertEquals(400, exception.getCode());
+
+            // Verify that version creation was NOT called
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+
+        @Test
+        void shouldThrowException_whenContentChanged_andChangelogIsEmpty() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent("Updated content");
+            request.setChangelog(""); // Empty changelog
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+
+            // When & Then
+            BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> documentService.updateDocument(documentId, request, updaterId)
+            );
+
+            assertTrue(exception.getMessage().contains("必须提供变更说明"));
+            assertEquals(400, exception.getCode());
+
+            // Verify that version creation was NOT called
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+
+        @Test
+        void shouldThrowException_whenContentChanged_andChangelogIsBlank() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent("Updated content");
+            request.setChangelog("   "); // Blank changelog (only spaces)
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+
+            // When & Then
+            BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> documentService.updateDocument(documentId, request, updaterId)
+            );
+
+            assertTrue(exception.getMessage().contains("必须提供变更说明"));
+            assertEquals(400, exception.getCode());
+
+            // Verify that version creation was NOT called
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+
+        @Test
+        void shouldSucceed_whenContentChanged_andChangelogIsProvided() {
+            // Given
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent("Updated content");
+            request.setChangelog("Updated feature requirements");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+            when(documentVersionService.autoCreateVersion(documentId, "Updated feature requirements", updaterId))
+                .thenReturn("1.1.0");
+
+            // When
+            Document result = documentService.updateDocument(documentId, request, updaterId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            verify(documentVersionService).autoCreateVersion(documentId, "Updated feature requirements", updaterId);
+        }
+
+        @Test
+        void shouldSucceed_whenContentNotChanged_andChangelogIsNull() {
+            // Given - Only updating title, not content
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent(null); // No content change
+            request.setChangelog(null); // No changelog needed
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.updateDocument(documentId, request, updaterId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            // Verify that version creation was NOT called (no content change)
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+
+        @Test
+        void shouldSucceed_whenContentNotChanged_andChangelogIsProvided() {
+            // Given - Only updating title, but changelog is provided (should be allowed but not used)
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Original content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent(null); // No content change
+            request.setChangelog("Fixed typo in title");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.updateDocument(documentId, request, updaterId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            // Verify that version creation was NOT called (no content change)
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
+        }
+
+        @Test
+        void shouldSucceed_whenContentSameAsExisting_andChangelogIsProvided() {
+            // Given - Content is the same (no actual change)
+            Document existingDoc = new Document();
+            existingDoc.setId(documentId);
+            existingDoc.setTitle("Original Title");
+            existingDoc.setContent("Same content");
+
+            UpdateDocumentRequest request = new UpdateDocumentRequest();
+            request.setTitle("Updated Title");
+            request.setContent("Same content"); // Same as existing
+            request.setChangelog("Updated title only");
+
+            when(documentMapper.selectById(documentId)).thenReturn(existingDoc);
+            doNothing().when(documentPermissionService).validateDocumentUpdateAccess(documentId, updaterId);
+            when(documentMapper.updateById(any(Document.class))).thenReturn(1);
+
+            // When
+            Document result = documentService.updateDocument(documentId, request, updaterId);
+
+            // Then
+            assertNotNull(result);
+            verify(documentMapper).updateById(any(Document.class));
+            // Verify that version creation was NOT called (content is the same)
+            verify(documentVersionService, never()).autoCreateVersion(anyLong(), anyString(), anyLong());
         }
     }
 }

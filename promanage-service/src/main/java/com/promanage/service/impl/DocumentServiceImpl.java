@@ -20,6 +20,7 @@ import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentService;
+import com.promanage.service.service.IDocumentVersionService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +49,6 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>DocumentSearchService - 文档搜索和查询</li>
  *   <li>DocumentPermissionService - 权限验证</li>
- *   <li>DocumentVersionManagementService - 版本管理</li>
  *   <li>DocumentTagManagementService - 标签管理</li>
  *   <li>DocumentStatisticsService - 统计信息</li>
  * </ul>
@@ -67,6 +67,9 @@ public class DocumentServiceImpl implements IDocumentService {
     private final DocumentTagManagementService documentTagManagementService;
     private final DocumentStatisticsService documentStatisticsService;
     private final IDocumentFavoriteService documentFavoriteService;
+
+    @Autowired
+    private IDocumentVersionService documentVersionService;
 
     // Conditionally injected - MinioService bean only exists when minio.enabled=true
     @Autowired(required = false)
@@ -468,11 +471,46 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "documents", key = "#documentId")
     public Document updateDocument(Long documentId, UpdateDocumentRequest request, Long updaterId) {
-        Document document = new Document();
-        document.setTitle(request.getTitle());
-        document.setContent(request.getContent());
-        update(documentId, document, request.getChangelog());
+        log.info("更新文档, documentId={}, updaterId={}", documentId, updaterId);
+
+        documentPermissionService.validateDocumentUpdateAccess(documentId, updaterId);
+
+        Document existing = getByIdWithoutView(documentId);
+
+        boolean contentChanged = request.getContent() != null
+                && !request.getContent().equals(existing.getContent());
+
+        // Enforce mandatory changelog when content changes
+        if (contentChanged) {
+            if (StringUtils.isBlank(request.getChangelog())) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "文档内容发生变更时，必须提供变更说明（changelog）");
+            }
+        }
+
+        Document update = new Document();
+        update.setId(documentId);
+        update.setTitle(request.getTitle());
+        update.setContent(request.getContent());
+        update.setContentType(request.getContentType());
+        update.setSummary(request.getSummary());
+        update.setType(request.getType());
+        update.setCategoryId(request.getCategoryId());
+        update.setFolderId(request.getFolderId());
+        update.setPriority(request.getPriority());
+        documentMapper.updateById(update);
+
+        if (contentChanged) {
+            documentVersionService.autoCreateVersion(
+                    documentId,
+                    request.getChangelog(),
+                    updaterId
+            );
+        }
+
+        log.info("文档更新成功, documentId={}, contentChanged={}", documentId, contentChanged);
         return getByIdWithoutView(documentId);
     }
 

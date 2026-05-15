@@ -1,6 +1,7 @@
 package com.promanage.service.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -105,13 +106,14 @@ public class UpdateDocumentRequest {
     private Long reviewerId;
 
     /**
-     * 变更说明
+     * 变更说明（内容变更时必填）
      * <p>
-     * 可选项，描述本次变更的内容，用于版本历史记录
+     * 当文档内容发生变化时，必须提供变更说明用于版本历史记录。
+     * 仅修改标题、分类等其他属性时可以不提供变更说明。
      * </p>
      */
     @Size(max = 500, message = "变更说明长度不能超过500个字符")
-    @Schema(description = "变更说明", example = "添加了新的功能需求，修改了部分业务逻辑")
+    @Schema(description = "变更说明（修改内容时必填，用于版本记录）", example = "添加了新的功能需求，修改了部分业务逻辑", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
     private String changelog;
 
     /**

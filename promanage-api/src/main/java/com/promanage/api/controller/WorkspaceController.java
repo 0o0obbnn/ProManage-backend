@@ -72,7 +72,8 @@ public class WorkspaceController {
         int unreadNotificationCount = notificationMapper.countUnreadByUserId(userId);
 
         // Only count approvals for projects the current user can approve (owns)
-        long pendingApprovalCount = countApprovablePending(userId);
+        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
+        long pendingApprovalCount = countApprovablePending(ownedProjectIds);
 
         long myDocumentCount = documentMapper.selectCount(new LambdaQueryWrapper<Document>()
                 .eq(Document::getCreatorId, userId)
@@ -80,11 +81,10 @@ public class WorkspaceController {
 
         // Count subscribed projects (member or owner)
         List<Project> memberProjects = projectMapper.findByMemberId(userId);
-        List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
         long subscribedProjectCount = memberProjects.stream()
                 .map(Project::getId)
-                .filter(id -> ownedProjects.stream().noneMatch(op -> op.getId().equals(id)))
-                .count() + ownedProjects.size();
+                .filter(id -> !ownedProjectIds.contains(id))
+                .count() + ownedProjectIds.size();
 
         return Result.success(WorkspaceDashboardResponse.builder()
                 .pendingTaskCount((int) pendingTaskCount)
@@ -101,7 +101,8 @@ public class WorkspaceController {
         Long userId = currentUserId();
 
         // Only show approvals for projects the current user can approve (owns)
-        List<ChangeRequest> approvals = findApprovablePending(userId, 10);
+        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
+        List<ChangeRequest> approvals = findApprovablePending(ownedProjectIds, 10);
 
         List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
@@ -182,10 +183,7 @@ public class WorkspaceController {
 
         // 2. 待我审批的变更请求
         // Find project IDs where the user is the owner (and therefore a project admin)
-        List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
-        List<Long> ownedProjectIds = ownedProjects.stream()
-                .map(Project::getId)
-                .collect(Collectors.toList());
+        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
 
         List<ChangeRequest> pendingMyApproval = List.of();
         if (!ownedProjectIds.isEmpty()) {
@@ -273,14 +271,14 @@ public class WorkspaceController {
             return Result.success(List.of());
         }
 
-        // 3. Get recent activities for subscribed projects
+        // 2. Get recent activities for subscribed projects
         LambdaQueryWrapper<ProjectActivity> activityWrapper = new LambdaQueryWrapper<ProjectActivity>()
                 .in(ProjectActivity::getProjectId, subscribedProjectIds)
                 .orderByDesc(ProjectActivity::getCreateTime)
                 .last("LIMIT 20");
         List<ProjectActivity> activities = projectActivityMapper.selectList(activityWrapper);
 
-        // 4. Batch resolve project names and actor names
+        // 3. Batch resolve project names and actor names
         List<Long> projectIds = activities.stream()
                 .map(ProjectActivity::getProjectId)
                 .filter(Objects::nonNull)
@@ -295,7 +293,7 @@ public class WorkspaceController {
                 .collect(Collectors.toList());
         Map<Long, String> actorNameMap = resolveUserNames(actorIds);
 
-        // 5. Build response
+        // 4. Build response
         List<SubscriptionFeedResponse> feed = activities.stream()
                 .map(activity -> SubscriptionFeedResponse.builder()
                         .id(activity.getId())
@@ -311,35 +309,38 @@ public class WorkspaceController {
     }
 
     /**
-     * Count pending-approval change requests scoped to projects the given user can approve (owns).
+     * Resolve project IDs where the given user is the owner.
      */
-    private long countApprovablePending(Long userId) {
-        List<Long> ownedProjectIds = projectMapper.findByOwnerId(userId).stream()
+    private List<Long> getOwnedProjectIds(Long userId) {
+        return projectMapper.findByOwnerId(userId).stream()
                 .map(Project::getId)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Count pending-approval change requests scoped to the given project IDs.
+     */
+    private long countApprovablePending(List<Long> ownedProjectIds) {
         if (ownedProjectIds.isEmpty()) {
             return 0L;
         }
         return changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
                 .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
+                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
                 .eq(ChangeRequest::getDeleted, false));
     }
 
     /**
-     * Find pending-approval change requests scoped to projects the given user can approve (owns),
+     * Find pending-approval change requests scoped to the given project IDs,
      * ordered by creation time descending, limited to {@code limit} results.
      */
-    private List<ChangeRequest> findApprovablePending(Long userId, int limit) {
-        List<Long> ownedProjectIds = projectMapper.findByOwnerId(userId).stream()
-                .map(Project::getId)
-                .collect(Collectors.toList());
+    private List<ChangeRequest> findApprovablePending(List<Long> ownedProjectIds, int limit) {
         if (ownedProjectIds.isEmpty()) {
             return List.of();
         }
         return changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
                 .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
+                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
                 .eq(ChangeRequest::getDeleted, false)
                 .orderByDesc(ChangeRequest::getCreateTime)
                 .last("LIMIT " + limit));

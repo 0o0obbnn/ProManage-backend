@@ -90,8 +90,7 @@ class WorkspaceControllerTest {
         @DisplayName("pendingApprovalCount is scoped to owned projects only")
         void dashboard_pendingApprovalsScopedToOwnedProjects() throws Exception {
             Project ownedProject = buildProject(10L, "My Project");
-            ChangeRequest cr1 = buildChangeRequest(1L, "CR-1", "PENDING_APPROVAL", 10L, OTHER_USER_ID);
-            ChangeRequest cr2 = buildChangeRequest(2L, "CR-2", "PENDING_APPROVAL", 20L, OTHER_USER_ID);
+            ChangeRequest cr1 = buildChangeRequest(1L, "CR-1", "UNDER_REVIEW", 10L, OTHER_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
@@ -200,7 +199,7 @@ class WorkspaceControllerTest {
         @DisplayName("pending approvals are restricted to owned projects")
         void pendingActions_approvalsRestrictedToOwnedProjects() throws Exception {
             Project ownedProject = buildProject(10L, "Owned Project");
-            ChangeRequest cr = buildChangeRequest(1L, "CR-Approval", "PENDING_APPROVAL", 10L, OTHER_USER_ID);
+            ChangeRequest cr = buildChangeRequest(1L, "CR-Approval", "UNDER_REVIEW", 10L, OTHER_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));

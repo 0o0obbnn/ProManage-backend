@@ -185,5 +185,11 @@ MANIFEST
 secrets/
 *.secret
 *-secret.yml
-*-secret.yamlcode-review/
+*-secret.yaml
+
+# Local AI agent/tooling config
+.claude/
+.gemini/
+.mcp.json
+code-review/
 .omx/

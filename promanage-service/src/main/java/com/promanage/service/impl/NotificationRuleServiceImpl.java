@@ -110,4 +110,13 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
         }
         return rule.getEnabled();
     }
+
+    @Override
+    public List<NotificationRule> getEnabledRules(Long userId, String eventType) {
+        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+                .eq(NotificationRule::getUserId, userId)
+                .eq(NotificationRule::getEventType, eventType)
+                .eq(NotificationRule::getEnabled, true);
+        return notificationRuleMapper.selectList(query);
+    }
 }

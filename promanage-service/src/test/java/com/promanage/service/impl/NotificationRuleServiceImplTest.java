@@ -190,4 +190,36 @@ class NotificationRuleServiceImplTest {
 
         assertThat(result).isTrue();
     }
+
+    @Test
+    @DisplayName("getEnabledRules returns all enabled rules for a user and event type")
+    void getEnabledRules_returnsMatchingRules() {
+        NotificationRule emailRule = new NotificationRule();
+        emailRule.setId(2L);
+        emailRule.setUserId(100L);
+        emailRule.setEventType("TASK_ASSIGNED");
+        emailRule.setChannel("EMAIL");
+        emailRule.setEnabled(true);
+
+        when(notificationRuleMapper.selectList(any(LambdaQueryWrapper.class)))
+                .thenReturn(List.of(testRule, emailRule));
+
+        List<NotificationRule> rules = notificationRuleService.getEnabledRules(100L, "TASK_ASSIGNED");
+
+        assertThat(rules).hasSize(2);
+        assertThat(rules).extracting(NotificationRule::getChannel)
+                .containsExactlyInAnyOrder("IN_APP", "EMAIL");
+        verify(notificationRuleMapper).selectList(any(LambdaQueryWrapper.class));
+    }
+
+    @Test
+    @DisplayName("getEnabledRules returns empty list when no rules match")
+    void getEnabledRules_noMatchingRules_returnsEmpty() {
+        when(notificationRuleMapper.selectList(any(LambdaQueryWrapper.class)))
+                .thenReturn(List.of());
+
+        List<NotificationRule> rules = notificationRuleService.getEnabledRules(100L, "UNKNOWN_EVENT");
+
+        assertThat(rules).isEmpty();
+    }
 }

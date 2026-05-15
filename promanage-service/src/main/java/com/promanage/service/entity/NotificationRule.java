@@ -30,6 +30,9 @@ public class NotificationRule {
     @TableField("enabled")
     private Boolean enabled;
 
+    @TableField("webhook_url")
+    private String webhookUrl;
+
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 

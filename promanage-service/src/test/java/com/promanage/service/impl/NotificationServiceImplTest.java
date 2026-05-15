@@ -2,10 +2,15 @@ package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.service.entity.Notification;
+import com.promanage.service.entity.NotificationRule;
 import com.promanage.service.mapper.NotificationMapper;
+import com.promanage.service.notification.DeliveryResult;
+import com.promanage.service.notification.NotificationDeliveryChannel;
 import com.promanage.infrastructure.security.SecurityUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,7 +29,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * 通知服务测试类
+ * Notification service unit tests.
+ * Covers in-app persistence, WebSocket push, and external delivery channel integration.
  */
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceImplTest {
@@ -37,6 +44,7 @@ class NotificationServiceImplTest {
     @Mock
     private com.promanage.service.INotificationRuleService notificationRuleService;
 
+    // No delivery channels injected here -- legacy tests use @InjectMocks with empty list
     @InjectMocks
     private NotificationServiceImpl notificationService;
 
@@ -56,7 +64,6 @@ class NotificationServiceImplTest {
         testNotification.setUpdateTime(LocalDateTime.now());
 
         securityUtilsMockedStatic = mockStatic(SecurityUtils.class);
-        // Default mock for current user
         securityUtilsMockedStatic.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(100L));
     }
 
@@ -65,9 +72,11 @@ class NotificationServiceImplTest {
         securityUtilsMockedStatic.close();
     }
 
+    // ========== Legacy in-app notification tests ==========
+
     @Test
+    @DisplayName("sendNotification persists in-app notification successfully")
     void testSendNotification_Success() {
-        // Given
         Long userId = 100L;
         String type = "TASK_CREATED";
         String title = "测试通知";
@@ -76,41 +85,34 @@ class NotificationServiceImplTest {
         when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
         when(notificationMapper.insert((Notification) any())).thenReturn(1);
 
-        // When
         boolean result = notificationService.sendNotification(userId, type, title, content);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).insert((Notification) any());
     }
 
     @Test
+    @DisplayName("sendNotification with related data persists successfully")
     void testSendNotificationWithRelatedData_Success() {
-        // Given
         Long userId = 100L;
         String type = "TASK_CREATED";
         String title = "测试通知";
         String content = "这是一个测试通知";
-        Long relatedId = 1L;
-        String relatedType = "TASK";
-        Long creatorId = 1L;
 
         when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
         when(notificationMapper.insert((Notification) any())).thenReturn(1);
 
-        // When
-        boolean result = notificationService.sendNotification(userId, type, title, content, 
-            relatedId, relatedType, creatorId);
+        boolean result = notificationService.sendNotification(userId, type, title, content,
+                1L, "TASK", 1L);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).insert((Notification) any());
     }
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("getUserNotifications returns paginated results")
     void testGetUserNotifications_Success() {
-        // Given
         Long userId = 100L;
         int page = 1;
         int size = 10;
@@ -119,116 +121,102 @@ class NotificationServiceImplTest {
 
         when(notificationMapper.selectPage(any(Page.class), any())).thenReturn(expectedPage);
 
-        // When
         Page<Notification> result = notificationService.getUserNotifications(userId, page, size);
 
-        // Then
         assertNotNull(result);
         assertEquals(1, result.getRecords().size());
         verify(notificationMapper).selectPage(any(Page.class), any());
     }
 
     @Test
+    @DisplayName("getUnreadCount returns correct count")
     void testGetUnreadCount_Success() {
-        // Given
         Long userId = 100L;
         int expectedCount = 5;
 
         when(notificationMapper.countUnreadByUserId(userId)).thenReturn(expectedCount);
 
-        // When
         int result = notificationService.getUnreadCount(userId);
 
-        // Then
         assertEquals(expectedCount, result);
         verify(notificationMapper).countUnreadByUserId(userId);
     }
 
     @Test
+    @DisplayName("markAsRead marks a single notification as read")
     void testMarkAsRead_Success() {
-        // Given
         Long notificationId = 1L;
         Long userId = 100L;
 
         when(notificationMapper.selectById(notificationId)).thenReturn(testNotification);
         when(notificationMapper.markAsRead(notificationId, userId)).thenReturn(1);
 
-        // When
         boolean result = notificationService.markAsRead(notificationId, userId);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).markAsRead(notificationId, userId);
     }
 
     @Test
+    @DisplayName("markAsReadBatch marks multiple notifications as read")
     void testMarkAsReadBatch_Success() {
-        // Given
         List<Long> notificationIds = Arrays.asList(1L, 2L);
         Long userId = 100L;
 
         when(notificationMapper.markAsReadBatch(notificationIds, userId)).thenReturn(2);
 
-        // When
         boolean result = notificationService.markAsReadBatch(notificationIds, userId);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).markAsReadBatch(notificationIds, userId);
     }
 
     @Test
+    @DisplayName("markAllAsRead marks all user notifications as read")
     void testMarkAllAsRead_Success() {
-        // Given
         Long userId = 100L;
 
         when(notificationMapper.markAllAsRead(userId)).thenReturn(5);
 
-        // When
         boolean result = notificationService.markAllAsRead(userId);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).markAllAsRead(userId);
     }
 
     @Test
+    @DisplayName("deleteNotification soft-deletes a notification")
     void testDeleteNotification_Success() {
-        // Given
         Long notificationId = 1L;
         Long userId = 100L;
 
         when(notificationMapper.selectById(notificationId)).thenReturn(testNotification);
         when(notificationMapper.deleteNotification(notificationId, userId)).thenReturn(1);
 
-        // When
         boolean result = notificationService.deleteNotification(notificationId, userId);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).deleteNotification(notificationId, userId);
     }
 
     @Test
+    @DisplayName("deleteNotificationBatch soft-deletes multiple notifications")
     void testDeleteNotificationBatch_Success() {
-        // Given
         List<Long> notificationIds = Arrays.asList(1L, 2L);
         Long userId = 100L;
 
         when(notificationMapper.deleteNotificationBatch(notificationIds, userId)).thenReturn(2);
 
-        // When
         boolean result = notificationService.deleteNotificationBatch(notificationIds, userId);
 
-        // Then
         assertTrue(result);
         verify(notificationMapper).deleteNotificationBatch(notificationIds, userId);
     }
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("getNotificationsByType returns filtered paginated results")
     void testGetNotificationsByType_Success() {
-        // Given
         Long userId = 100L;
         String type = "TASK_CREATED";
         int page = 1;
@@ -238,30 +226,205 @@ class NotificationServiceImplTest {
 
         when(notificationMapper.selectPage(any(Page.class), any())).thenReturn(expectedPage);
 
-        // When
         Page<Notification> result = notificationService.getNotificationsByType(userId, type, page, size);
 
-        // Then
         assertNotNull(result);
         assertEquals(1, result.getRecords().size());
         verify(notificationMapper).selectPage(any(Page.class), any());
     }
 
     @Test
+    @DisplayName("getNotificationsByRelatedData returns matching notifications")
     void testGetNotificationsByRelatedData_Success() {
-        // Given
         Long relatedId = 1L;
         String relatedType = "TASK";
         List<Notification> expectedNotifications = Arrays.asList(testNotification);
 
         when(notificationMapper.findByRelatedData(relatedId, relatedType)).thenReturn(expectedNotifications);
 
-        // When
         List<Notification> result = notificationService.getNotificationsByRelatedData(relatedId, relatedType);
 
-        // Then
         assertNotNull(result);
         assertEquals(1, result.size());
         verify(notificationMapper).findByRelatedData(relatedId, relatedType);
+    }
+
+    @Test
+    @DisplayName("WebSocket failure does NOT prevent in-app notification creation")
+    void testSendNotification_webSocketFailure_doesNotBlockInApp() {
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+        doThrow(new RuntimeException("WebSocket error")).when(webSocketMessageService)
+                .sendNotificationToUser(anyLong(), anyString(), anyString(), any(), any());
+
+        boolean result = notificationService.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when WebSocket push fails");
+        verify(notificationMapper).insert((Notification) any());
+    }
+
+    @Test
+    @DisplayName("Notification suppressed by user rule returns true and does not insert")
+    void testSendNotification_suppressedByRule() {
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(false);
+
+        boolean result = notificationService.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper, never()).insert((Notification) any());
+    }
+
+    // ========== External delivery channel tests ==========
+
+    @Test
+    @DisplayName("sendNotification dispatches to external channel when rule exists")
+    void testSendNotification_dispatchesToExternalChannel() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("EMAIL");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule emailRule = new NotificationRule();
+        emailRule.setChannel("EMAIL");
+        emailRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(emailRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.success("EMAIL", 50));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("sendNotification does NOT dispatch when no external rule matches")
+    void testSendNotification_noExternalDispatchWithoutRule() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        lenient().when(channel.getChannelName()).thenReturn("EMAIL");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(Collections.emptyList());
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(channel, never()).deliver(any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("FAILED external delivery does NOT prevent in-app notification creation")
+    void testSendNotification_failedExternalDelivery_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("EMAIL");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule emailRule = new NotificationRule();
+        emailRule.setChannel("EMAIL");
+        emailRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(emailRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.failure("EMAIL", "SMTP connection refused", 100));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when external delivery fails");
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("Exception thrown by delivery channel does NOT prevent in-app notification creation")
+    void testSendNotification_exceptionInDeliveryChannel_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("WEBHOOK");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule webhookRule = new NotificationRule();
+        webhookRule.setChannel("WEBHOOK");
+        webhookRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(webhookRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenThrow(new RuntimeException("Connection timeout"));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when delivery channel throws");
+        verify(notificationMapper).insert((Notification) any());
+    }
+
+    @Test
+    @DisplayName("sendNotification works with no delivery channels configured")
+    void testSendNotification_noDeliveryChannelsConfigured() {
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, Collections.emptyList()
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
+    }
+
+    @Test
+    @DisplayName("sendNotification works with null delivery channels list")
+    void testSendNotification_nullDeliveryChannels() {
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, null
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
     }
 }

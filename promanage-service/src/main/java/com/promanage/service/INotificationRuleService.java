@@ -56,4 +56,13 @@ public interface INotificationRuleService {
      * @return true if the notification should be sent
      */
     boolean isNotificationEnabled(Long userId, String eventType);
+
+    /**
+     * Find all enabled rules for a user and event type, across all channels.
+     *
+     * @param userId    user ID
+     * @param eventType event type code
+     * @return list of matching enabled rules
+     */
+    List<NotificationRule> getEnabledRules(Long userId, String eventType);
 }

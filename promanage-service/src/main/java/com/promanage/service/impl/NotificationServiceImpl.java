@@ -7,10 +7,13 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Notification;
+import com.promanage.service.entity.NotificationRule;
 import com.promanage.service.INotificationRuleService;
 import com.promanage.service.INotificationService;
 import com.promanage.service.mapper.NotificationMapper;
 import com.promanage.service.IWebSocketMessageService;
+import com.promanage.service.notification.DeliveryResult;
+import com.promanage.service.notification.NotificationDeliveryChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     private final NotificationMapper notificationMapper;
     private final IWebSocketMessageService webSocketMessageService;
     private final INotificationRuleService notificationRuleService;
+    private final List<NotificationDeliveryChannel> deliveryChannels;
 
     @Override
     @Transactional
@@ -54,17 +58,20 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
             notification.setRelatedType(relatedType);
             notification.setIsRead(false);
             notification.setCreatorId(creatorId);
-            
+
             int result = notificationMapper.insert(notification);
             if (result > 0) {
                 log.info("通知发送成功, 用户ID: {}, 类型: {}, 标题: {}", userId, type, title);
-                
-                // 同时发送WebSocket消息
+
+                // Push via WebSocket
                 try {
                     webSocketMessageService.sendNotificationToUser(userId, title, content, relatedId, relatedType);
                 } catch (Exception e) {
                     log.warn("发送WebSocket消息失败, 用户ID: {}, 错误: {}", userId, e.getMessage());
                 }
+
+                // Dispatch to external delivery channels
+                dispatchToExternalChannels(userId, type, title, content);
             }
             return result > 0;
         } catch (Exception e) {
@@ -105,22 +112,58 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 notification.setCreatorId(creatorId);
                 return notification;
             }).toList();
-            
+
             boolean result = saveBatch(notifications);
             if (result) {
                 log.info("批量通知发送成功, 用户数量: {}, 类型: {}, 标题: {}", enabledUserIds.size(), type, title);
 
-                // 同时发送WebSocket消息
+                // Push via WebSocket
                 try {
                     webSocketMessageService.sendNotificationToUsers(enabledUserIds, title, content, relatedId, relatedType);
                 } catch (Exception e) {
                     log.warn("批量发送WebSocket消息失败, 用户数量: {}, 错误: {}", enabledUserIds.size(), e.getMessage());
+                }
+
+                // Dispatch to external delivery channels for each user
+                for (Long userId : enabledUserIds) {
+                    dispatchToExternalChannels(userId, type, title, content);
                 }
             }
             return result;
         } catch (Exception e) {
             log.error("批量通知发送失败, 用户数量: {}, 类型: {}, 错误: {}", userIds.size(), type, e.getMessage(), e);
             return false;
+        }
+    }
+
+    /**
+     * Dispatch notification to all external delivery channels configured for this user/event.
+     * Failures are logged but never propagated -- in-app notification is already persisted.
+     */
+    private void dispatchToExternalChannels(Long userId, String type, String title, String content) {
+        if (deliveryChannels == null || deliveryChannels.isEmpty()) {
+            return;
+        }
+
+        List<NotificationRule> enabledRules = notificationRuleService.getEnabledRules(userId, type);
+        for (NotificationDeliveryChannel channel : deliveryChannels) {
+            // Only dispatch if the user has an enabled rule for this channel
+            boolean hasEnabledRule = enabledRules.stream()
+                    .anyMatch(rule -> channel.getChannelName().equals(rule.getChannel()));
+            if (!hasEnabledRule) {
+                continue;
+            }
+
+            try {
+                DeliveryResult deliveryResult = channel.deliver(userId, title, content);
+                if (!deliveryResult.success()) {
+                    log.warn("External delivery failed: channel={}, userId={}, error={}",
+                            channel.getChannelName(), userId, deliveryResult.message());
+                }
+            } catch (Exception e) {
+                log.error("External delivery threw unexpected exception: channel={}, userId={}, error={}",
+                        channel.getChannelName(), userId, e.getMessage(), e);
+            }
         }
     }
 

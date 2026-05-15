@@ -484,6 +484,8 @@ public class ChangeRequestController {
             verifiedByName = verifier != null ? verifier.getRealName() : null;
         }
 
+        String analysisExplanation = buildAnalysisExplanation(impact);
+
         return ChangeRequestImpactResponse.builder()
                 .id(impact.getId())
                 .entityType(impact.getEntityType())
@@ -495,7 +497,42 @@ public class ChangeRequestController {
                 .isVerified(impact.getIsVerified())
                 .verifiedBy(verifiedByName)
                 .verifiedAt(impact.getVerifiedAt())
+                .analysisVersion(impact.getAnalysisVersion())
+                .analysisDetails(impact.getAnalysisDetails())
+                .analysisExplanation(analysisExplanation)
+                .isValid(impact.getIsValid())
                 .build();
+    }
+
+    /**
+     * Generate a human-readable explanation of the impact analysis result.
+     */
+    private String buildAnalysisExplanation(ChangeRequestImpact impact) {
+        StringBuilder explanation = new StringBuilder();
+        explanation.append("影响分析(").append(impact.getAnalysisVersion() != null ? impact.getAnalysisVersion() : "unknown").append("): ");
+
+        explanation.append(switch (impact.getEntityType()) {
+            case "TASK" -> "该变更可能影响任务「" + impact.getEntityTitle() + "」的执行。";
+            case "DOCUMENT" -> "该变更可能需要更新文档「" + impact.getEntityTitle() + "」。";
+            case "TEST_CASE" -> "该变更可能影响测试用例「" + impact.getEntityTitle() + "」的验证结果。";
+            default -> "该变更可能影响实体「" + impact.getEntityTitle() + "」。";
+        });
+
+        if (impact.getConfidenceScore() != null) {
+            if (impact.getConfidenceScore() >= 0.8) {
+                explanation.append(" 置信度较高，建议优先处理。");
+            } else if (impact.getConfidenceScore() >= 0.5) {
+                explanation.append(" 置信度中等，建议评估后处理。");
+            } else {
+                explanation.append(" 置信度较低，可酌情处理。");
+            }
+        }
+
+        if (Boolean.TRUE.equals(impact.getIsVerified())) {
+            explanation.append(" 已通过人工验证。");
+        }
+
+        return explanation.toString();
     }
 
     private ChangeRequestApprovalResponse convertToApprovalResponse(ChangeRequestApproval approval) {

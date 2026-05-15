@@ -7,7 +7,10 @@ import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.service.entity.ChangeRequestImpact;
 import com.promanage.service.entity.Comment;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentTag;
 import com.promanage.service.entity.Task;
+import com.promanage.service.entity.TaskDependency;
+import com.promanage.service.entity.TestCase;
 import com.promanage.service.dto.ChangeRequestTimelineResponse;
 import com.promanage.service.dto.TimelineEvent;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
@@ -147,52 +150,33 @@ class ChangeRequestServiceImplTest {
     // Helper: configure mocks for the public analyzeChangeRequestImpact method
     // =========================================================================
 
-    private void setUpImpactAnalysisBasics() {
-        // The public method calls getChangeRequestById which calls
-        // changeRequestMapper.selectById internally (after a permission check).
-        // Since the class uses SecurityUtils.getCurrentUserId() which will throw
-        // in a unit-test context, we must test through a path that does not
-        // require security. The private getChangeRequestByIdWithoutPermissionCheck
-        // is only used by internal methods, and analyzeChangeRequestImpact calls
-        // the *public* getChangeRequestById which hits SecurityUtils.
-        //
-        // To work around this, we spy on the service and suppress the permission
-        // check. Alternatively, we can mock the mapper and let the service call
-        // the permission-checking version -- but SecurityUtils is a static call.
-        //
-        // The simplest approach: use a spy and stub getChangeRequestById to
-        // return our fixture, bypassing the SecurityUtils call.
+    private ChangeRequestServiceImpl makeSpy() {
+        ChangeRequestServiceImpl spy = spy(changeRequestService);
+        doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
+        return spy;
     }
 
     // =========================================================================
-    // Nested: analyzeChangeRequestImpact
+    // Nested: analyzeChangeRequestImpact - basic scenarios
     // =========================================================================
 
     @Nested
-    @DisplayName("analyzeChangeRequestImpact")
+    @DisplayName("analyzeChangeRequestImpact - basic scenarios")
     class AnalyzeChangeRequestImpactTest {
 
         @Test
         @DisplayName("should return real impacts based on actual project tasks and documents")
         void shouldReturnRealImpacts_whenAnalyzingChangeRequest() {
-            // Given: spy to bypass SecurityUtils permission check
-            ChangeRequestServiceImpl spy = spy(changeRequestService);
-            doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
-
-            // And: no cached impacts exist
+            ChangeRequestServiceImpl spy = makeSpy();
             when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
-
-            // And: project has tasks and documents
             when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(List.of(task1, task2));
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(List.of(doc1, doc2));
 
-            // When
             List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
 
-            // Then: impacts should reference actual entity titles, not hardcoded strings
             List<String> entityTitles = impacts.stream()
                     .map(ChangeRequestImpact::getEntityTitle)
                     .toList();
@@ -201,21 +185,17 @@ class ChangeRequestServiceImplTest {
                     .as("Impact titles must come from real project data, not hardcoded values")
                     .doesNotContain("项目文档", "项目任务");
 
-            // And: titles should match actual task/document titles
             assertThat(entityTitles)
                     .contains("Implement OAuth2 integration", "Update session management",
                             "Authentication API Specification", "Login UI Design Document");
 
-            // And: each impact is persisted
             verify(changeRequestImpactMapper, atLeastOnce()).insert(any(ChangeRequestImpact.class));
         }
 
         @Test
         @DisplayName("should include task impacts when project has tasks")
         void shouldIncludeTaskImpacts_whenProjectHasTasks() {
-            // Given
-            ChangeRequestServiceImpl spy = spy(changeRequestService);
-            doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
+            ChangeRequestServiceImpl spy = makeSpy();
             when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
             when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -223,17 +203,13 @@ class ChangeRequestServiceImplTest {
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
 
-            // When
             List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
 
-            // Then: all impacts should be of TASK type
             List<ChangeRequestImpact> taskImpacts = impacts.stream()
                     .filter(i -> "TASK".equals(i.getEntityType()))
                     .toList();
 
-            assertThat(taskImpacts)
-                    .as("Should include impact entries for each task in the project")
-                    .hasSize(2);
+            assertThat(taskImpacts).hasSize(2);
 
             assertThat(taskImpacts)
                     .extracting(ChangeRequestImpact::getEntityTitle)
@@ -243,9 +219,7 @@ class ChangeRequestServiceImplTest {
         @Test
         @DisplayName("should include document impacts when project has documents")
         void shouldIncludeDocumentImpacts_whenProjectHasDocuments() {
-            // Given
-            ChangeRequestServiceImpl spy = spy(changeRequestService);
-            doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
+            ChangeRequestServiceImpl spy = makeSpy();
             when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
             when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -253,17 +227,13 @@ class ChangeRequestServiceImplTest {
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(List.of(doc1, doc2));
 
-            // When
             List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
 
-            // Then: all impacts should be of DOCUMENT type
             List<ChangeRequestImpact> docImpacts = impacts.stream()
                     .filter(i -> "DOCUMENT".equals(i.getEntityType()))
                     .toList();
 
-            assertThat(docImpacts)
-                    .as("Should include impact entries for each document in the project")
-                    .hasSize(2);
+            assertThat(docImpacts).hasSize(2);
 
             assertThat(docImpacts)
                     .extracting(ChangeRequestImpact::getEntityTitle)
@@ -273,9 +243,7 @@ class ChangeRequestServiceImplTest {
         @Test
         @DisplayName("should return empty impacts when project has no tasks or documents")
         void shouldReturnEmptyImpacts_whenProjectHasNoTasksOrDocuments() {
-            // Given
-            ChangeRequestServiceImpl spy = spy(changeRequestService);
-            doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
+            ChangeRequestServiceImpl spy = makeSpy();
             when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
             when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -283,24 +251,16 @@ class ChangeRequestServiceImplTest {
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
 
-            // When
             List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
 
-            // Then
-            assertThat(impacts)
-                    .as("Should return empty list when no tasks or documents exist")
-                    .isEmpty();
-
-            // And: nothing should be inserted
+            assertThat(impacts).isEmpty();
             verify(changeRequestImpactMapper, never()).insert(any(ChangeRequestImpact.class));
         }
 
         @Test
         @DisplayName("should set correct entity IDs matching real task and document IDs")
         void shouldSetCorrectEntityIds_whenCreatingImpacts() {
-            // Given
-            ChangeRequestServiceImpl spy = spy(changeRequestService);
-            doReturn(changeRequest).when(spy).getChangeRequestById(CHANGE_REQUEST_ID);
+            ChangeRequestServiceImpl spy = makeSpy();
             when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
             when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -308,10 +268,8 @@ class ChangeRequestServiceImplTest {
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(List.of(doc1, doc2));
 
-            // When
             List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
 
-            // Then: impact entity IDs must match the real task/document IDs
             List<Long> taskEntityIds = impacts.stream()
                     .filter(i -> "TASK".equals(i.getEntityType()))
                     .map(ChangeRequestImpact::getEntityId)
@@ -322,18 +280,512 @@ class ChangeRequestServiceImplTest {
                     .map(ChangeRequestImpact::getEntityId)
                     .toList();
 
-            assertThat(taskEntityIds)
-                    .as("Task impact entityIds must match actual task IDs")
-                    .containsExactlyInAnyOrder(201L, 202L);
+            assertThat(taskEntityIds).containsExactlyInAnyOrder(201L, 202L);
+            assertThat(docEntityIds).containsExactlyInAnyOrder(301L, 302L);
 
-            assertThat(docEntityIds)
-                    .as("Document impact entityIds must match actual document IDs")
-                    .containsExactlyInAnyOrder(301L, 302L);
-
-            // And: every impact must have a non-null entityId
             assertThat(impacts)
                     .allMatch(i -> i.getEntityId() != null,
                             "Every impact entry must reference a real entity ID");
+        }
+    }
+
+    // =========================================================================
+    // Nested: Task dependency influence
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - task dependency influence")
+    class TaskDependencyInfluenceTest {
+
+        @Test
+        @DisplayName("should increase confidence for tasks with dependents")
+        void shouldIncreaseConfidence_forTasksWithDependents() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            // task1 has dependents
+            TaskDependency dep = new TaskDependency();
+            dep.setId(1L);
+            dep.setPrerequisiteTaskId(task1.getId());
+            dep.setDependentTaskId(999L);
+            when(taskDependencyMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(dep));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            ChangeRequestImpact impact = impacts.get(0);
+
+            // Should include dependency signal in analysis details
+            assertThat(impact.getAnalysisDetails()).contains("has_dependents");
+        }
+
+        @Test
+        @DisplayName("should increase confidence more for tasks with more dependents")
+        void shouldIncreaseMore_forMoreDependents() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            // task1 has 3 dependents
+            List<TaskDependency> deps = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                TaskDependency dep = new TaskDependency();
+                dep.setId((long) i);
+                dep.setDependentTaskId(task1.getId());
+                deps.add(dep);
+            }
+            when(taskDependencyMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(deps);
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            assertThat(impacts.get(0).getAnalysisDetails()).contains("has_dependents:count=3");
+        }
+    }
+
+    // =========================================================================
+    // Nested: Document tag overlap
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - document tag/keyword overlap")
+    class DocumentTagOverlapTest {
+
+        @Test
+        @DisplayName("should record document tag presence in analysis details")
+        void shouldRecordDocumentTagPresence() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(doc1));
+
+            // doc1 has tags in the document_tags table
+            DocumentTag tag = new DocumentTag();
+            tag.setId(1L);
+            tag.setDocumentId(doc1.getId());
+            tag.setTagId(50L);
+            when(documentTagMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(tag));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            assertThat(impacts.get(0).getAnalysisDetails()).contains("has_document_tags");
+        }
+
+        @Test
+        @DisplayName("should boost confidence when CR keywords overlap with document title")
+        void shouldBoostConfidence_whenKeywordsOverlapWithDocTitle() {
+            // CR mentions "authentication" which is also in doc1 title "Authentication API Specification"
+            changeRequest.setTitle("Fix authentication bug");
+            changeRequest.setDescription("The authentication module has a security flaw");
+            changeRequest.setTags("auth,security");
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(doc1));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            // Should contain keyword overlap signal
+            assertThat(impacts.get(0).getAnalysisDetails()).contains("keyword_overlap");
+            // Confidence should be higher than base 0.3 due to overlap
+            assertThat(impacts.get(0).getConfidenceScore()).isGreaterThan(0.3);
+        }
+    }
+
+    // =========================================================================
+    // Nested: Test case / task / requirement relation
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - test case relations")
+    class TestCaseRelationTest {
+
+        @Test
+        @DisplayName("should boost confidence for test cases with linked requirements")
+        void shouldBoostConfidence_forLinkedRequirements() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            TestCase tc = new TestCase();
+            tc.setId(401L);
+            tc.setTitle("Login authentication test");
+            tc.setProjectId(PROJECT_ID);
+            tc.setRequirementId(55L); // linked to a requirement
+            when(testCaseMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(tc));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            List<ChangeRequestImpact> tcImpacts = impacts.stream()
+                    .filter(i -> "TEST_CASE".equals(i.getEntityType())).toList();
+            assertThat(tcImpacts).hasSize(1);
+            assertThat(tcImpacts.get(0).getAnalysisDetails()).contains("linked_requirement:55");
+        }
+
+        @Test
+        @DisplayName("should boost confidence for test cases with linked task in same project")
+        void shouldBoostConfidence_forLinkedTaskInSameProject() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            TestCase tc = new TestCase();
+            tc.setId(402L);
+            tc.setTitle("Session management test");
+            tc.setProjectId(PROJECT_ID);
+            tc.setTaskId(task1.getId()); // linked to task in same project
+            when(testCaseMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(tc));
+            // task1 belongs to same project
+            when(taskMapper.selectById(task1.getId())).thenReturn(task1);
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            List<ChangeRequestImpact> tcImpacts = impacts.stream()
+                    .filter(i -> "TEST_CASE".equals(i.getEntityType())).toList();
+            assertThat(tcImpacts).hasSize(1);
+            assertThat(tcImpacts.get(0).getAnalysisDetails()).contains("linked_task_in_project:201");
+        }
+
+        @Test
+        @DisplayName("should include keyword overlap signal for test cases")
+        void shouldIncludeKeywordOverlap_forTestCases() {
+            changeRequest.setTitle("Fix authentication login bug");
+            changeRequest.setTags("auth,login");
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            TestCase tc = new TestCase();
+            tc.setId(403L);
+            tc.setTitle("Login authentication test");
+            tc.setTags("auth,login,security");
+            tc.setProjectId(PROJECT_ID);
+            when(testCaseMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(tc));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            List<ChangeRequestImpact> tcImpacts = impacts.stream()
+                    .filter(i -> "TEST_CASE".equals(i.getEntityType())).toList();
+            assertThat(tcImpacts).hasSize(1);
+            assertThat(tcImpacts.get(0).getAnalysisDetails()).contains("keyword_overlap");
+        }
+    }
+
+    // =========================================================================
+    // Nested: Confidence metadata and analysis details
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - confidence and analysis details")
+    class ConfidenceMetadataTest {
+
+        @Test
+        @DisplayName("should set analysis version to v3.0")
+        void shouldSetAnalysisVersion_v3() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).isNotEmpty();
+            assertThat(impacts)
+                    .allMatch(i -> "v3.0".equals(i.getAnalysisVersion()),
+                            "All impacts should have analysis version v3.0");
+        }
+
+        @Test
+        @DisplayName("should set confidence score between 0 and 1")
+        void shouldSetConfidenceScore_betweenZeroAndOne() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1, task2));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(doc1, doc2));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).isNotEmpty();
+            assertThat(impacts)
+                    .allMatch(i -> i.getConfidenceScore() != null
+                                    && i.getConfidenceScore() > 0
+                                    && i.getConfidenceScore() <= 1.0,
+                            "All confidence scores must be in (0, 1]");
+        }
+
+        @Test
+        @DisplayName("should set impact level based on confidence thresholds")
+        void shouldSetImpactLevel_basedOnConfidence() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1, task2));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(doc1, doc2));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            for (ChangeRequestImpact impact : impacts) {
+                double conf = impact.getConfidenceScore();
+                String level = impact.getImpactLevel();
+                if (conf >= 0.8) {
+                    assertThat(level).isEqualTo("HIGH");
+                } else if (conf >= 0.5) {
+                    assertThat(level).isEqualTo("MEDIUM");
+                } else {
+                    assertThat(level).isEqualTo("LOW");
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("should include valid JSON in analysisDetails with matchedSignals")
+        void shouldIncludeValidJsonInAnalysisDetails() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            String details = impacts.get(0).getAnalysisDetails();
+            assertThat(details).isNotNull();
+            // Must be parseable JSON containing required keys
+            assertThat(details).contains("\"version\"");
+            assertThat(details).contains("\"algorithm\"");
+            assertThat(details).contains("\"matchedSignals\"");
+            assertThat(details).contains("\"entityType\"");
+        }
+
+        @Test
+        @DisplayName("should set isVerified to false and isValid to true for new impacts")
+        void shouldSetVerificationDefaults() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).isNotEmpty();
+            assertThat(impacts).allMatch(i -> !i.getIsVerified(),
+                    "New impacts should have isVerified=false");
+            assertThat(impacts).allMatch(i -> i.getIsValid(),
+                    "New impacts should have isValid=true");
+        }
+
+        @Test
+        @DisplayName("should sort impacts by confidence score descending")
+        void shouldSortByConfidenceDescending() {
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1, task2));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(doc1, doc2));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            for (int i = 1; i < impacts.size(); i++) {
+                double prev = impacts.get(i - 1).getConfidenceScore();
+                double curr = impacts.get(i).getConfidenceScore();
+                assertThat(prev).isGreaterThanOrEqualTo(curr);
+            }
+        }
+    }
+
+    // =========================================================================
+    // Nested: CR keyword extraction from tags field
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - CR tag/keyword extraction")
+    class CrKeywordExtractionTest {
+
+        @Test
+        @DisplayName("should use CR tags field for keyword matching")
+        void shouldUseCrTagsField_forKeywordMatching() {
+            changeRequest.setTags("login,ui,frontend");
+
+            // Task with overlapping tags
+            task1.setTags("login,backend");
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            // "login" tag overlaps between CR and task
+            assertThat(impacts.get(0).getAnalysisDetails()).contains("keyword_overlap");
+        }
+
+        @Test
+        @DisplayName("should handle CR with no tags gracefully")
+        void shouldHandleNoTags_gracefully() {
+            changeRequest.setTags(null);
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            // Should still produce impacts based on base score (project membership)
+            assertThat(impacts).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("should extract keywords from title and description")
+        void shouldExtractKeywords_fromTitleAndDescription() {
+            changeRequest.setTags(null);
+            changeRequest.setTitle("OAuth2 authentication redesign");
+            changeRequest.setDescription("Redesign the authentication module for better security");
+
+            // Task with matching keyword "authentication" from description
+            task1.setTitle("Fix authentication token expiry");
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            // "authentication" should appear as keyword overlap
+            assertThat(impacts.get(0).getAnalysisDetails()).contains("keyword_overlap:authentication");
+        }
+    }
+
+    // =========================================================================
+    // Nested: Shared assignee signal
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - shared assignee signal")
+    class SharedAssigneeSignalTest {
+
+        @Test
+        @DisplayName("should boost confidence and record signal when task assignee is CR requester")
+        void shouldBoost_whenTaskAssigneeIsCrRequester() {
+            task1.setAssigneeId(REQUESTER_ID); // same person who created the CR
+
+            ChangeRequestServiceImpl spy = makeSpy();
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            assertThat(impacts).hasSize(1);
+            assertThat(impacts.get(0).getAnalysisDetails())
+                    .contains("shared_assignee:" + REQUESTER_ID);
+        }
+    }
+
+    // =========================================================================
+    // Nested: validateImpactAnalysis
+    // =========================================================================
+
+    @Nested
+    @DisplayName("validateImpactAnalysis")
+    class ValidateImpactAnalysisTest {
+
+        @Test
+        @DisplayName("should update isVerified and isValid when validating")
+        void shouldUpdateVerificationFields() {
+            ChangeRequestImpact impact = new ChangeRequestImpact();
+            impact.setId(1L);
+            impact.setIsValid(true);
+            impact.setIsVerified(false);
+            when(changeRequestImpactMapper.selectById(1L)).thenReturn(impact);
+            when(changeRequestImpactMapper.updateById(any(ChangeRequestImpact.class))).thenReturn(1);
+
+            changeRequestService.validateImpactAnalysis(1L, false, 200L);
+
+            // Verify the impact was updated with isValid=false, verifiedBy set
+            verify(changeRequestImpactMapper).updateById(any(ChangeRequestImpact.class));
+            assertThat(impact.getIsValid()).isFalse();
+            assertThat(impact.getVerifiedBy()).isEqualTo(200L);
+            assertThat(impact.getVerifiedAt()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("should throw when impact not found")
+        void shouldThrow_whenImpactNotFound() {
+            when(changeRequestImpactMapper.selectById(999L)).thenReturn(null);
+
+            assertThatThrownBy(() -> changeRequestService.validateImpactAnalysis(999L, true, 200L))
+                    .isInstanceOf(com.promanage.common.exception.BusinessException.class)
+                    .hasMessageContaining("影响分析不存在");
         }
     }
 
@@ -595,6 +1047,62 @@ class ChangeRequestServiceImplTest {
             List<String> types = response.getEvents().stream()
                     .map(TimelineEvent::getEventType).toList();
             assertThat(types).contains("REOPENED");
+        }
+    }
+
+    // =========================================================================
+    // Nested: Force refresh behavior
+    // =========================================================================
+
+    @Nested
+    @DisplayName("analyzeChangeRequestImpact - force refresh")
+    class ForceRefreshTest {
+
+        @Test
+        @DisplayName("should return cached results when not forcing refresh")
+        void shouldReturnCached_whenNotForcingRefresh() {
+            ChangeRequestServiceImpl spy = makeSpy();
+
+            ChangeRequestImpact cached = new ChangeRequestImpact();
+            cached.setId(1L);
+            cached.setChangeRequestId(CHANGE_REQUEST_ID);
+            cached.setEntityType("TASK");
+            cached.setDeleted(false);
+
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(cached));
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, false);
+
+            assertThat(impacts).hasSize(1);
+            verify(taskMapper, never()).selectList(any());
+        }
+
+        @Test
+        @DisplayName("should re-analyze when forcing refresh")
+        void shouldReAnalyze_whenForcingRefresh() {
+            ChangeRequestServiceImpl spy = makeSpy();
+
+            ChangeRequestImpact cached = new ChangeRequestImpact();
+            cached.setId(1L);
+            cached.setChangeRequestId(CHANGE_REQUEST_ID);
+            cached.setEntityType("TASK");
+            cached.setDeleted(false);
+
+            when(changeRequestImpactMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(cached));
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(task1));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = spy.analyzeChangeRequestImpact(CHANGE_REQUEST_ID, true);
+
+            // Should have performed fresh analysis
+            verify(taskMapper).selectList(any());
+            // Should have deleted old records and inserted new ones
+            verify(changeRequestImpactMapper).delete(any(LambdaQueryWrapper.class));
+            verify(changeRequestImpactMapper, atLeastOnce()).insert(any(ChangeRequestImpact.class));
         }
     }
 

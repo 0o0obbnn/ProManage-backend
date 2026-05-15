@@ -4,6 +4,7 @@ import com.promanage.api.dto.request.CreateSubscriptionRequest;
 import com.promanage.api.dto.request.UpdateSubscriptionRequest;
 import com.promanage.common.domain.Result;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.entity.ContentFollow;
 import com.promanage.service.entity.Subscription;
 import com.promanage.service.service.ISubscriptionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +23,8 @@ import java.util.List;
 public class SubscriptionController {
 
     private final ISubscriptionService subscriptionService;
+
+    // ========== Plan Subscription Endpoints ==========
 
     @GetMapping("/subscriptions")
     @PreAuthorize("isAuthenticated()")
@@ -66,5 +69,62 @@ public class SubscriptionController {
         Long userId = SecurityUtils.getCurrentUserId().orElse(null);
         subscriptionService.deleteSubscription(id, userId);
         return Result.success();
+    }
+
+    // ========== Content Follow Endpoints ==========
+
+    @PostMapping("/follows")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "关注项目或文档", description = "显式关注一个项目或文档，用于订阅动态流")
+    public Result<ContentFollow> follow(
+            @RequestParam String targetType,
+            @RequestParam Long targetId) {
+        Long userId = SecurityUtils.getCurrentUserId().orElseThrow();
+        return Result.success(subscriptionService.follow(userId, targetType, targetId));
+    }
+
+    @DeleteMapping("/follows")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "取消关注项目或文档")
+    public Result<Void> unfollow(
+            @RequestParam String targetType,
+            @RequestParam Long targetId) {
+        Long userId = SecurityUtils.getCurrentUserId().orElseThrow();
+        subscriptionService.unfollow(userId, targetType, targetId);
+        return Result.success();
+    }
+
+    @GetMapping("/follows")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "查询我的关注列表", description = "返回当前用户的所有关注记录，可选按目标类型过滤")
+    public Result<List<ContentFollow>> listFollows(
+            @RequestParam(required = false) String targetType) {
+        Long userId = SecurityUtils.getCurrentUserId().orElseThrow();
+        if (targetType != null) {
+            // Return only target IDs for the given type
+            List<Long> targetIds = subscriptionService.listFollowedTargetIds(userId, targetType);
+            // Build lightweight ContentFollow objects for the response
+            List<ContentFollow> follows = targetIds.stream()
+                    .map(id -> {
+                        ContentFollow cf = new ContentFollow();
+                        cf.setUserId(userId);
+                        cf.setTargetType(targetType);
+                        cf.setTargetId(id);
+                        return cf;
+                    })
+                    .toList();
+            return Result.success(follows);
+        }
+        return Result.success(subscriptionService.listFollows(userId));
+    }
+
+    @GetMapping("/follows/check")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "检查是否已关注指定目标")
+    public Result<Boolean> checkFollowing(
+            @RequestParam String targetType,
+            @RequestParam Long targetId) {
+        Long userId = SecurityUtils.getCurrentUserId().orElseThrow();
+        return Result.success(subscriptionService.isFollowing(userId, targetType, targetId));
     }
 }

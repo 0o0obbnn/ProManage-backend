@@ -17,6 +17,7 @@ import com.promanage.service.mapper.ProjectActivityMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.service.IDocumentAccessLogService;
+import com.promanage.service.service.ISubscriptionService;
 import com.promanage.service.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +38,8 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -69,6 +72,8 @@ class WorkspaceControllerTest {
     private IProjectService projectService;
     @Mock
     private IUserService userService;
+    @Mock
+    private ISubscriptionService subscriptionService;
 
     @InjectMocks
     private WorkspaceController workspaceController;
@@ -95,11 +100,9 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                // User owns project 10 only
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
                 when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
 
-                // Only CR on project 10 should be counted
                 when(changeRequestMapper.selectCount(any())).thenReturn(1L);
                 when(taskMapper.selectCount(any())).thenReturn(0L);
                 when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
@@ -396,7 +399,6 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                // User owns no projects, so no pending approvals should appear
                 when(changeRequestMapper.selectList(any())).thenReturn(List.of(created));
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
                 when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "P")));
@@ -471,17 +473,19 @@ class WorkspaceControllerTest {
     class SubscriptionFeedTests {
 
         @Test
-        @DisplayName("returns activities for member projects only")
-        void subscriptionFeed_returnsActivitiesForMemberProjects() throws Exception {
-            Project memberProject = buildProject(10L, "Subscribed Project");
+        @DisplayName("uses explicit follows when user has follow records")
+        void subscriptionFeed_usesExplicitFollowsWhenPresent() throws Exception {
+            Project followedProject = buildProject(10L, "Followed Project");
             ProjectActivity activity = buildActivity(1L, 10L, CURRENT_USER_ID, "TASK_CREATED", "Created a new task");
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(memberProject));
+                // User has explicit follows
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of(10L));
                 when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(memberProject));
+                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(followedProject));
 
                 User actor = new User();
                 actor.setId(CURRENT_USER_ID);
@@ -494,18 +498,54 @@ class WorkspaceControllerTest {
                         .andExpect(jsonPath("$.data").isArray())
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].activityType").value("TASK_CREATED"))
-                        .andExpect(jsonPath("$.data[0].targetName").value("Subscribed Project"))
+                        .andExpect(jsonPath("$.data[0].targetName").value("Followed Project"))
                         .andExpect(jsonPath("$.data[0].actorName").value("Test User"));
+
+                // Should NOT fall back to membership when follows exist
+                verify(projectMapper, never()).findByMemberId(any());
             }
         }
 
         @Test
-        @DisplayName("excludes activities from projects where user is neither member nor follower")
-        void subscriptionFeed_excludesNonMemberProjects() throws Exception {
-            // User is not a member of any project
+        @DisplayName("falls back to membership when no explicit follows exist")
+        void subscriptionFeed_fallsBackToMembershipWhenNoFollows() throws Exception {
+            Project memberProject = buildProject(10L, "Member Project");
+            ProjectActivity activity = buildActivity(1L, 10L, OTHER_USER_ID, "STATUS_CHANGED", "Status updated");
+
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
+                // No explicit follows
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of());
+                // Falls back to membership
+                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(memberProject));
+                when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
+                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(memberProject));
+
+                User actor = new User();
+                actor.setId(OTHER_USER_ID);
+                actor.setRealName("Other User");
+                when(userService.getByIds(List.of(OTHER_USER_ID))).thenReturn(Map.of(OTHER_USER_ID, actor));
+
+                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.length()").value(1))
+                        .andExpect(jsonPath("$.data[0].targetName").value("Member Project"));
+
+                // Verify fallback was used
+                verify(projectMapper).findByMemberId(CURRENT_USER_ID);
+            }
+        }
+
+        @Test
+        @DisplayName("returns empty when user follows nothing and is not a member")
+        void subscriptionFeed_returnsEmptyWhenNoFollowsAndNoMembership() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of());
                 when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/workspace/subscription-feed"))
@@ -533,14 +573,13 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("returns empty list when no activities exist")
+        @DisplayName("returns empty list when followed projects have no activities")
         void subscriptionFeed_returnsEmptyWhenNoActivities() throws Exception {
-            Project memberProject = buildProject(10L, "Project");
-
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(memberProject));
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of(10L));
                 when(projectActivityMapper.selectList(any())).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/workspace/subscription-feed"))
@@ -551,19 +590,19 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("only shows activities for projects user is a member of")
-        void subscriptionFeed_onlyMemberProjectActivities() throws Exception {
-            Project memberProject = buildProject(10L, "Member Project");
-            // Activity on a different project (20L) that the user is NOT a member of
-            // should never appear because the query filters by subscribedProjectIds
+        @DisplayName("only shows activities for explicitly followed projects")
+        void subscriptionFeed_onlyShowsFollowedProjectActivities() throws Exception {
+            Project followed = buildProject(10L, "Followed");
             ProjectActivity activity = buildActivity(1L, 10L, OTHER_USER_ID, "STATUS_CHANGED", "Status updated");
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(memberProject));
+                // User only follows project 10, not 20
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of(10L));
                 when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(memberProject));
+                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(followed));
 
                 User actor = new User();
                 actor.setId(OTHER_USER_ID);
@@ -573,7 +612,24 @@ class WorkspaceControllerTest {
                 mockMvc.perform(get("/api/workspace/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.length()").value(1))
-                        .andExpect(jsonPath("$.data[0].targetName").value("Member Project"));
+                        .andExpect(jsonPath("$.data[0].targetName").value("Followed"));
+            }
+        }
+
+        @Test
+        @DisplayName("returns empty when follows exist but all project IDs empty")
+        void subscriptionFeed_returnsEmptyWhenFollowListEmpty() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                // listFollowedTargetIds returns empty (no follows), so falls back to membership
+                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
+                        .thenReturn(List.of());
+                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
+
+                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data").isEmpty());
             }
         }
     }

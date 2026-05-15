@@ -23,6 +23,7 @@ import com.promanage.service.mapper.ProjectActivityMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.service.IDocumentAccessLogService;
+import com.promanage.service.service.ISubscriptionService;
 import com.promanage.service.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -59,6 +60,7 @@ public class WorkspaceController {
     private final ProjectMapper projectMapper;
     private final IProjectService projectService;
     private final IUserService userService;
+    private final ISubscriptionService subscriptionService;
 
     @GetMapping("/workspace/dashboard")
     @Operation(summary = "个性化仪表盘", description = "返回当前用户的仪表盘聚合数据")
@@ -255,30 +257,38 @@ public class WorkspaceController {
     }
 
     @GetMapping("/workspace/subscription-feed")
-    @Operation(summary = "订阅内容动态流", description = "返回当前用户订阅的项目和文档的最近活动动态，最多20条")
+    @Operation(summary = "订阅内容动态流", description = "返回当前用户订阅的项目和文档的最近活动动态，最多20条。" +
+            "优先使用显式关注数据；当用户没有关注记录时，回退到项目成员关系。")
     public Result<List<SubscriptionFeedResponse>> subscriptionFeed() {
         Long userId = currentUserId();
 
-        // 1. The Subscription entity is plan-level (FREE/PRO/ENTERPRISE), not project-level.
-        // To provide a meaningful activity feed, use the user's project memberships
-        // as the "subscribed" projects.
-        List<Project> memberProjects = projectMapper.findByMemberId(userId);
-        List<Long> subscribedProjectIds = memberProjects.stream()
-                .map(Project::getId)
-                .collect(Collectors.toList());
+        // 1. Read explicit follows first
+        List<Long> followedProjectIds = subscriptionService.listFollowedTargetIds(userId, "PROJECT");
+
+        // 2. Fallback: if no explicit follow records exist, use project membership
+        //    This preserves backward compatibility for users who have not yet adopted explicit follows.
+        List<Long> subscribedProjectIds;
+        if (followedProjectIds.isEmpty()) {
+            List<Project> memberProjects = projectMapper.findByMemberId(userId);
+            subscribedProjectIds = memberProjects.stream()
+                    .map(Project::getId)
+                    .collect(Collectors.toList());
+        } else {
+            subscribedProjectIds = followedProjectIds;
+        }
 
         if (subscribedProjectIds.isEmpty()) {
             return Result.success(List.of());
         }
 
-        // 2. Get recent activities for subscribed projects
+        // 3. Get recent activities for subscribed projects
         LambdaQueryWrapper<ProjectActivity> activityWrapper = new LambdaQueryWrapper<ProjectActivity>()
                 .in(ProjectActivity::getProjectId, subscribedProjectIds)
                 .orderByDesc(ProjectActivity::getCreateTime)
                 .last("LIMIT 20");
         List<ProjectActivity> activities = projectActivityMapper.selectList(activityWrapper);
 
-        // 3. Batch resolve project names and actor names
+        // 4. Batch resolve project names and actor names
         List<Long> projectIds = activities.stream()
                 .map(ProjectActivity::getProjectId)
                 .filter(Objects::nonNull)
@@ -293,7 +303,7 @@ public class WorkspaceController {
                 .collect(Collectors.toList());
         Map<Long, String> actorNameMap = resolveUserNames(actorIds);
 
-        // 4. Build response
+        // 5. Build response
         List<SubscriptionFeedResponse> feed = activities.stream()
                 .map(activity -> SubscriptionFeedResponse.builder()
                         .id(activity.getId())

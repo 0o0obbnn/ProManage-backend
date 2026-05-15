@@ -71,19 +71,26 @@ public class WorkspaceController {
 
         int unreadNotificationCount = notificationMapper.countUnreadByUserId(userId);
 
-        long pendingApprovalCount = changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
-                .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
-                .eq(ChangeRequest::getDeleted, false));
+        // Only count approvals for projects the current user can approve (owns)
+        long pendingApprovalCount = countApprovablePending(userId);
 
         long myDocumentCount = documentMapper.selectCount(new LambdaQueryWrapper<Document>()
                 .eq(Document::getCreatorId, userId)
                 .eq(Document::getDeleted, false));
 
+        // Count subscribed projects (member or owner)
+        List<Project> memberProjects = projectMapper.findByMemberId(userId);
+        List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
+        long subscribedProjectCount = memberProjects.stream()
+                .map(Project::getId)
+                .filter(id -> ownedProjects.stream().noneMatch(op -> op.getId().equals(id)))
+                .count() + ownedProjects.size();
+
         return Result.success(WorkspaceDashboardResponse.builder()
                 .pendingTaskCount((int) pendingTaskCount)
                 .unreadNotificationCount(unreadNotificationCount)
                 .pendingApprovalCount((int) pendingApprovalCount)
-                .subscribedProjectCount(0)
+                .subscribedProjectCount((int) subscribedProjectCount)
                 .myDocumentCount((int) myDocumentCount)
                 .build());
     }
@@ -93,12 +100,8 @@ public class WorkspaceController {
     public Result<PendingActionsResponse> pendingActions() {
         Long userId = currentUserId();
 
-        List<ChangeRequest> approvals = changeRequestMapper.selectList(
-                new LambdaQueryWrapper<ChangeRequest>()
-                        .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
-                        .eq(ChangeRequest::getDeleted, false)
-                        .orderByDesc(ChangeRequest::getCreateTime)
-                        .last("LIMIT 10"));
+        // Only show approvals for projects the current user can approve (owns)
+        List<ChangeRequest> approvals = findApprovablePending(userId, 10);
 
         List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
@@ -305,6 +308,41 @@ public class WorkspaceController {
                 .collect(Collectors.toList());
 
         return Result.success(feed);
+    }
+
+    /**
+     * Count pending-approval change requests scoped to projects the given user can approve (owns).
+     */
+    private long countApprovablePending(Long userId) {
+        List<Long> ownedProjectIds = projectMapper.findByOwnerId(userId).stream()
+                .map(Project::getId)
+                .collect(Collectors.toList());
+        if (ownedProjectIds.isEmpty()) {
+            return 0L;
+        }
+        return changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
+                .in(ChangeRequest::getProjectId, ownedProjectIds)
+                .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
+                .eq(ChangeRequest::getDeleted, false));
+    }
+
+    /**
+     * Find pending-approval change requests scoped to projects the given user can approve (owns),
+     * ordered by creation time descending, limited to {@code limit} results.
+     */
+    private List<ChangeRequest> findApprovablePending(Long userId, int limit) {
+        List<Long> ownedProjectIds = projectMapper.findByOwnerId(userId).stream()
+                .map(Project::getId)
+                .collect(Collectors.toList());
+        if (ownedProjectIds.isEmpty()) {
+            return List.of();
+        }
+        return changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
+                .in(ChangeRequest::getProjectId, ownedProjectIds)
+                .eq(ChangeRequest::getStatus, "PENDING_APPROVAL")
+                .eq(ChangeRequest::getDeleted, false)
+                .orderByDesc(ChangeRequest::getCreateTime)
+                .last("LIMIT " + limit));
     }
 
     private Long currentUserId() {

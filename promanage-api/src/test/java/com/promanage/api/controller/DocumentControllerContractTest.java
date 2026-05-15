@@ -3,8 +3,10 @@ package com.promanage.api.controller;
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
+import com.promanage.common.entity.User;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentAttachment;
+import com.promanage.service.entity.DocumentRelation;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.service.IDocumentAttachmentService;
 import com.promanage.service.service.IDocumentFolderService;
@@ -156,6 +158,24 @@ class DocumentControllerContractTest {
 
         when(documentService.getById(100L, 99L, false)).thenReturn(source);
         when(documentService.getById(101L, 99L, false)).thenReturn(target);
+
+        DocumentRelation relation = new DocumentRelation();
+        relation.setId(1L);
+        relation.setSourceDocumentId(100L);
+        relation.setTargetDocumentId(101L);
+        relation.setRelationType("REFERENCES");
+        relation.setDescription("参考文档");
+        relation.setCreatorId(99L);
+        relation.setCreateTime(java.time.LocalDateTime.now());
+        when(documentRelationService.createRelation(100L, 101L, "REFERENCES", "参考文档", 99L))
+                .thenReturn(relation);
+
+        User creator = new User();
+        creator.setId(99L);
+        creator.setUsername("testuser");
+        creator.setRealName("测试用户");
+        creator.setAvatar(null);
+        when(userService.getById(99L)).thenReturn(creator);
 
         try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
             securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));

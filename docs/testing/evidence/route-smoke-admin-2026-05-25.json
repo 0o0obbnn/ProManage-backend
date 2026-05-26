@@ -1,0 +1,535 @@
+{
+  "generatedAt": "2026-05-24T17:03:13.417Z",
+  "account": "admin",
+  "totalRoutes": 33,
+  "results": [
+    {
+      "route": "/dashboard",
+      "finalUrl": "http://localhost:3000/dashboard",
+      "navError": null,
+      "requestCount": 3,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/dev/task-flow",
+          "status": 401
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/workspaces/personalized-cards?role=ROLE_DEVELOPER",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/pm/feedback-aggregate",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 2 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/workspaces/personalized-cards: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/dashboard/exec",
+      "finalUrl": "http://localhost:3000/dashboard/exec",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/exec/portfolio",
+          "status": 401
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ]
+    },
+    {
+      "route": "/dashboard/pm",
+      "finalUrl": "http://localhost:3000/dashboard/pm",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/pm/feedback-aggregate",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/dashboard/pm/feedback-aggregate: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/dashboard/dev",
+      "finalUrl": "http://localhost:3000/dashboard/dev",
+      "navError": null,
+      "requestCount": 2,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/dev/task-flow",
+          "status": 401
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/workspaces/personalized-cards?role=ROLE_DEVELOPER",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/workspaces/personalized-cards: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/dashboard/qa",
+      "finalUrl": "http://localhost:3000/dashboard/qa",
+      "navError": null,
+      "requestCount": 2,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/workspaces/personalized-cards?role=ROLE_QA",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/qa/lab",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/workspaces/personalized-cards: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)",
+        "error: Fetch personalized cards failed: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)\n    at Axios.request (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:2670:41)\n    at async Proxy.fetchPersonalizedCards (http://localhost:3000/src/stores/modules/workspace.ts:41:19)\n    at async http://localhost:3000/src/views/dashboard/components/QAWorkbench.vue:108:7"
+      ]
+    },
+    {
+      "route": "/dashboard/ext-vendor",
+      "finalUrl": "http://localhost:3000/dashboard/ext-vendor",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/ext-vendor/scope",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/dashboard/ext-vendor/scope: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/dashboard/ext-auditor",
+      "finalUrl": "http://localhost:3000/dashboard/ext-auditor",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/ext-auditor/timeline",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/dashboard/ext-auditor/timeline: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/dashboard/ext-customer",
+      "finalUrl": "http://localhost:3000/dashboard/ext-customer",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/dashboard/ext-customer/health",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/dashboard/ext-customer/health: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/projects",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/projects/1",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/documents",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/documents/1",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/documents/1/edit",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/documents/1/versions/diff",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/tasks",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/changes",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/test",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/test/bugs",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/profile",
+      "finalUrl": "http://localhost:3000/profile",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/settings",
+      "finalUrl": "http://localhost:3000/settings",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/notifications",
+      "finalUrl": "http://localhost:3000/notifications",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/notifications?page=1&pageSize=20",
+          "status": 403
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "error: [API Error] API Response Error: /api/v1/notifications: AxiosError: Request failed with status code 403\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)",
+        "error: Fetch list failed: AxiosError: Request failed with status code 403\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)\n    at Axios.request (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:2670:41)\n    at async Object.fetchList (http://localhost:3000/src/composables/useCrudStore.ts:23:24)\n    at async Proxy.fetchNotifications (http://localhost:3000/src/stores/modules/notification.ts:156:17)"
+      ]
+    },
+    {
+      "route": "/notifications/settings",
+      "finalUrl": "http://localhost:3000/notifications/settings",
+      "navError": null,
+      "requestCount": 2,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/notifications/rules",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/notifications/settings",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/notifications/settings: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)"
+      ]
+    },
+    {
+      "route": "/search",
+      "finalUrl": "http://localhost:3000/search",
+      "navError": null,
+      "requestCount": 2,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/search?keyword=&scope%5B%5D=project&scope%5B%5D=document&scope%5B%5D=task&scope%5B%5D=change&page=1&pageSize=10",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/users?page=1&pageSize=100",
+          "status": 403
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/search: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)",
+        "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    {
+      "route": "/feed",
+      "finalUrl": "http://localhost:3000/feed",
+      "navError": null,
+      "requestCount": 1,
+      "sampleRequests": [
+        {
+          "method": "GET",
+          "url": "http://localhost:3000/api/v1/feed?page=1&pageSize=10",
+          "status": 500
+        }
+      ],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动",
+        "error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "error: [API Error] API Response Error: /api/v1/feed: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)",
+        "error: Fetch feed failed: AxiosError: Request failed with status code 500\n    at settle (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1441:12)\n    at XMLHttpRequest.onloadend (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:1845:7)\n    at Axios.request (http://localhost:3000/node_modules/.vite/deps/axios.js?v=3242d684:2670:41)\n    at async Proxy.fetchFeed (http://localhost:3000/src/stores/modules/feed.ts:15:19)\n    at async fetchFeedList (http://localhost:3000/src/views/feed/index.vue:55:19)"
+      ]
+    },
+    {
+      "route": "/admin",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/admin/organization",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/admin/roles",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/admin/policies",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/admin/audit",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/inbox",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/inbox/approvals",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/403",
+      "finalUrl": "http://localhost:3000/403",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    },
+    {
+      "route": "/404",
+      "finalUrl": "http://localhost:3000/404",
+      "navError": null,
+      "requestCount": 0,
+      "sampleRequests": [],
+      "consoleErrors": [
+        "warning: [telemetry] flush failed, dropped 1 events",
+        "warning: <link rel=preload> must have a valid `as` value",
+        "warning: [Monitor] 未配置 VITE_SENTRY_DSN，监控系统未启动"
+      ]
+    }
+  ]
+}

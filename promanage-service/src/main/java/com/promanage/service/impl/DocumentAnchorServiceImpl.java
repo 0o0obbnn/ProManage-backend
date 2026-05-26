@@ -10,11 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,13 +32,23 @@ import java.util.regex.Pattern;
 public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
 
     private static final String ANCHOR_TYPE_HEADING = "HEADING";
+    private static final String ANCHOR_TYPE_PARAGRAPH = "PARAGRAPH";
     private static final String CONTENT_TYPE_MARKDOWN = "markdown";
     private static final String CONTENT_TYPE_HTML = "html";
+    private static final int SOURCE_TEXT_PREVIEW_LENGTH = 200;
 
     private static final Pattern MARKDOWN_HEADING = Pattern.compile("^(#{1,6})\\s+(.+)$");
     private static final Pattern HTML_HEADING = Pattern.compile(
             "<h([1-6])[^>]*>(.*?)</h\\1>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern HTML_TAG_STRIP = Pattern.compile("<[^>]+>");
+    private static final Pattern HTML_PARAGRAPH = Pattern.compile(
+            "<p[^>]*>(.*?)</p>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern MARKDOWN_CODE_FENCE = Pattern.compile("^```.*");
+    private static final Pattern MARKDOWN_LIST_ITEM = Pattern.compile("^[\\*\\-+]\\s+.*");
+    private static final Pattern MARKDOWN_ORDERED_LIST_ITEM = Pattern.compile("^\\d+\\.\\s+.*");
+    private static final Pattern MARKDOWN_HORIZONTAL_RULE_DASH = Pattern.compile("^-{3,}$");
+    private static final Pattern MARKDOWN_HORIZONTAL_RULE_STAR = Pattern.compile("^\\*{3,}$");
+    private static final Pattern MARKDOWN_TABLE_ROW = Pattern.compile("^\\|.*\\|$");
 
     private final DocumentAnchorMapper documentAnchorMapper;
 
@@ -65,12 +73,14 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         // Delete existing anchors for this document
         deleteAnchorsByDocumentId(documentId);
 
-        List<DocumentAnchor> anchors;
+        List<DocumentAnchor> anchors = new ArrayList<>();
         if (CONTENT_TYPE_HTML.equalsIgnoreCase(contentType)) {
-            anchors = parseHtmlHeadings(documentId, content);
+            anchors.addAll(parseHtmlHeadings(documentId, content));
+            anchors.addAll(parseHtmlParagraphs(documentId, content));
         } else {
             // Default to markdown
-            anchors = parseMarkdownHeadings(documentId, content);
+            anchors.addAll(parseMarkdownHeadings(documentId, content));
+            anchors.addAll(parseMarkdownParagraphs(documentId, content));
         }
 
         for (DocumentAnchor anchor : anchors) {
@@ -121,6 +131,76 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     }
 
     /**
+     * 解析HTML段落标签生成锚点
+     */
+    List<DocumentAnchor> parseHtmlParagraphs(Long documentId, String content) {
+        String[] lines = content.split("\n");
+        Matcher matcher = HTML_PARAGRAPH.matcher(content);
+        List<DocumentAnchor> anchors = new ArrayList<>();
+        int paragraphIndex = 1;
+
+        while (matcher.find()) {
+            String rawText = matcher.group(1).trim();
+            String paragraphText = HTML_TAG_STRIP.matcher(rawText).replaceAll("").trim();
+            if (paragraphText.isBlank()) {
+                continue;
+            }
+            // Approximate line number by counting newlines before match start
+            int lineNumber = countLineNumber(lines, matcher.start());
+            addParagraphAnchor(documentId, paragraphText, lineNumber, paragraphIndex, anchors);
+            paragraphIndex++;
+        }
+        return anchors;
+    }
+
+    /**
+     * 解析markdown非空段落行生成锚点
+     */
+    List<DocumentAnchor> parseMarkdownParagraphs(Long documentId, String content) {
+        String[] lines = content.split("\n");
+        List<DocumentAnchor> anchors = new ArrayList<>();
+        int paragraphIndex = 1;
+        boolean insideCodeFence = false;
+
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+
+            if (MARKDOWN_CODE_FENCE.matcher(line).matches()) {
+                insideCodeFence = !insideCodeFence;
+                continue;
+            }
+            if (insideCodeFence) {
+                continue;
+            }
+
+            if (!isMarkdownParagraphLine(line)) {
+                continue;
+            }
+            addParagraphAnchor(documentId, line, i + 1, paragraphIndex, anchors);
+            paragraphIndex++;
+        }
+        return anchors;
+    }
+
+    /**
+     * Create and add a paragraph anchor.
+     */
+    private void addParagraphAnchor(Long documentId, String paragraphText, int lineNumber,
+                                    int paragraphIndex, List<DocumentAnchor> anchors) {
+        String anchorKey = "p-" + paragraphIndex;
+
+        DocumentAnchor anchor = new DocumentAnchor();
+        anchor.setDocumentId(documentId);
+        anchor.setAnchorKey(anchorKey);
+        anchor.setAnchorType(ANCHOR_TYPE_PARAGRAPH);
+        anchor.setSourceText(truncateSourceText(paragraphText));
+        anchor.setLineNumber(lineNumber);
+        anchor.setDeleted(false);
+        anchor.setVersion(1L);
+        anchors.add(anchor);
+    }
+
+    /**
      * Create and add a heading anchor with duplicate slug normalization.
      */
     private void addHeadingAnchor(Long documentId, String headingText, int lineNumber,
@@ -168,6 +248,24 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
             return baseSlug;
         }
         return baseSlug + "-" + count;
+    }
+
+    private boolean isMarkdownParagraphLine(String line) {
+        return !line.isBlank()
+                && !MARKDOWN_HEADING.matcher(line).matches()
+                && !MARKDOWN_LIST_ITEM.matcher(line).matches()
+                && !MARKDOWN_ORDERED_LIST_ITEM.matcher(line).matches()
+                && !line.startsWith(">")
+                && !MARKDOWN_HORIZONTAL_RULE_DASH.matcher(line).matches()
+                && !MARKDOWN_HORIZONTAL_RULE_STAR.matcher(line).matches()
+                && !MARKDOWN_TABLE_ROW.matcher(line).matches();
+    }
+
+    private String truncateSourceText(String paragraphText) {
+        if (paragraphText.length() <= SOURCE_TEXT_PREVIEW_LENGTH) {
+            return paragraphText;
+        }
+        return paragraphText.substring(0, SOURCE_TEXT_PREVIEW_LENGTH) + "...";
     }
 
     private int countLineNumber(String[] lines, int charOffset) {

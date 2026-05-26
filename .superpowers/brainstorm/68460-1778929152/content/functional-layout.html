@@ -1,0 +1,53 @@
+<h2>功能布局与元素选择</h2>
+<p class="subtitle">在“智能化前瞻”的视觉基调下，你希望登录页包含哪些功能入口？</p>
+
+<div class="options" data-choice-group="layout">
+  <div class="option" data-choice="minimal" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>极简模式</h3>
+      <p>仅包含：账号、密码、忘记密码。适合专注的企业内部环境。</p>
+      <div class="mockup" style="margin-top: 10px; padding: 10px; background: #0a0a0a; border: 1px solid #333;">
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Email</div>
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Password</div>
+        <div class="mock-button" style="width: 100%;">Login</div>
+        <div style="font-size: 10px; color: #666; margin-top: 5px;">Forgot Password?</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="standard" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>标准模式</h3>
+      <p>包含：登录、注册入口、第三方社交登录（GitHub/GitLab）。适合开放的研发协作场景。</p>
+      <div class="mockup" style="margin-top: 10px; padding: 10px; background: #0a0a0a; border: 1px solid #333;">
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Email</div>
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Password</div>
+        <div class="mock-button" style="width: 100%;">Login</div>
+        <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666; margin: 5px 0;">
+          <span>Register</span>
+          <span>Forgot?</span>
+        </div>
+        <div style="border-top: 1px solid #222; margin-top: 8px; padding-top: 8px; text-align: center;">
+          <span style="font-size: 10px; color: #444;">Login with GitHub</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="enterprise" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>企业/SSO 模式</h3>
+      <p>强调：企业单点登录（SSO）及安全性提示。适合中大型组织部署。</p>
+      <div class="mockup" style="margin-top: 10px; padding: 10px; background: #0a0a0a; border: 1px solid #333;">
+        <div class="mock-button" style="width: 100%; background: #1a1a1a; margin-bottom: 12px; border: 1px solid #444;">Sign in with SSO</div>
+        <div style="text-align: center; color: #333; font-size: 10px; margin-bottom: 12px;">— OR —</div>
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Username</div>
+        <div class="mock-input" style="width: 100%; margin-bottom: 8px;">Password</div>
+        <div class="mock-button" style="width: 100%;">Sign In</div>
+      </div>
+    </div>
+  </div>
+</div>

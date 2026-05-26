@@ -73,6 +73,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
     private static final Set<String> SUPER_ADMIN_ROLE_CODES = Set.of("ROLE_SUPER_ADMIN", "SUPER_ADMIN", "SYSTEM_ADMIN");
     private static final Set<Long> PROJECT_ADMIN_ROLE_IDS = Set.of(1L);
+    private static final int PROJECT_MEMBER_STATUS_ACTIVE = 1;
 
     private final PermissionMapper permissionMapper;
     private final RolePermissionMapper rolePermissionMapper;
@@ -488,8 +489,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId)
                .eq(ProjectMember::getUserId, userId)
-               .eq(ProjectMember::getStatus, 1)
-               .isNull(ProjectMember::getDeleted);
+               .eq(ProjectMember::getStatus, PROJECT_MEMBER_STATUS_ACTIVE)
+               .eq(ProjectMember::getDeleted, false);
         return projectMemberMapper.selectCount(wrapper) > 0;
     }
 
@@ -510,8 +511,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId)
                .eq(ProjectMember::getUserId, userId)
-               .eq(ProjectMember::getStatus, 1)
-               .isNull(ProjectMember::getDeleted);
+               .eq(ProjectMember::getStatus, PROJECT_MEMBER_STATUS_ACTIVE)
+               .eq(ProjectMember::getDeleted, false);
         if (!PROJECT_ADMIN_ROLE_IDS.isEmpty()) {
             wrapper.in(ProjectMember::getRoleId, PROJECT_ADMIN_ROLE_IDS);
         }

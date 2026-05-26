@@ -53,11 +53,12 @@ class DocumentAnchorServiceImplTest {
             documentAnchorService.generateAndSave(DOCUMENT_ID, content, "markdown");
 
             ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
-            verify(documentAnchorMapper, times(3)).insert(captor.capture());
+            verify(documentAnchorMapper, times(6)).insert(captor.capture());
 
             List<DocumentAnchor> anchors = captor.getAllValues();
-            assertThat(anchors).hasSize(3);
+            assertThat(anchors).hasSize(6);
 
+            // Headings come first
             assertThat(anchors.get(0).getAnchorKey()).isEqualTo("introduction");
             assertThat(anchors.get(0).getSourceText()).isEqualTo("Introduction");
             assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
@@ -65,11 +66,26 @@ class DocumentAnchorServiceImplTest {
 
             assertThat(anchors.get(1).getAnchorKey()).isEqualTo("getting-started");
             assertThat(anchors.get(1).getSourceText()).isEqualTo("Getting Started");
+            assertThat(anchors.get(1).getAnchorType()).isEqualTo("HEADING");
             assertThat(anchors.get(1).getLineNumber()).isEqualTo(3);
 
             assertThat(anchors.get(2).getAnchorKey()).isEqualTo("configuration");
             assertThat(anchors.get(2).getSourceText()).isEqualTo("Configuration");
+            assertThat(anchors.get(2).getAnchorType()).isEqualTo("HEADING");
             assertThat(anchors.get(2).getLineNumber()).isEqualTo(5);
+
+            // Paragraphs follow
+            assertThat(anchors.get(3).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(3).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(3).getSourceText()).isEqualTo("Some text here.");
+
+            assertThat(anchors.get(4).getAnchorKey()).isEqualTo("p-2");
+            assertThat(anchors.get(4).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(4).getSourceText()).isEqualTo("More text.");
+
+            assertThat(anchors.get(5).getAnchorKey()).isEqualTo("p-3");
+            assertThat(anchors.get(5).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(5).getSourceText()).isEqualTo("Details.");
         }
 
         @Test
@@ -93,13 +109,23 @@ class DocumentAnchorServiceImplTest {
         }
 
         @Test
-        @DisplayName("无标题内容不生成锚点")
-        void parseMarkdownHeadings_noHeadings_noAnchors() {
+        @DisplayName("无标题内容只生成段落锚点")
+        void parseMarkdownHeadings_noHeadings_generatesParagraphAnchors() {
             String content = "Just plain text\nNo headings here";
 
             documentAnchorService.generateAndSave(DOCUMENT_ID, content, "markdown");
 
-            verify(documentAnchorMapper, never()).insert((DocumentAnchor) any());
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(2)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            assertThat(anchors.get(0).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(0).getSourceText()).isEqualTo("Just plain text");
+
+            assertThat(anchors.get(1).getAnchorKey()).isEqualTo("p-2");
+            assertThat(anchors.get(1).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(1).getSourceText()).isEqualTo("No headings here");
         }
     }
 
@@ -120,19 +146,28 @@ class DocumentAnchorServiceImplTest {
             documentAnchorService.generateAndSave(DOCUMENT_ID, content, "html");
 
             ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
-            verify(documentAnchorMapper, times(3)).insert(captor.capture());
+            verify(documentAnchorMapper, times(4)).insert(captor.capture());
 
             List<DocumentAnchor> anchors = captor.getAllValues();
-            assertThat(anchors).hasSize(3);
+            assertThat(anchors).hasSize(4);
 
+            // Headings come first
             assertThat(anchors.get(0).getAnchorKey()).isEqualTo("main-title");
             assertThat(anchors.get(0).getSourceText()).isEqualTo("Main Title");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
 
             assertThat(anchors.get(1).getAnchorKey()).isEqualTo("section-one");
             assertThat(anchors.get(1).getSourceText()).isEqualTo("Section One");
+            assertThat(anchors.get(1).getAnchorType()).isEqualTo("HEADING");
 
             assertThat(anchors.get(2).getAnchorKey()).isEqualTo("sub-section");
             assertThat(anchors.get(2).getSourceText()).isEqualTo("Sub Section");
+            assertThat(anchors.get(2).getAnchorType()).isEqualTo("HEADING");
+
+            // Paragraphs follow
+            assertThat(anchors.get(3).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(3).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(3).getSourceText()).isEqualTo("Some paragraph");
         }
 
         @Test
@@ -143,11 +178,12 @@ class DocumentAnchorServiceImplTest {
             documentAnchorService.generateAndSave(DOCUMENT_ID, content, "html");
 
             ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
-            verify(documentAnchorMapper).insert(captor.capture());
+            verify(documentAnchorMapper, times(1)).insert(captor.capture());
 
             DocumentAnchor anchor = captor.getValue();
             assertThat(anchor.getSourceText()).isEqualTo("Getting Started Guide");
             assertThat(anchor.getAnchorKey()).isEqualTo("getting-started-guide");
+            assertThat(anchor.getAnchorType()).isEqualTo("HEADING");
         }
     }
 
@@ -232,6 +268,150 @@ class DocumentAnchorServiceImplTest {
     }
 
     @Nested
+    @DisplayName("Markdown 段落锚点生成")
+    class MarkdownParagraphTests {
+
+        @Test
+        @DisplayName("解析 markdown 段落生成锚点")
+        void parseMarkdownParagraphs_generatesAnchors() {
+            String content = """
+                    # Introduction
+                    This is the first paragraph.
+                    ## Getting Started
+                    Another paragraph here.
+                    More text in second paragraph.
+                    """;
+
+            documentAnchorService.generateAndSave(DOCUMENT_ID, content, "markdown");
+
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(5)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            assertThat(anchors).hasSize(5);
+
+            // Headings come first
+            assertThat(anchors.get(0).getAnchorKey()).isEqualTo("introduction");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
+
+            assertThat(anchors.get(1).getAnchorKey()).isEqualTo("getting-started");
+            assertThat(anchors.get(1).getAnchorType()).isEqualTo("HEADING");
+
+            // Paragraphs follow
+            assertThat(anchors.get(2).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(2).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(2).getSourceText()).isEqualTo("This is the first paragraph.");
+            assertThat(anchors.get(2).getLineNumber()).isEqualTo(2);
+
+            assertThat(anchors.get(3).getAnchorKey()).isEqualTo("p-2");
+            assertThat(anchors.get(3).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(3).getSourceText()).isEqualTo("Another paragraph here.");
+
+            assertThat(anchors.get(4).getAnchorKey()).isEqualTo("p-3");
+            assertThat(anchors.get(4).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(4).getSourceText()).isEqualTo("More text in second paragraph.");
+        }
+
+        @Test
+        @DisplayName("跳过空行和特殊 markdown 语法行")
+        void parseMarkdownParagraphs_skipsSpecialLines() {
+            String content = """
+                    # Title
+                    Normal paragraph.
+
+                    ```java
+                    code block
+                    ```
+                    * list item
+                    1. ordered item
+                    > blockquote
+                    ---
+                    Another normal paragraph.
+                    """;
+
+            documentAnchorService.generateAndSave(DOCUMENT_ID, content, "markdown");
+
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(3)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            // Headings first
+            assertThat(anchors.get(0).getAnchorKey()).isEqualTo("title");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
+
+            // "Normal paragraph." is a paragraph
+            assertThat(anchors.get(1).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(1).getSourceText()).isEqualTo("Normal paragraph.");
+
+            // "Another normal paragraph." is p-2 (code block content is correctly skipped)
+            assertThat(anchors.get(2).getAnchorKey()).isEqualTo("p-2");
+            assertThat(anchors.get(2).getSourceText()).isEqualTo("Another normal paragraph.");
+        }
+    }
+
+    @Nested
+    @DisplayName("HTML 段落锚点生成")
+    class HtmlParagraphTests {
+
+        @Test
+        @DisplayName("解析 HTML 段落标签生成锚点")
+        void parseHtmlParagraphs_generatesAnchors() {
+            String content = """
+                    <h1>Main Title</h1>
+                    <p>First paragraph content.</p>
+                    <h2>Section One</h2>
+                    <p>Second paragraph with <strong>bold</strong> text.</p>
+                    """;
+
+            documentAnchorService.generateAndSave(DOCUMENT_ID, content, "html");
+
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(4)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            assertThat(anchors).hasSize(4);
+
+            // Headings come first
+            assertThat(anchors.get(0).getAnchorKey()).isEqualTo("main-title");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
+
+            assertThat(anchors.get(1).getAnchorKey()).isEqualTo("section-one");
+            assertThat(anchors.get(1).getAnchorType()).isEqualTo("HEADING");
+
+            // Paragraphs follow
+            assertThat(anchors.get(2).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(2).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(2).getSourceText()).isEqualTo("First paragraph content.");
+
+            assertThat(anchors.get(3).getAnchorKey()).isEqualTo("p-2");
+            assertThat(anchors.get(3).getAnchorType()).isEqualTo("PARAGRAPH");
+            assertThat(anchors.get(3).getSourceText()).isEqualTo("Second paragraph with bold text.");
+        }
+
+        @Test
+        @DisplayName("跳过空 HTML 段落")
+        void parseHtmlParagraphs_skipsEmptyParagraphs() {
+            String content = """
+                    <h1>Title</h1>
+                    <p></p>
+                    <p>   </p>
+                    <p>Real paragraph.</p>
+                    """;
+
+            documentAnchorService.generateAndSave(DOCUMENT_ID, content, "html");
+
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(2)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            assertThat(anchors.get(0).getAnchorKey()).isEqualTo("title");
+            assertThat(anchors.get(0).getAnchorType()).isEqualTo("HEADING");
+            assertThat(anchors.get(1).getAnchorKey()).isEqualTo("p-1");
+            assertThat(anchors.get(1).getSourceText()).isEqualTo("Real paragraph.");
+        }
+    }
+
+    @Nested
     @DisplayName("边界条件")
     class EdgeCaseTests {
 
@@ -259,6 +439,26 @@ class DocumentAnchorServiceImplTest {
 
             verify(documentAnchorMapper).delete(any());
             verify(documentAnchorMapper).insert((DocumentAnchor) any());
+        }
+
+        @Test
+        @DisplayName("长段落文本截断至200字符")
+        void paragraphAnchor_longText_truncates() {
+            String longText = "A".repeat(250);
+            String content = "# Title\n" + longText;
+
+            documentAnchorService.generateAndSave(DOCUMENT_ID, content, "markdown");
+
+            ArgumentCaptor<DocumentAnchor> captor = ArgumentCaptor.forClass(DocumentAnchor.class);
+            verify(documentAnchorMapper, times(2)).insert(captor.capture());
+
+            List<DocumentAnchor> anchors = captor.getAllValues();
+            DocumentAnchor paragraphAnchor = anchors.stream()
+                    .filter(a -> "PARAGRAPH".equals(a.getAnchorType()))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(paragraphAnchor.getSourceText()).hasSize(203); // 200 + "..."
+            assertThat(paragraphAnchor.getSourceText()).endsWith("...");
         }
     }
 }

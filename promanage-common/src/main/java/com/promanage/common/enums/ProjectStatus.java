@@ -1,5 +1,7 @@
 package com.promanage.common.enums;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -13,43 +15,45 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ProjectStatus {
 
-    /**
-     * 活跃
-     */
-    ACTIVE(1, "活跃"),
+    PLANNING(0, "PLANNING", "计划中"),
+    ACTIVE(1, "ACTIVE", "活跃"),
+    COMPLETED(2, "COMPLETED", "已完成"),
+    ARCHIVED(3, "ARCHIVED", "已归档"),
+    SUSPENDED(4, "SUSPENDED", "已暂停");
 
     /**
-     * 已完成
-     */
-    COMPLETED(2, "已完成"),
-
-    /**
-     * 已归档
-     */
-    ARCHIVED(3, "已归档"),
-
-    /**
-     * 已暂停
-     */
-    SUSPENDED(4, "已暂停");
-
-    /**
-     * 状态码
+     * 状态码 (DB)
      */
     private final Integer code;
+
+    /**
+     * API 值 (前端交互)
+     */
+    @JsonValue
+    private final String apiValue;
 
     /**
      * 状态描述
      */
     private final String description;
 
-    /**
-     * 根据code获取枚举
-     *
-     * @param code 状态码
-     * @return ProjectStatus
-     */
+    @JsonCreator
+    public static ProjectStatus fromApiValue(String apiValue) {
+        if (apiValue == null) {
+            return null;
+        }
+        for (ProjectStatus status : values()) {
+            if (status.getApiValue().equalsIgnoreCase(apiValue)) {
+                return status;
+            }
+        }
+        return null;
+    }
+
     public static ProjectStatus getByCode(Integer code) {
+        if (code == null) {
+            return null;
+        }
         for (ProjectStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;

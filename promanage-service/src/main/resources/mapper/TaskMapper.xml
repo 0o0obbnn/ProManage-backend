@@ -5,7 +5,7 @@
     <!-- 搜索任务（用于搜索服务） -->
     <select id="searchTasks" resultType="com.promanage.service.dto.SearchResultDTO">
         SELECT t.id, t.title, t.description, t.project_id as projectId, t.assignee_id as assigneeId,
-               t.create_time as createTime, t.update_time as updateTime,
+               t.created_at as createTime, t.updated_at as updateTime,
                u.username as assigneeName, p.name as projectName 
         FROM tb_task t
         LEFT JOIN tb_user u ON t.assignee_id = u.id
@@ -17,7 +17,7 @@
         <if test="projectId != null">
             AND t.project_id = #{projectId}
         </if>
-        ORDER BY t.create_time DESC
+        ORDER BY t.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
@@ -37,8 +37,9 @@
     <select id="getDistinctTitlesByKeyword" resultType="string">
         SELECT DISTINCT title FROM tb_task
         WHERE deleted = false AND title LIKE CONCAT('%', #{keyword}, '%')
-        ORDER BY create_time DESC
+        ORDER BY created_at DESC
         LIMIT 10
     </select>
+
 
 </mapper>

@@ -18,13 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.*;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.charset.StandardCharsets;
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 测试用例服务实现类
@@ -37,10 +33,21 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 @RequiredArgsConstructor
 public class TestCaseServiceImpl implements ITestCaseService {
 
+    private static final int RESULT_PASS = 0;
+    private static final int RESULT_FAIL = 1;
+    private static final int RESULT_BLOCK = 2;
+    private static final int RESULT_SKIP = 3;
+
+    private static final int STATUS_PASSED = 3;
+    private static final int STATUS_FAILED = 4;
+    private static final int STATUS_BLOCKED = 5;
+    private static final int STATUS_SKIPPED = 6;
+
     private final TestCaseMapper testCaseMapper;
     private final TestExecutionMapper testExecutionMapper;
     private final IProjectService projectService;
     private final ObjectMapper objectMapper;
+    private final TestCaseImportExportHelper importExportHelper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -231,20 +238,19 @@ public class TestCaseServiceImpl implements ITestCaseService {
         updateCase.setLastExecutedById(executorId);
         updateCase.setUpdateTime(LocalDateTime.now());
 
-        // Update test case status based on result
         switch (resultCode) {
-            case 0: // PASS
-                updateCase.setStatus(3);
+            case RESULT_PASS:
+                updateCase.setStatus(STATUS_PASSED);
                 break;
-            case 1: // FAIL
-                updateCase.setStatus(4);
+            case RESULT_FAIL:
+                updateCase.setStatus(STATUS_FAILED);
                 updateCase.setFailureReason(failureReason);
                 break;
-            case 2: // BLOCK
-                updateCase.setStatus(5);
+            case RESULT_BLOCK:
+                updateCase.setStatus(STATUS_BLOCKED);
                 break;
-            case 3: // SKIP
-                updateCase.setStatus(6);
+            case RESULT_SKIP:
+                updateCase.setStatus(STATUS_SKIPPED);
                 break;
         }
 
@@ -264,13 +270,13 @@ public class TestCaseServiceImpl implements ITestCaseService {
 
         switch (result.toUpperCase()) {
             case "PASS":
-                return 0;
+                return RESULT_PASS;
             case "FAIL":
-                return 1;
+                return RESULT_FAIL;
             case "BLOCK":
-                return 2;
+                return RESULT_BLOCK;
             case "SKIP":
-                return 3;
+                return RESULT_SKIP;
             default:
                 throw new BusinessException("无效的执行结果: " + result);
         }
@@ -402,10 +408,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
      */
     private String mapResultCodeToString(Integer code) {
         switch (code) {
-            case 0: return "PASS";
-            case 1: return "FAIL";
-            case 2: return "BLOCK";
-            case 3: return "SKIP";
+            case RESULT_PASS: return "PASS";
+            case RESULT_FAIL: return "FAIL";
+            case RESULT_BLOCK: return "BLOCK";
+            case RESULT_SKIP: return "SKIP";
             default: return "UNKNOWN";
         }
     }
@@ -605,329 +611,11 @@ public class TestCaseServiceImpl implements ITestCaseService {
 
     @Override
     public String exportTestCases(Long projectId, List<Long> testCaseIds, String format) {
-        log.info("Exporting test cases for project: {} in format: {}", projectId, format);
-
-        // Get test cases to export
-        List<TestCase> testCases = new ArrayList<>();
-        if (testCaseIds != null && !testCaseIds.isEmpty()) {
-            // Export specific test cases
-            for (Long testCaseId : testCaseIds) {
-                TestCase testCase = testCaseMapper.selectById(testCaseId);
-                if (testCase != null && !testCase.getDeleted() && testCase.getProjectId().equals(projectId)) {
-                    testCases.add(testCase);
-                }
-            }
-        } else {
-            // Export all test cases in project
-            LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(TestCase::getProjectId, projectId)
-                   .eq(TestCase::getDeleted, false)
-                   .orderByDesc(TestCase::getCreateTime);
-            testCases = testCaseMapper.selectList(wrapper);
-        }
-
-        if (testCases.isEmpty()) {
-            throw new BusinessException("没有找到需要导出的测试用例");
-        }
-
-        // Generate export file based on format
-        String exportUrl;
-        try {
-            switch (format.toUpperCase()) {
-                case "EXCEL":
-                    exportUrl = exportToExcel(testCases);
-                    break;
-                case "CSV":
-                    exportUrl = exportToCsv(testCases);
-                    break;
-                case "PDF":
-                    exportUrl = exportToPdf(testCases);
-                    break;
-                default:
-                    throw new BusinessException("不支持的导出格式: " + format);
-            }
-        } catch (Exception e) {
-            log.error("Error exporting test cases", e);
-            throw new BusinessException("导出测试用例失败: " + e.getMessage());
-        }
-
-        log.info("Test cases exported successfully: {}", exportUrl);
-        return exportUrl;
-    }
-
-    /**
-     * Export test cases to Excel-compatible format without external deps.
-     * Generates a tab-separated .xls file that Excel can open.
-     */
-    private String exportToExcel(List<TestCase> testCases) {
-        try {
-            StringBuilder tsv = new StringBuilder();
-            // Header
-            tsv.append("ID\t标题\t描述\t类型\t状态\t优先级\t模块\t创建人ID\t指派人ID\t创建时间\n");
-            // Rows
-            for (TestCase testCase : testCases) {
-                tsv.append(testCase.getId()).append('\t')
-                   .append(safeTab(testCase.getTitle())).append('\t')
-                   .append(safeTab(testCase.getDescription())).append('\t')
-                   .append(nullToEmpty(testCase.getType())).append('\t')
-                   .append(nullToEmpty(testCase.getStatus())).append('\t')
-                   .append(nullToEmpty(testCase.getPriority())).append('\t')
-                   .append(safeTab(testCase.getModule())).append('\t')
-                   .append(nullToEmpty(testCase.getCreatorId())).append('\t')
-                   .append(testCase.getAssigneeId() != null ? testCase.getAssigneeId() : "").append('\t')
-                   .append(nullToEmpty(testCase.getCreateTime())).append('\n');
-            }
-
-            String fileName = "test_cases_" + System.currentTimeMillis() + ".xls";
-            Path exportDir = Paths.get("exports");
-            if (!Files.exists(exportDir)) {
-                Files.createDirectories(exportDir);
-            }
-            Path filePath = exportDir.resolve(fileName);
-            Files.write(filePath, tsv.toString().getBytes(StandardCharsets.UTF_8));
-
-            String fileUrl = "/exports/" + fileName;
-            log.info("Excel export completed: {} (path: {})", fileUrl, filePath.toAbsolutePath());
-            return fileUrl;
-        } catch (Exception e) {
-            log.error("Error exporting to Excel (TSV)", e);
-            throw new BusinessException("Excel导出失败: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Export test cases to CSV format
-     */
-    private String exportToCsv(List<TestCase> testCases) {
-        try {
-            StringBuilder csv = new StringBuilder();
-
-            // CSV Header
-            csv.append("ID,标题,描述,类型,状态,优先级,模块,创建人ID,指派人ID,创建时间\n");
-
-            // CSV Data
-            for (TestCase testCase : testCases) {
-                csv.append(testCase.getId()).append(",")
-                   .append(escapeCsv(testCase.getTitle())).append(",")
-                   .append(escapeCsv(testCase.getDescription())).append(",")
-                   .append(testCase.getType()).append(",")
-                   .append(testCase.getStatus()).append(",")
-                   .append(testCase.getPriority()).append(",")
-                   .append(escapeCsv(testCase.getModule())).append(",")
-                   .append(testCase.getCreatorId()).append(",")
-                   .append(testCase.getAssigneeId() != null ? testCase.getAssigneeId() : "").append(",")
-                   .append(testCase.getCreateTime()).append("\n");
-            }
-
-            // Persist to local filesystem under exports/
-            String fileName = "test_cases_" + System.currentTimeMillis() + ".csv";
-            Path exportDir = Paths.get("exports");
-            if (!Files.exists(exportDir)) {
-                Files.createDirectories(exportDir);
-            }
-            Path filePath = exportDir.resolve(fileName);
-            Files.write(filePath, csv.toString().getBytes(StandardCharsets.UTF_8));
-
-            String fileUrl = "/exports/" + fileName;
-            log.info("CSV export completed: {} (path: {})", fileUrl, filePath.toAbsolutePath());
-            return fileUrl;
-        } catch (Exception e) {
-            log.error("Error exporting to CSV", e);
-            throw new BusinessException("CSV导出失败: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Export test cases to PDF format (not enabled without external deps).
-     */
-    private String exportToPdf(List<TestCase> testCases) {
-        throw new BusinessException("当前环境未启用PDF导出，请使用CSV/Excel导出");
-    }
-
-    /**
-     * Escape CSV special characters
-     */
-    private String escapeCsv(String value) {
-        if (value == null) {
-            return "";
-        }
-        // Escape quotes and add quotes if contains comma or newline
-        String escaped = value.replace("\"", "\"\"");
-        if (escaped.contains(",") || escaped.contains("\n") || escaped.contains("\"")) {
-            return "\"" + escaped + "\"";
-        }
-        return escaped;
+        return importExportHelper.exportTestCases(projectId, testCaseIds, format);
     }
 
     @Override
     public ITestCaseService.TestCaseImportResult importTestCases(Long projectId, String fileUrl, Long userId) {
-        log.info("Importing test cases for project: {} from file: {}", projectId, fileUrl);
-
-        ITestCaseService.TestCaseImportResult result = new ITestCaseService.TestCaseImportResult();
-        result.setTotalCount(0);
-        result.setSuccessCount(0);
-        result.setFailureCount(0);
-        result.setErrorMessages(new ArrayList<>());
-
-        try {
-            if (fileUrl == null || fileUrl.isBlank()) {
-                throw new BusinessException("文件地址不能为空");
-            }
-            Path path;
-            if (fileUrl.startsWith("/exports/")) {
-                path = Paths.get("exports", fileUrl.substring("/exports/".length()));
-            } else {
-                path = Paths.get(fileUrl);
-            }
-            if (!Files.exists(path)) {
-                throw new BusinessException("文件不存在: " + path.toAbsolutePath());
-            }
-
-            String lower = path.getFileName().toString().toLowerCase();
-            if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
-                // CSV import
-                List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-                if (lines.size() > 10001) {
-                    throw new BusinessException("单次导入最大支持10000行（含表头）");
-                }
-                result.setTotalCount(lines.size() > 0 ? lines.size() - 1 : 0);
-                boolean headerSkipped = false;
-                for (String line : lines) {
-                    if (!headerSkipped) { headerSkipped = true; continue; }
-                    if (line.isBlank()) continue;
-                    String[] cols = parseCsvLine(line);
-                    importRow(projectId, userId, result, cols);
-                }
-            } else if (lower.endsWith(".xls")) {
-                // TSV-like .xls (we output as TSV earlier); handle as tab-separated text
-                List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-                if (lines.size() > 10001) {
-                    throw new BusinessException("单次导入最大支持10000行（含表头）");
-                }
-                result.setTotalCount(lines.size() > 0 ? lines.size() - 1 : 0);
-                boolean headerSkipped = false;
-                for (String line : lines) {
-                    if (!headerSkipped) { headerSkipped = true; continue; }
-                    if (line.isBlank()) continue;
-                    String[] cols = line.split("\t", -1);
-                    // align columns to CSV layout
-                    importRow(projectId, userId, result, cols);
-                }
-            } else if (lower.endsWith(".xlsx")) {
-                try (Workbook workbook = new XSSFWorkbook(Files.newInputStream(path))) {
-                    Sheet sheet = workbook.getSheetAt(0);
-                    int rowCount = sheet.getPhysicalNumberOfRows();
-                    result.setTotalCount(Math.max(0, rowCount - 1));
-
-                    boolean headerSkipped = false;
-                    for (Row row : sheet) {
-                        if (!headerSkipped) { headerSkipped = true; continue; }
-                        List<String> colsList = new ArrayList<>();
-                        int last = Math.max(10, row.getLastCellNum());
-                        for (int i = 0; i < last; i++) {
-                            colsList.add(getCellString(row.getCell(i)));
-                        }
-                        String[] cols = colsList.toArray(new String[0]);
-                        importRow(projectId, userId, result, cols);
-                    }
-                }
-            } else {
-                throw new BusinessException("不支持的文件格式: " + lower);
-            }
-        } catch (Exception e) {
-            log.error("Error importing test cases", e);
-            result.getErrorMessages().add("导入失败: " + e.getMessage());
-        }
-
-        return result;
-    }
-
-    private void importRow(Long projectId, Long userId, ITestCaseService.TestCaseImportResult result, String[] cols) {
-        try {
-            TestCase tc = new TestCase();
-            tc.setProjectId(projectId);
-            tc.setTitle(getCsv(cols, 1));
-            tc.setDescription(getCsv(cols, 2));
-            tc.setType(getCsv(cols, 3));
-            tc.setStatus(parseIntSafe(getCsv(cols, 4)));
-            tc.setPriority(parseIntSafe(getCsv(cols, 5)));
-            tc.setModule(getCsv(cols, 6));
-            tc.setCreatorId(userId);
-            tc.setAssigneeId(parseLongSafe(getCsv(cols, 8)));
-            tc.setCreateTime(LocalDateTime.now());
-            tc.setUpdateTime(LocalDateTime.now());
-            testCaseMapper.insert(tc);
-            result.setSuccessCount(result.getSuccessCount() + 1);
-        } catch (Exception rowErr) {
-            result.setFailureCount(result.getFailureCount() + 1);
-            result.getErrorMessages().add("行导入失败: " + rowErr.getMessage());
-        }
-    }
-
-    private String getCellString(Cell cell) {
-        if (cell == null) return "";
-        return switch (cell.getCellType()) {
-            case STRING -> cell.getStringCellValue();
-            case NUMERIC -> {
-                if (DateUtil.isCellDateFormatted(cell)) {
-                    java.util.Date d = cell.getDateCellValue();
-                    yield new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(d);
-                } else {
-                    yield String.valueOf((long) cell.getNumericCellValue());
-                }
-            }
-            case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
-            case FORMULA -> cell.getCellFormula();
-            default -> "";
-        };
-    }
-
-    private String safeTab(String s) {
-        if (s == null) return "";
-        return s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
-    }
-
-    private String nullToEmpty(Object o) {
-        return o == null ? "" : String.valueOf(o);
-    }
-
-    private String[] parseCsvLine(String line) {
-        // simple CSV split handling quoted values
-        List<String> parts = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        boolean inQuote = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '"') {
-                inQuote = !inQuote;
-            } else if (c == ',' && !inQuote) {
-                parts.add(cur.toString());
-                cur.setLength(0);
-            } else {
-                cur.append(c);
-            }
-        }
-        parts.add(cur.toString());
-        // unescape quotes
-        for (int i = 0; i < parts.size(); i++) {
-            String p = parts.get(i);
-            if (p.startsWith("\"") && p.endsWith("\"")) {
-                p = p.substring(1, p.length() - 1).replace("\"\"", "\"");
-            }
-            parts.set(i, p);
-        }
-        return parts.toArray(new String[0]);
-    }
-
-    private String getCsv(String[] cols, int idx) {
-        return idx >= 0 && idx < cols.length ? cols[idx] : "";
-    }
-
-    private Integer parseIntSafe(String s) {
-        try { return s == null || s.isBlank() ? null : Integer.parseInt(s.trim()); } catch (Exception e) { return null; }
-    }
-
-    private Long parseLongSafe(String s) {
-        try { return s == null || s.isBlank() ? null : Long.parseLong(s.trim()); } catch (Exception e) { return null; }
+        return importExportHelper.importTestCases(projectId, fileUrl, userId);
     }
 }

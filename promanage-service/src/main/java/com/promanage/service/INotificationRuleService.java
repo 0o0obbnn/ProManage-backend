@@ -18,7 +18,7 @@ public interface INotificationRuleService {
      * @param channel   notification channel (IN_APP, EMAIL, WEBHOOK)
      * @return the created rule
      */
-    NotificationRule createRule(Long userId, String eventType, String channel);
+    NotificationRule createRule(Long userId, String eventType, String channel, String digestMode, Integer digestWindowMinutes);
 
     /**
      * Update an existing rule.
@@ -29,7 +29,7 @@ public interface INotificationRuleService {
      * @param channel notification channel (may be null to keep current)
      * @return the updated rule
      */
-    NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel);
+    NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel, String digestMode, Integer digestWindowMinutes);
 
     /**
      * Delete a rule.
@@ -65,4 +65,14 @@ public interface INotificationRuleService {
      * @return list of matching enabled rules
      */
     List<NotificationRule> getEnabledRules(Long userId, String eventType);
+
+    /**
+     * 获取用户某事件的摘要模式，默认 INSTANT。
+     */
+    String getDigestMode(Long userId, String eventType);
+
+    /**
+     * 获取用户某事件的摘要窗口分钟数，默认 0。
+     */
+    int getDigestWindowMinutes(Long userId, String eventType);
 }

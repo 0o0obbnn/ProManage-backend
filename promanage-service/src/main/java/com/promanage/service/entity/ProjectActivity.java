@@ -7,7 +7,7 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("project_activity")
+@TableName("tb_project_activity")
 public class ProjectActivity extends BaseEntity {
 
     private Long projectId;

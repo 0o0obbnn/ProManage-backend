@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
+import com.promanage.common.enums.TestCaseStatus;
+import com.promanage.common.enums.Priority;
 
 /**
  * 测试用例响应DTO
@@ -49,11 +51,11 @@ public class TestCaseResponse {
     @Schema(description = "测试用例类型 (FUNCTIONAL/PERFORMANCE/SECURITY/UI/INTEGRATION/REGRESSION/ACCEPTANCE)", example = "FUNCTIONAL")
     private String type;
 
-    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "3")
-    private Integer status;
+    @Schema(description = "测试用例状态", example = "PASSED")
+    private TestCaseStatus status;
 
-    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "2")
-    private Integer priority;
+    @Schema(description = "优先级", example = "MEDIUM")
+    private Priority priority;
 
     @Schema(description = "所属项目ID", example = "1")
     private Long projectId;

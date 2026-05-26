@@ -1,6 +1,9 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.promanage.service.INotificationRuleService;
+import com.promanage.service.IWebSocketMessageService;
+import com.promanage.service.dto.response.NotificationDigestDispatchCandidate;
 import com.promanage.service.entity.Notification;
 import com.promanage.service.entity.NotificationRule;
 import com.promanage.service.mapper.NotificationMapper;
@@ -39,10 +42,10 @@ class NotificationServiceImplTest {
     private NotificationMapper notificationMapper;
 
     @Mock
-    private com.promanage.service.IWebSocketMessageService webSocketMessageService;
+    private IWebSocketMessageService webSocketMessageService;
 
     @Mock
-    private com.promanage.service.INotificationRuleService notificationRuleService;
+    private INotificationRuleService notificationRuleService;
 
     // No delivery channels injected here -- legacy tests use @InjectMocks with empty list
     @InjectMocks
@@ -280,6 +283,53 @@ class NotificationServiceImplTest {
         verify(notificationMapper, never()).insert((Notification) any());
     }
 
+    @Test
+    @DisplayName("Digest mode persists notification but skips immediate websocket and external dispatch")
+    void testSendNotification_digestMode_persistsOnly() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationRuleService.getDigestMode(userId, type)).thenReturn("DIGEST_1H");
+        when(notificationRuleService.getDigestWindowMinutes(userId, type)).thenReturn(60);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
+        verify(webSocketMessageService, never())
+                .sendNotificationToUser(anyLong(), anyString(), anyString(), any(), any());
+        verify(notificationRuleService, never()).getEnabledRules(anyLong(), anyString());
+        verify(channel, never()).deliver(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("dispatchDigestNotifications sends summary and marks digest as dispatched")
+    void testDispatchDigestNotifications_sendsAndMarks() {
+        NotificationDigestDispatchCandidate candidate = new NotificationDigestDispatchCandidate();
+        candidate.setUserId(100L);
+        candidate.setEventType("TASK_CREATED");
+        candidate.setDigestMode("DIGEST_1H");
+        candidate.setDigestWindowMinutes(60);
+        candidate.setPendingCount(3L);
+        candidate.setLastCreateTime(LocalDateTime.now());
+
+        when(notificationMapper.findDispatchableDigestCandidates()).thenReturn(List.of(candidate));
+        when(notificationMapper.markDigestDispatched(eq(100L), eq("TASK_CREATED"), any(LocalDateTime.class)))
+                .thenReturn(3);
+
+        notificationService.dispatchDigestNotifications();
+
+        verify(webSocketMessageService).sendNotificationToUser(
+                eq(100L), eq("通知摘要"), contains("3 条 TASK_CREATED"), isNull(), eq("DIGEST"));
+        verify(notificationMapper).markDigestDispatched(eq(100L), eq("TASK_CREATED"), any(LocalDateTime.class));
+    }
+
     // ========== External delivery channel tests ==========
 
     @Test
@@ -426,5 +476,245 @@ class NotificationServiceImplTest {
 
         assertTrue(result);
         verify(notificationMapper).insert((Notification) any());
+    }
+
+    // ========== Slack delivery channel tests ==========
+
+    @Test
+    @DisplayName("sendNotification dispatches to Slack when rule exists")
+    void testSendNotification_dispatchesToSlack() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("SLACK");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule slackRule = new NotificationRule();
+        slackRule.setChannel("SLACK");
+        slackRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(slackRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.success("SLACK", 50));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("FAILED Slack delivery does NOT prevent in-app notification creation")
+    void testSendNotification_failedSlackDelivery_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("SLACK");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule slackRule = new NotificationRule();
+        slackRule.setChannel("SLACK");
+        slackRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(slackRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.failure("SLACK", "Slack API error", 100));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when Slack delivery fails");
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("Exception thrown by Slack channel does NOT prevent in-app notification creation")
+    void testSendNotification_exceptionInSlackChannel_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("SLACK");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule slackRule = new NotificationRule();
+        slackRule.setChannel("SLACK");
+        slackRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(slackRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenThrow(new RuntimeException("Slack connection timeout"));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when Slack channel throws");
+        verify(notificationMapper).insert((Notification) any());
+    }
+
+    // ========== Teams delivery channel tests ==========
+
+    @Test
+    @DisplayName("sendNotification dispatches to Teams when rule exists")
+    void testSendNotification_dispatchesToTeams() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("TEAMS");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule teamsRule = new NotificationRule();
+        teamsRule.setChannel("TEAMS");
+        teamsRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(teamsRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.success("TEAMS", 50));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("FAILED Teams delivery does NOT prevent in-app notification creation")
+    void testSendNotification_failedTeamsDelivery_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("TEAMS");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule teamsRule = new NotificationRule();
+        teamsRule.setChannel("TEAMS");
+        teamsRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(teamsRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.failure("TEAMS", "Teams API error", 100));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when Teams delivery fails");
+        verify(notificationMapper).insert((Notification) any());
+        verify(channel).deliver(eq(userId), eq("Title"), eq("Content"));
+    }
+
+    @Test
+    @DisplayName("Exception thrown by Teams channel does NOT prevent in-app notification creation")
+    void testSendNotification_exceptionInTeamsChannel_doesNotBlockInApp() {
+        NotificationDeliveryChannel channel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService, List.of(channel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(channel.getChannelName()).thenReturn("TEAMS");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule teamsRule = new NotificationRule();
+        teamsRule.setChannel("TEAMS");
+        teamsRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(List.of(teamsRule));
+        when(channel.deliver(eq(userId), anyString(), anyString()))
+                .thenThrow(new RuntimeException("Teams connection timeout"));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result, "In-app notification must succeed even when Teams channel throws");
+        verify(notificationMapper).insert((Notification) any());
+    }
+
+    @Test
+    @DisplayName("sendNotification does NOT dispatch Slack/Teams when no rule matches")
+    void testSendNotification_noDispatchWithoutSlackTeamsRule() {
+        NotificationDeliveryChannel slackChannel = mock(NotificationDeliveryChannel.class);
+        NotificationDeliveryChannel teamsChannel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService,
+                List.of(slackChannel, teamsChannel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        lenient().when(slackChannel.getChannelName()).thenReturn("SLACK");
+        lenient().when(teamsChannel.getChannelName()).thenReturn("TEAMS");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+        when(notificationRuleService.getEnabledRules(userId, type)).thenReturn(Collections.emptyList());
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(slackChannel, never()).deliver(any(), anyString(), anyString());
+        verify(teamsChannel, never()).deliver(any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Multiple channels (Slack + Teams) can be dispatched in one notification")
+    void testSendNotification_multipleChannels_slackAndTeams() {
+        NotificationDeliveryChannel slackChannel = mock(NotificationDeliveryChannel.class);
+        NotificationDeliveryChannel teamsChannel = mock(NotificationDeliveryChannel.class);
+        NotificationServiceImpl svc = new NotificationServiceImpl(
+                notificationMapper, webSocketMessageService, notificationRuleService,
+                List.of(slackChannel, teamsChannel)
+        );
+
+        Long userId = 100L;
+        String type = "TASK_CREATED";
+
+        when(slackChannel.getChannelName()).thenReturn("SLACK");
+        when(teamsChannel.getChannelName()).thenReturn("TEAMS");
+        when(notificationRuleService.isNotificationEnabled(userId, type)).thenReturn(true);
+        when(notificationMapper.insert((Notification) any())).thenReturn(1);
+
+        NotificationRule slackRule = new NotificationRule();
+        slackRule.setChannel("SLACK");
+        slackRule.setEnabled(true);
+        NotificationRule teamsRule = new NotificationRule();
+        teamsRule.setChannel("TEAMS");
+        teamsRule.setEnabled(true);
+        when(notificationRuleService.getEnabledRules(userId, type))
+                .thenReturn(List.of(slackRule, teamsRule));
+        when(slackChannel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.success("SLACK", 50));
+        when(teamsChannel.deliver(eq(userId), anyString(), anyString()))
+                .thenReturn(DeliveryResult.success("TEAMS", 60));
+
+        boolean result = svc.sendNotification(userId, type, "Title", "Content");
+
+        assertTrue(result);
+        verify(slackChannel).deliver(eq(userId), eq("Title"), eq("Content"));
+        verify(teamsChannel).deliver(eq(userId), eq("Title"), eq("Content"));
     }
 }

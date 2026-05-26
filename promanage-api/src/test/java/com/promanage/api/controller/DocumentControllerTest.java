@@ -65,9 +65,6 @@ class DocumentControllerTest {
     private IDocumentVersionService documentVersionService;
     @Mock
     private IPermissionService permissionService;
-    @Mock
-    private IDocumentAnchorService documentAnchorService;
-
     @InjectMocks
     private DocumentController documentController;
 
@@ -182,68 +179,4 @@ class DocumentControllerTest {
                 .andExpect(jsonPath("$.data.reason").value("Preview not supported for binary content type: application/pdf"));
     }
 
-    @Test
-    void listAnchors_shouldReturnAnchorList() throws Exception {
-        Document doc = new Document();
-        doc.setId(1L);
-        when(documentService.getById(1L, 100L, false)).thenReturn(doc);
-
-        DocumentAnchor a1 = new DocumentAnchor();
-        a1.setDocumentId(1L);
-        a1.setAnchorKey("introduction");
-        a1.setAnchorType("HEADING");
-        a1.setSourceText("Introduction");
-        a1.setLineNumber(1);
-
-        when(documentAnchorService.listAnchors(1L)).thenReturn(List.of(a1));
-
-        mockMvc.perform(get("/api/v1/documents/1/anchors")
-                        .with(authenticatedUser(100L)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(1))
-                .andExpect(jsonPath("$.data[0].anchorKey").value("introduction"))
-                .andExpect(jsonPath("$.data[0].anchorType").value("HEADING"))
-                .andExpect(jsonPath("$.data[0].sourceText").value("Introduction"))
-                .andExpect(jsonPath("$.data[0].lineNumber").value(1));
-    }
-
-    @Test
-    void getAnchor_shouldReturnSingleAnchor() throws Exception {
-        Document doc = new Document();
-        doc.setId(1L);
-        when(documentService.getById(1L, 100L, false)).thenReturn(doc);
-
-        DocumentAnchor anchor = new DocumentAnchor();
-        anchor.setDocumentId(1L);
-        anchor.setAnchorKey("getting-started");
-        anchor.setAnchorType("HEADING");
-        anchor.setSourceText("Getting Started");
-        anchor.setLineNumber(5);
-
-        when(documentAnchorService.getAnchor(1L, "getting-started")).thenReturn(anchor);
-
-        mockMvc.perform(get("/api/v1/documents/1/anchors/getting-started")
-                        .with(authenticatedUser(100L)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.anchorKey").value("getting-started"))
-                .andExpect(jsonPath("$.data.anchorType").value("HEADING"))
-                .andExpect(jsonPath("$.data.sourceText").value("Getting Started"))
-                .andExpect(jsonPath("$.data.lineNumber").value(5));
-    }
-
-    @Test
-    void getAnchor_notFound_returnsError() throws Exception {
-        Document doc = new Document();
-        doc.setId(1L);
-        when(documentService.getById(1L, 100L, false)).thenReturn(doc);
-        when(documentAnchorService.getAnchor(1L, "missing")).thenReturn(null);
-
-        mockMvc.perform(get("/api/v1/documents/1/anchors/missing")
-                        .with(authenticatedUser(100L)))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(404));
-    }
 }

@@ -28,6 +28,12 @@ spring:
     validate-on-migrate: false
     out-of-order: false
 
+  # Local H2 bootstrap for front-backend integration debugging.
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/h2/dev-auth-bootstrap.sql
+
   # Elasticsearch Configuration (disabled by default)
   elasticsearch:
     enabled: false
@@ -50,6 +56,10 @@ spring:
           timeout: 5000
           writetimeout: 5000
     default-encoding: UTF-8
+
+  task:
+    scheduling:
+      enabled: false
 
   # RabbitMQ Configuration (Optional)
   # rabbitmq:
@@ -154,6 +164,8 @@ management:
     info:
       enabled: true
   health:
+    mail:
+      enabled: false
     redis:
       enabled: true
     db:
@@ -162,3 +174,9 @@ management:
     tags:
       application: ${spring.application.name}
       environment: dev
+
+# ProManage Business Configuration overrides for development
+promanage:
+  security:
+    rate-limit:
+      enabled: false

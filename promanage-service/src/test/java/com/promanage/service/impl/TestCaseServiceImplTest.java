@@ -11,6 +11,7 @@ import com.promanage.service.mapper.TestCaseMapper;
 import com.promanage.service.mapper.TestExecutionMapper;
 import com.promanage.service.IProjectService;
 import com.promanage.service.service.ITestCaseService;
+import com.promanage.service.service.impl.TestCaseImportExportHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,12 @@ class TestCaseServiceImplTest {
 
     @Mock
     private IProjectService projectService;
+
+    @Mock
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
+    @Mock
+    private TestCaseImportExportHelper importExportHelper;
 
     @InjectMocks
     private TestCaseServiceImpl testCaseService;
@@ -545,7 +552,8 @@ class TestCaseServiceImplTest {
     @DisplayName("should throw exception for empty test cases export")
     void shouldThrowException_whenNoTestCasesToExport() {
         // given
-        when(testCaseMapper.selectList(any())).thenReturn(Collections.emptyList());
+        when(importExportHelper.exportTestCases(PROJECT_ID, null, "CSV"))
+                .thenThrow(new BusinessException("没有找到需要导出的测试用例"));
 
         // when & then
         assertThatThrownBy(() -> testCaseService.exportTestCases(PROJECT_ID, null, "CSV"))
@@ -557,7 +565,8 @@ class TestCaseServiceImplTest {
     @DisplayName("should throw exception for unsupported export format")
     void shouldThrowException_whenUnsupportedFormatProvided() {
         // given
-        when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(testCase);
+        when(importExportHelper.exportTestCases(PROJECT_ID, Arrays.asList(TEST_CASE_ID), "PDF"))
+                .thenThrow(new BusinessException("当前环境未启用PDF导出"));
 
         // when & then
         assertThatThrownBy(() -> testCaseService.exportTestCases(PROJECT_ID, Arrays.asList(TEST_CASE_ID), "PDF"))
@@ -566,23 +575,34 @@ class TestCaseServiceImplTest {
     }
 
     @Test
-    @DisplayName("should throw exception for empty file url")
-    void shouldThrowException_whenEmptyFileUrlProvided() {
+    @DisplayName("should return error for empty file url")
+    void shouldReturnError_whenEmptyFileUrlProvided() {
+        // given
+        ITestCaseService.TestCaseImportResult errorResult = new ITestCaseService.TestCaseImportResult();
+        errorResult.setErrorMessages(Arrays.asList("导入失败: 文件地址不能为空"));
+        when(importExportHelper.importTestCases(PROJECT_ID, "", USER_ID)).thenReturn(errorResult);
+
         // when & then
         ITestCaseService.TestCaseImportResult result = testCaseService.importTestCases(PROJECT_ID, "", USER_ID);
-        
+
         assertThat(result.getErrorMessages()).isNotEmpty();
         assertThat(result.getErrorMessages().get(0)).contains("文件地址不能为空");
     }
 
     @Test
-    @DisplayName("should throw exception for non-existent file")
-    void shouldThrowException_whenFileNotExists() {
+    @DisplayName("should return error for non-existent file")
+    void shouldReturnError_whenFileNotExists() {
+        // given
+        ITestCaseService.TestCaseImportResult errorResult = new ITestCaseService.TestCaseImportResult();
+        errorResult.setErrorMessages(Arrays.asList("导入失败: 文件不存在"));
+        when(importExportHelper.importTestCases(PROJECT_ID, "/exports/nonexistent.csv", USER_ID))
+                .thenReturn(errorResult);
+
         // when & then
         ITestCaseService.TestCaseImportResult result = testCaseService.importTestCases(
             PROJECT_ID, "/exports/nonexistent.csv", USER_ID
         );
-        
+
         assertThat(result.getErrorMessages()).isNotEmpty();
         assertThat(result.getErrorMessages().get(0)).contains("文件不存在");
     }

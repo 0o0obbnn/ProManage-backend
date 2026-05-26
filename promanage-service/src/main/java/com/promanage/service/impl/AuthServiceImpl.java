@@ -184,7 +184,7 @@ public class AuthServiceImpl implements IAuthService {
                 }
 
                 // 返回创建的用户（不包含密码）
-                User registeredUser = userService.getById(userId);
+                User registeredUser = userService.getByUsername(username);
                 registeredUser.setPassword(null);  // 不返回密码
                 return registeredUser;
 

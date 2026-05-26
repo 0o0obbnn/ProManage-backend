@@ -12,8 +12,13 @@ CREATE TABLE tb_project_activity (
     activity_type VARCHAR(50) NOT NULL,
     content TEXT,
     metadata JSONB,
+    version BIGINT NOT NULL DEFAULT 1,
     deleted BOOLEAN NOT NULL DEFAULT FALSE,
-    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_by BIGINT,
+    creator_id BIGINT,
+    updater_id BIGINT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_project_activity_project
         FOREIGN KEY(project_id)
@@ -34,10 +39,10 @@ COMMENT ON COLUMN tb_project_activity.activity_type IS '活动类型: MEMBER_ADD
 COMMENT ON COLUMN tb_project_activity.content IS '活动内容详细描述';
 COMMENT ON COLUMN tb_project_activity.metadata IS '扩展元数据(JSON格式)';
 COMMENT ON COLUMN tb_project_activity.deleted IS '逻辑删除标志';
-COMMENT ON COLUMN tb_project_activity.create_time IS '活动创建时间';
+COMMENT ON COLUMN tb_project_activity.created_at IS '活动创建时间';
 
 -- Indexes for performance
 CREATE INDEX idx_project_activity_project_id ON tb_project_activity(project_id) WHERE deleted = FALSE;
 CREATE INDEX idx_project_activity_user_id ON tb_project_activity(user_id) WHERE deleted = FALSE;
-CREATE INDEX idx_project_activity_create_time ON tb_project_activity(create_time DESC);
+CREATE INDEX idx_project_activity_created_at ON tb_project_activity(created_at DESC);
 CREATE INDEX idx_project_activity_type ON tb_project_activity(activity_type) WHERE deleted = FALSE;

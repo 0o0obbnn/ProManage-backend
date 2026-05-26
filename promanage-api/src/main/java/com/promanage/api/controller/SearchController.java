@@ -66,13 +66,18 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
     @Operation(summary = "全局搜索", description = "在文档、项目、任务中进行全局搜索")
     public Result<PageResult<SearchResponse>> globalSearch(
-            @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
+            @Parameter(description = "搜索关键词", required = false) @RequestParam(required = false) String q,
+            @Parameter(description = "搜索关键词别名") @RequestParam(required = false) String keyword,
             @Parameter(description = "搜索类型") @RequestParam(required = false) String type,
             @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
             @Parameter(description = "项目ID") @RequestParam(required = false) Long projectId,
             @Parameter(description = "项目ID列表，逗号分隔") @RequestParam(name = "project_ids", required = false) String projectIds,
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
             @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
+        String effectiveKeyword = StringUtils.hasText(q) ? q : keyword;
+        if (!StringUtils.hasText(effectiveKeyword)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "搜索关键词不能为空");
+        }
 
         String effectiveTypes = StringUtils.hasText(types) ? types : type;
         String effectiveProjectIds = StringUtils.hasText(projectIds)
@@ -80,7 +85,7 @@ public class SearchController {
                 : (projectId == null ? null : String.valueOf(projectId));
 
         log.info("全局搜索请求, q={}, types={}, projectIds={}, page={}, size={}",
-                q, effectiveTypes, effectiveProjectIds, page, size);
+                effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
         
         Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
         if (projectId != null && !SecurityUtils.isAdmin()) {
@@ -89,8 +94,13 @@ public class SearchController {
             }
         }
 
-        PageResult<ISearchService.SearchResult> searchResults = 
-                searchService.globalSearch(q, effectiveTypes, effectiveProjectIds, page, size);
+        PageResult<ISearchService.SearchResult> searchResults;
+        try {
+            searchResults = searchService.globalSearch(effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
+        } catch (Exception ex) {
+            log.warn("全局搜索降级返回空列表, q={}, err={}", effectiveKeyword, ex.getMessage());
+            return Result.success(PageResult.of(List.of(), 0L, page, size));
+        }
 
         // 转换为响应DTO
         List<SearchResponse> responseList = searchResults.getList().stream()
@@ -104,7 +114,7 @@ public class SearchController {
                 searchResults.getPageSize()
         );
 
-        log.info("全局搜索完成, q={}, 结果数量={}", q, responseList.size());
+        log.info("全局搜索完成, q={}, 结果数量={}", effectiveKeyword, responseList.size());
         return Result.success(response);
     }
 
@@ -119,17 +129,28 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
     @Operation(summary = "搜索建议", description = "根据关键词提供搜索建议")
     public Result<List<SearchSuggestionResponse>> getSuggestions(
-            @Parameter(description = "搜索前缀", required = true) @RequestParam(name = "prefix") String prefix,
+            @Parameter(description = "搜索前缀", required = false) @RequestParam(name = "prefix", required = false) String prefix,
+            @Parameter(description = "搜索前缀别名") @RequestParam(name = "keyword", required = false) String keyword,
             @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
             @Parameter(description = "项目ID") @RequestParam(name = "project_id", required = false) Long projectId,
             @Parameter(description = "返回数量限制") @RequestParam(defaultValue = "10") Integer limit) {
+        String effectivePrefix = StringUtils.hasText(prefix) ? prefix : keyword;
+        if (!StringUtils.hasText(effectivePrefix)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "搜索前缀不能为空");
+        }
 
         log.info("获取搜索建议请求, prefix={}, types={}, projectId={}, limit={}",
-                prefix, types, projectId, limit);
+                effectivePrefix, types, projectId, limit);
 
-        List<SearchSuggestionResponse> suggestions = searchService.getSearchSuggestions(prefix, types, projectId, limit);
+        List<SearchSuggestionResponse> suggestions;
+        try {
+            suggestions = searchService.getSearchSuggestions(effectivePrefix, types, projectId, limit);
+        } catch (Exception ex) {
+            log.warn("搜索建议降级返回空列表, prefix={}, err={}", effectivePrefix, ex.getMessage());
+            suggestions = List.of();
+        }
 
-        log.info("搜索建议获取完成, prefix={}, 建议数量={}", prefix, suggestions.size());
+        log.info("搜索建议获取完成, prefix={}, 建议数量={}", effectivePrefix, suggestions.size());
         return Result.success(suggestions);
     }
 
@@ -320,8 +341,8 @@ public class SearchController {
                     return t != null ? TaskResponse.builder()
                             .id(t.getId())
                             .title(t.getTitle())
-                            .status(t.getStatus())
-                            .priority(t.getPriority())
+                            .status(com.promanage.common.enums.TaskStatus.getByCode(t.getStatus()))
+                            .priority(com.promanage.common.enums.Priority.getByCode(t.getPriority()))
                             .projectId(t.getProjectId())
                             .createTime(t.getCreateTime())
                             .build() : null;

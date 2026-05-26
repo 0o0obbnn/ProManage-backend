@@ -65,7 +65,7 @@ public class ChangeRequestController {
      * @return 变更请求列表
      */
     @GetMapping("/projects/{projectId}/change-requests")
-    @PreAuthorize("hasAuthority('change:list')")
+    @PreAuthorize("hasAnyAuthority('change:list','change:view')")
     @Operation(summary = "获取变更请求列表", description = "获取项目的变更请求列表")
     public Result<PageResult<ChangeRequestResponse>> getChangeRequests(
             @PathVariable Long projectId,

@@ -30,8 +30,20 @@ public class NotificationRule {
     @TableField("enabled")
     private Boolean enabled;
 
+    @TableField("digest_mode")
+    private String digestMode;
+
+    @TableField("digest_window_minutes")
+    private Integer digestWindowMinutes;
+
     @TableField("webhook_url")
     private String webhookUrl;
+
+    @TableField("slack_webhook_url")
+    private String slackWebhookUrl;
+
+    @TableField("teams_webhook_url")
+    private String teamsWebhookUrl;
 
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;

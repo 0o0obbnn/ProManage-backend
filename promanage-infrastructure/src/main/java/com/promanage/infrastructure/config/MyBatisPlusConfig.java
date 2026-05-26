@@ -1,7 +1,11 @@
 package com.promanage.infrastructure.config;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
+
 import com.promanage.infrastructure.tenant.PostgresRlsInterceptor;
 import com.promanage.infrastructure.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
@@ -25,9 +29,12 @@ import java.util.List;
 @EnableTransactionManagement
 public class MyBatisPlusConfig {
 
-    private static final List<String> IGNORED_TABLES = Arrays.asList(
-            "sys_user", "sys_role", "sys_permission", "sys_dict",
-            "flyway_schema_history", "oauth_client_details"
+    private static final List<String> TENANT_TABLES = Arrays.asList(
+            "tb_project", "tb_user", "tb_role", "tb_permission",
+            "tb_user_role", "tb_role_permission", "tb_notification",
+            "tb_notification_rules", "tb_audit_log", "tb_license",
+            "tb_usage_snapshot", "tb_user_event", "organizations",
+            "organization_audit_logs"
     );
 
     @Bean
@@ -54,11 +61,16 @@ public class MyBatisPlusConfig {
 
                 @Override
                 public boolean ignoreTable(String tableName) {
-                    return IGNORED_TABLES.contains(tableName);
+                    if (tableName == null) {
+                        return true;
+                    }
+                    return !TENANT_TABLES.contains(tableName.toLowerCase());
                 }
             }
         );
         interceptor.addInnerInterceptor(tenantInterceptor);
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.POSTGRE_SQL));
+        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
 
         return interceptor;
     }

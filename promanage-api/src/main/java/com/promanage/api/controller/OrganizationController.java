@@ -57,7 +57,7 @@ public class OrganizationController {
      */
     @GetMapping
     @Operation(summary = "获取组织列表", description = "分页获取组织列表，支持搜索和状态筛选")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
     public Result<PageResult<OrganizationDTO>> listOrganizations(
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") Integer pageSize,
@@ -98,7 +98,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}")
     @Operation(summary = "获取组织详情", description = "根据ID获取组织详细信息")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
     public Result<OrganizationDTO> getOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
 
@@ -192,7 +192,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/members")
     @Operation(summary = "获取组织成员", description = "获取指定组织的成员列表")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
     public Result<PageResult<OrganizationMemberDTO>> getOrganizationMembers(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
@@ -252,7 +252,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/settings")
     @Operation(summary = "获取组织设置", description = "获取指定组织的配置设置")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
     public Result<OrganizationSettingsDTO> getOrganizationSettings(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
 

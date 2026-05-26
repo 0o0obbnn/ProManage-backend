@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.promanage.service.mapper.DocumentTagMapper">
+
+    <select id="findTagIdsByDocumentId" resultType="java.lang.Long">
+        SELECT tag_id
+        FROM document_tags
+        WHERE document_id = #{documentId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="findDocumentIdsByTagId" resultType="java.lang.Long">
+        SELECT document_id
+        FROM document_tags
+        WHERE tag_id = #{tagId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByDocumentId">
+        DELETE FROM document_tags
+        WHERE document_id = #{documentId}
+    </delete>
+
+    <delete id="deleteByTagId">
+        DELETE FROM document_tags
+        WHERE tag_id = #{tagId}
+    </delete>
+
+    <insert id="batchInsert">
+        INSERT INTO document_tags (document_id, tag_id, created_at, creator_id)
+        VALUES
+        <foreach collection="documentTags" item="item" separator=",">
+            (#{item.documentId}, #{item.tagId}, #{item.createdAt}, #{item.creatorId})
+        </foreach>
+    </insert>
+
+    <select id="countByDocumentIdAndTagId" resultType="int">
+        SELECT COUNT(1)
+        FROM document_tags
+        WHERE document_id = #{documentId}
+        AND tag_id = #{tagId}
+    </select>
+
+</mapper>

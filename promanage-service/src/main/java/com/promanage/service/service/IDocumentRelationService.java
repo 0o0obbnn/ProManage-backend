@@ -1,6 +1,6 @@
 package com.promanage.service.service;
 
-import com.promanage.service.entity.Document;
+import com.promanage.service.dto.response.RelatedDocumentDTO;
 import com.promanage.service.entity.DocumentRelation;
 
 import java.util.List;
@@ -9,7 +9,7 @@ public interface IDocumentRelationService {
     /**
      * 根据共享标签获取相关文档（简单策略）
      */
-    List<Document> findRelatedByTags(Long documentId, int limit);
+    List<RelatedDocumentDTO> findRelatedByTags(Long documentId, int limit);
 
     /**
      * 创建文档关联关系

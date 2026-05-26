@@ -1,7 +1,6 @@
 package com.promanage.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.promanage.service.entity.Notification;
 
 import java.util.List;
@@ -9,7 +8,7 @@ import java.util.List;
 /**
  * 通知服务接口
  */
-public interface INotificationService extends IService<Notification> {
+public interface INotificationService {
 
     /**
      * 发送通知
@@ -77,4 +76,14 @@ public interface INotificationService extends IService<Notification> {
      * 根据相关数据获取通知
      */
     List<Notification> getNotificationsByRelatedData(Long relatedId, String relatedType);
+
+    /**
+     * 手动触发一次摘要通知分发，返回本轮处理的分组数量。
+     */
+    int dispatchDigestNotificationsNow();
+
+    /**
+     * 获取用户当前待摘要分发的通知数量。
+     */
+    long getPendingDigestCount(Long userId);
 }

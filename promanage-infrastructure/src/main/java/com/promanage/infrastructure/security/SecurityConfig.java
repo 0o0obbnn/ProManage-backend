@@ -62,7 +62,9 @@ public class SecurityConfig {
             // Authentication endpoints
             "/api/v1/auth/login",
             "/api/v1/auth/register",
+            "/auth/register",
             "/api/v1/auth/refresh",
+
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
             "/api/v1/auth/forgot-password/send-code",
@@ -79,6 +81,8 @@ public class SecurityConfig {
             // API Documentation (Swagger/OpenAPI)
             "/swagger-ui/**",
             "/swagger-ui.html",
+            "/v3/api-docs",
+            "/v3/api-docs.yaml",
             "/v3/api-docs/**",
             "/swagger-resources/**",
             "/webjars/**",

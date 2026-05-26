@@ -41,6 +41,8 @@ class NotificationRuleServiceImplTest {
         testRule.setEventType("TASK_ASSIGNED");
         testRule.setChannel("IN_APP");
         testRule.setEnabled(true);
+        testRule.setDigestMode("INSTANT");
+        testRule.setDigestWindowMinutes(0);
     }
 
     @Test
@@ -49,13 +51,15 @@ class NotificationRuleServiceImplTest {
         when(notificationRuleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(null);
         when(notificationRuleMapper.insert((NotificationRule) any())).thenReturn(1);
 
-        NotificationRule result = notificationRuleService.createRule(100L, "TASK_ASSIGNED", "IN_APP");
+        NotificationRule result = notificationRuleService.createRule(100L, "TASK_ASSIGNED", "IN_APP", null, null);
 
         assertThat(result).isNotNull();
         assertThat(result.getUserId()).isEqualTo(100L);
         assertThat(result.getEventType()).isEqualTo("TASK_ASSIGNED");
         assertThat(result.getChannel()).isEqualTo("IN_APP");
         assertThat(result.getEnabled()).isTrue();
+        assertThat(result.getDigestMode()).isEqualTo("INSTANT");
+        assertThat(result.getDigestWindowMinutes()).isEqualTo(0);
         verify(notificationRuleMapper).insert((NotificationRule) any());
     }
 
@@ -64,7 +68,7 @@ class NotificationRuleServiceImplTest {
     void createRule_duplicate_throws() {
         when(notificationRuleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(testRule);
 
-        assertThatThrownBy(() -> notificationRuleService.createRule(100L, "TASK_ASSIGNED", "IN_APP"))
+        assertThatThrownBy(() -> notificationRuleService.createRule(100L, "TASK_ASSIGNED", "IN_APP", null, null))
                 .isInstanceOf(BusinessException.class);
         verify(notificationRuleMapper, never()).insert((NotificationRule) any());
     }
@@ -75,7 +79,7 @@ class NotificationRuleServiceImplTest {
         when(notificationRuleMapper.selectById(1L)).thenReturn(testRule);
         when(notificationRuleMapper.updateById(any(NotificationRule.class))).thenReturn(1);
 
-        NotificationRule result = notificationRuleService.updateRule(1L, 100L, false, "EMAIL");
+        NotificationRule result = notificationRuleService.updateRule(1L, 100L, false, "EMAIL", null, null);
 
         assertThat(result.getEnabled()).isFalse();
         assertThat(result.getChannel()).isEqualTo("EMAIL");
@@ -87,7 +91,7 @@ class NotificationRuleServiceImplTest {
     void updateRule_notFound_throws() {
         when(notificationRuleMapper.selectById(99L)).thenReturn(null);
 
-        assertThatThrownBy(() -> notificationRuleService.updateRule(99L, 100L, false, null))
+        assertThatThrownBy(() -> notificationRuleService.updateRule(99L, 100L, false, null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -96,7 +100,7 @@ class NotificationRuleServiceImplTest {
     void updateRule_wrongOwner_throws() {
         when(notificationRuleMapper.selectById(1L)).thenReturn(testRule);
 
-        assertThatThrownBy(() -> notificationRuleService.updateRule(1L, 999L, false, null))
+        assertThatThrownBy(() -> notificationRuleService.updateRule(1L, 999L, false, null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -106,10 +110,31 @@ class NotificationRuleServiceImplTest {
         when(notificationRuleMapper.selectById(1L)).thenReturn(testRule);
         when(notificationRuleMapper.updateById(any(NotificationRule.class))).thenReturn(1);
 
-        NotificationRule result = notificationRuleService.updateRule(1L, 100L, false, null);
+        NotificationRule result = notificationRuleService.updateRule(1L, 100L, false, null, null, null);
 
         assertThat(result.getEnabled()).isFalse();
         assertThat(result.getChannel()).isEqualTo("IN_APP"); // unchanged
+    }
+
+    @Test
+    @DisplayName("createRule applies custom digest mode and window")
+    void createRule_customDigest_appliesPreference() {
+        when(notificationRuleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(null);
+        when(notificationRuleMapper.insert((NotificationRule) any())).thenReturn(1);
+
+        NotificationRule result = notificationRuleService.createRule(100L, "TASK_ASSIGNED", "IN_APP", "DIGEST_1H", null);
+
+        assertThat(result.getDigestMode()).isEqualTo("DIGEST_1H");
+        assertThat(result.getDigestWindowMinutes()).isEqualTo(60);
+    }
+
+    @Test
+    @DisplayName("getDigestMode and getDigestWindowMinutes fallback to defaults when no in-app rule")
+    void getDigestPreference_noInAppRule_usesDefault() {
+        when(notificationRuleMapper.selectOne(any(LambdaQueryWrapper.class))).thenReturn(null);
+
+        assertThat(notificationRuleService.getDigestMode(100L, "TASK_ASSIGNED")).isEqualTo("INSTANT");
+        assertThat(notificationRuleService.getDigestWindowMinutes(100L, "TASK_ASSIGNED")).isEqualTo(0);
     }
 
     @Test

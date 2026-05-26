@@ -67,6 +67,7 @@ class AuthControllerTest {
         user.setId(1L);
         user.setUsername("tester");
         user.setEmail("tester@example.com");
+        user.setPhone("13800138000");
         user.setStatus(1);
         user.setDeleted(false);
 
@@ -91,7 +92,9 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.token").value("access-token"))
                 .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.data.userInfo.username").value("tester"));
+                .andExpect(jsonPath("$.data.userInfo.username").value("tester"))
+                .andExpect(jsonPath("$.data.userInfo.email").value("t***@e***.com"))
+                .andExpect(jsonPath("$.data.userInfo.phone").value("138****8000"));
     }
 
     @Test

@@ -63,6 +63,18 @@ public class Notification {
     private Boolean isRead;
 
     /**
+     * 摘要通知是否已分发
+     */
+    @TableField("digest_dispatched")
+    private Boolean digestDispatched;
+
+    /**
+     * 摘要通知分发时间
+     */
+    @TableField("digest_dispatch_time")
+    private LocalDateTime digestDispatchTime;
+
+    /**
      * 创建时间
      */
     @TableField(value = "create_time", fill = FieldFill.INSERT)

@@ -8,6 +8,7 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.dto.OrganizationSettingsDTO;
+import com.promanage.service.ILicenseService;
 import com.promanage.service.mapper.OrganizationMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.service.IPermissionService;
@@ -61,6 +62,9 @@ class OrganizationServiceImplTest {
 
     @Mock
     private IPermissionService permissionService;
+
+    @Mock
+    private ILicenseService licenseService;
 
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
@@ -130,6 +134,7 @@ class OrganizationServiceImplTest {
         assertThat(result.getUpdatedBy()).isEqualTo(1L);
         assertThat(result.getIsActive()).isTrue();
         verify(organizationMapper).insert((Organization) any());
+        verify(licenseService).ensureTrialLicense(2L, 1L);
     }
 
     @Test
@@ -810,4 +815,3 @@ class OrganizationServiceImplTest {
                 .hasMessageContaining("组织不存在");
     }
 }
-

@@ -9,7 +9,7 @@
         INNER JOIN tb_user_role ur ON r.id = ur.role_id
         WHERE ur.user_id = #{userId}
         AND r.deleted = false
-        ORDER BY r.sort ASC, r.create_time DESC
+        ORDER BY r.sort ASC, r.created_at DESC
     </select>
 
     <!-- 根据角色编码查找角色 -->

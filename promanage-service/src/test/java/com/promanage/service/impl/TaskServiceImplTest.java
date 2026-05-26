@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.entity.*;
 import com.promanage.service.mapper.*;
+import com.promanage.service.search.SearchIndexingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -44,6 +45,15 @@ class TaskServiceImplTest {
 
     @Mock
     private TaskCheckItemMapper taskCheckItemMapper;
+
+    @Mock
+    private DocumentMapper documentMapper;
+
+    @Mock
+    private SearchIndexingService searchIndexingService;
+
+    @Mock
+    private TaskBatchHelper taskBatchHelper;
 
     @InjectMocks
     private TaskServiceImpl taskService;

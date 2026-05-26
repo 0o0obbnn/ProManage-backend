@@ -33,6 +33,11 @@ import java.util.Optional;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.cache.CacheManager;
+import com.promanage.common.config.UserProperties;
+import com.promanage.service.service.IPasswordService;
+import com.promanage.service.ILicenseService;
 
 /**
  * UserServiceImpl 单元测试
@@ -49,6 +54,21 @@ class UserServiceImplTest {
 
     @Mock
     private com.promanage.service.mapper.PermissionMapper permissionMapper;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private UserProperties userProperties;
+
+    @Mock
+    private CacheManager cacheManager;
+
+    @Mock
+    private IPasswordService passwordService;
+
+    @Mock
+    private ILicenseService licenseService;
 
     @Mock
     private com.promanage.service.service.IPermissionService permissionService;
@@ -70,9 +90,13 @@ class UserServiceImplTest {
 
         securityUtilsMockedStatic = mockStatic(SecurityUtils.class);
         securityUtilsMockedStatic.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
-        
+
         // Mock permission check for getById
         lenient().when(permissionService.isSuperAdmin(anyLong())).thenReturn(false);
+        lenient().when(userProperties.getUsernameMinLength()).thenReturn(3);
+        lenient().when(userProperties.getUsernameMaxLength()).thenReturn(50);
+        lenient().when(userProperties.getPasswordMinLength()).thenReturn(6);
+        lenient().when(userProperties.getPasswordMaxLength()).thenReturn(20);
     }
 
     @AfterEach
@@ -271,5 +295,47 @@ class UserServiceImplTest {
         assertThatThrownBy(() -> userService.loadUserByUsername("ghost"))
                 .isInstanceOf(UsernameNotFoundException.class)
                 .hasMessageContaining("ghost");
+    }
+
+    @Test
+    @DisplayName("create should check license quota when organizationId exists")
+    void shouldCheckLicenseQuota_whenCreateUserInOrganization() {
+        User user = new User();
+        user.setUsername("newuser");
+        user.setPassword("plain");
+        user.setEmail("new@example.com");
+        user.setOrganizationId(2L);
+
+        when(passwordEncoder.encode("plain")).thenReturn("encoded");
+        when(userMapper.insert(any(User.class))).thenAnswer(invocation -> {
+            User inserted = invocation.getArgument(0);
+            inserted.setId(88L);
+            return 1;
+        });
+
+        Long userId = userService.create(user);
+
+        assertThat(userId).isEqualTo(88L);
+        verify(licenseService).assertSeatQuotaAvailable(2L);
+    }
+
+    @Test
+    @DisplayName("create should skip license quota check when organizationId is null")
+    void shouldSkipLicenseQuotaCheck_whenCreateUserWithoutOrganization() {
+        User user = new User();
+        user.setUsername("globaluser");
+        user.setPassword("plain");
+        user.setEmail("global@example.com");
+
+        when(passwordEncoder.encode("plain")).thenReturn("encoded");
+        when(userMapper.insert(any(User.class))).thenAnswer(invocation -> {
+            User inserted = invocation.getArgument(0);
+            inserted.setId(99L);
+            return 1;
+        });
+
+        userService.create(user);
+
+        verify(licenseService, never()).assertSeatQuotaAvailable(any());
     }
 }

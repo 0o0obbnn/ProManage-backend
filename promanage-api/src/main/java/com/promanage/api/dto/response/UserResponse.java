@@ -1,5 +1,7 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.sensitive.Sensitive;
+import com.promanage.common.sensitive.SensitiveType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -33,9 +35,11 @@ public class UserResponse {
     private String username;
 
     @Schema(description = "电子邮箱", example = "admin@example.com")
+    @Sensitive(type = SensitiveType.EMAIL)
     private String email;
 
     @Schema(description = "手机号码", example = "13800138000")
+    @Sensitive(type = SensitiveType.PHONE)
     private String phone;
 
     @Schema(description = "真实姓名", example = "张三")
@@ -66,6 +70,7 @@ public class UserResponse {
     private LocalDateTime lastLoginTime;
 
     @Schema(description = "最后登录IP", example = "192.168.1.100")
+    @Sensitive(type = SensitiveType.IP_ADDRESS)
     private String lastLoginIp;
 
     @Schema(description = "创建时间", example = "2025-01-01T00:00:00")

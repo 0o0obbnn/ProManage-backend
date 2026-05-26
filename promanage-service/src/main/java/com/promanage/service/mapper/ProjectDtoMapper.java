@@ -18,6 +18,8 @@ public interface ProjectDtoMapper {
     @Mapping(source = "coverImage", target = "coverImage")
     @Mapping(target = "ownerName", ignore = true)
     @Mapping(target = "progress", ignore = true)
+    @Mapping(target = "status", expression = "java(com.promanage.common.enums.ProjectStatus.getByCode(project.getStatus()))")
+    @Mapping(target = "priority", expression = "java(com.promanage.common.enums.Priority.getByCode(project.getPriority()))")
     @Mapping(target = "archived", expression = "java(project.getStatus() != null && project.getStatus() == 3)")
     ProjectDTO toDto(Project project);
 

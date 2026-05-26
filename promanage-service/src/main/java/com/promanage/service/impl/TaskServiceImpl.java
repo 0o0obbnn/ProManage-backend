@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Project;
+import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Task;
 import com.promanage.service.entity.TaskActivity;
 import com.promanage.service.entity.TaskAttachment;
@@ -13,7 +14,9 @@ import com.promanage.service.entity.TaskCheckItem;
 import com.promanage.service.entity.TaskComment;
 import com.promanage.service.entity.TaskDependency;
 import com.promanage.common.entity.User;
+import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.ProjectMapper;
+import com.promanage.service.mapper.ProjectMemberMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.TaskCommentMapper;
 import com.promanage.service.mapper.TaskDependencyMapper;
@@ -22,6 +25,8 @@ import com.promanage.service.mapper.TaskActivityMapper;
 import com.promanage.service.mapper.TaskAttachmentMapper;
 import com.promanage.service.mapper.TaskCheckItemMapper;
 import com.promanage.service.mapper.DocumentMapper;
+
+import com.promanage.service.search.SearchIndexingService;
 import com.promanage.service.service.ITaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,13 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 任务服务实现类
- *
- * @author ProManage Team
- * @version 1.0
- * @since 2025-10-03
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -54,37 +52,38 @@ public class TaskServiceImpl implements ITaskService {
     private final TaskAttachmentMapper taskAttachmentMapper;
     private final TaskCheckItemMapper taskCheckItemMapper;
     private final DocumentMapper documentMapper;
+    private final ProjectMemberMapper projectMemberMapper;
+    private final SearchIndexingService searchIndexingService;
+    private final TaskBatchHelper taskBatchHelper;
+
 
     @Override
     @Transactional
     public Long createTask(Task task) {
         log.info("创建任务, projectId={}, title={}", task.getProjectId(), task.getTitle());
 
-        // 验证项目存在性和权限
         validateProjectAccess(task.getProjectId(), task.getReporterId());
 
-        // 验证指派人是否存在
         if (task.getAssigneeId() != null) {
             validateUserExists(task.getAssigneeId());
         }
 
-        // 验证父任务是否存在
         if (task.getParentTaskId() != null) {
             validateTaskExists(task.getParentTaskId());
         }
 
-        // 设置默认值
         if (task.getStatus() == null) {
-            task.setStatus(0); // 默认状态：待办
+            task.setStatus(0);
         }
         if (task.getPriority() == null) {
-            task.setPriority(2); // 默认优先级：中
+            task.setPriority(2);
         }
         if (task.getProgressPercentage() == null) {
-            task.setProgressPercentage(0); // 默认进度：0%
+            task.setProgressPercentage(0);
         }
 
         taskMapper.insert(task);
+        triggerIndexTask(task);
 
         log.info("任务创建成功, taskId={}", task.getId());
         return task.getId();
@@ -93,7 +92,6 @@ public class TaskServiceImpl implements ITaskService {
     @Override
     @Cacheable(value = "tasks", key = "#taskId")
     public Task getTaskById(Long taskId) {
-        log.debug("根据ID获取任务, taskId={}", taskId);
         return taskMapper.selectById(taskId);
     }
 
@@ -108,18 +106,15 @@ public class TaskServiceImpl implements ITaskService {
             throw new BusinessException("任务不存在");
         }
 
-        // 验证权限
         validateTaskAccess(task.getId(), task.getUpdaterId());
 
-        // 验证状态转换的合法性
         if (task.getStatus() != null) {
             validateStatusTransition(existingTask.getStatus(), task.getStatus());
         }
 
         taskMapper.updateById(task);
-        
-        // 记录活动
         recordTaskActivity(task.getId(), task.getUpdaterId(), "UPDATE", "更新了任务信息");
+        triggerIndexTask(task);
 
         log.info("任务更新成功, taskId={}", task.getId());
     }
@@ -145,9 +140,11 @@ public class TaskServiceImpl implements ITaskService {
         task.setDeleted(true);
         task.setUpdaterId((long) userId);
         taskMapper.updateById(task);
-        
+
         // 记录活动
         recordTaskActivity(taskId, userId, "DELETE", "删除了任务");
+
+        triggerDeleteTask(taskId);
 
         log.info("任务删除成功, taskId={}", taskId);
     }
@@ -515,15 +512,41 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     public boolean hasTaskPermission(Long taskId, Long userId) {
+        if (userId == null) {
+            return false;
+        }
         Task task = taskMapper.selectById(taskId);
         if (task == null) {
             return false;
         }
 
-        // 任务的创建者、被指派人有权限
-        return task.getReporterId().equals(userId) ||
-               (task.getAssigneeId() != null && task.getAssigneeId().equals(userId));
+        // 1. 任务的创建者、被指派人有权限
+        if (task.getReporterId().equals(userId) ||
+            (task.getAssigneeId() != null && task.getAssigneeId().equals(userId))) {
+            return true;
+        }
+
+        // 2. 项目成员有权限
+        if (projectMemberMapper != null) {
+            LambdaQueryWrapper<ProjectMember> memberWrapper = new LambdaQueryWrapper<>();
+            memberWrapper.eq(ProjectMember::getProjectId, task.getProjectId())
+                         .eq(ProjectMember::getUserId, userId)
+                         .eq(ProjectMember::getStatus, 1) // 1 - 活动/启用
+                         .eq(ProjectMember::getDeleted, false);
+            if (projectMemberMapper.selectCount(memberWrapper) > 0) {
+                return true;
+            }
+        }
+
+        // 3. 项目所有者有权限
+        Project project = projectMapper.selectById(task.getProjectId());
+        if (project != null && userId.equals(project.getOwnerId())) {
+            return true;
+        }
+
+        return false;
     }
+
 
     @Override
     public boolean hasTaskViewPermission(Long taskId, Long userId) {
@@ -534,145 +557,19 @@ public class TaskServiceImpl implements ITaskService {
     @Transactional
     public int batchUpdateTasks(List<Long> taskIds, Integer status, Integer priority,
                                Long assigneeId, String tags, Long userId) {
-        log.info("批量更新任务, taskIds={}, status={}, priority={}, assigneeId={}, tags={}, userId={}",
-                taskIds, status, priority, assigneeId, tags, userId);
-
-        if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
-        }
-
-        if (assigneeId != null) {
-            validateUserExists(assigneeId);
-        }
-
-        int successCount = 0;
-        for (Long taskId : taskIds) {
-            try {
-                Task task = taskMapper.selectById(taskId);
-                if (task == null || task.getDeleted()) {
-                    continue;
-                }
-
-                if (!hasTaskPermission(taskId, userId)) {
-                    continue;
-                }
-
-                Task updateTask = new Task();
-                updateTask.setId(taskId);
-                updateTask.setUpdaterId((long) userId);
-
-                boolean needUpdate = false;
-
-                if (status != null) {
-                    validateStatusTransition(task.getStatus(), status);
-                    updateTask.setStatus(status);
-                    needUpdate = true;
-                    if (status == 3) {
-                        updateTask.setCompletedDate(java.time.LocalDate.now());
-                    }
-                }
-
-                if (priority != null) {
-                    updateTask.setPriority(priority);
-                    needUpdate = true;
-                }
-
-                if (assigneeId != null) {
-                    updateTask.setAssigneeId(assigneeId);
-                    needUpdate = true;
-                }
-
-                if (tags != null) {
-                    updateTask.setTags(tags);
-                    needUpdate = true;
-                }
-
-                if (needUpdate) {
-                    taskMapper.updateById(updateTask);
-                    successCount++;
-                }
-            } catch (Exception e) {
-                log.error("批量更新任务失败, taskId={}", taskId, e);
-            }
-        }
-        return successCount;
+        return taskBatchHelper.batchUpdateTasks(taskIds, status, priority, assigneeId, tags, userId, this);
     }
 
     @Override
     @Transactional
     public int batchDeleteTasks(List<Long> taskIds, Long userId) {
-        log.info("批量删除任务, taskIds={}, userId={}", taskIds, userId);
-
-        if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
-        }
-
-        int successCount = 0;
-        for (Long taskId : taskIds) {
-            try {
-                Task task = taskMapper.selectById(taskId);
-                if (task == null || task.getDeleted()) {
-                    continue;
-                }
-
-                if (!hasTaskPermission(taskId, userId)) {
-                    continue;
-                }
-
-                List<Task> subtasks = listSubtasks(taskId);
-                if (!subtasks.isEmpty()) {
-                    continue;
-                }
-
-                Task deleteTask = new Task();
-                deleteTask.setId(taskId);
-                deleteTask.setDeleted(true);
-                deleteTask.setUpdaterId((long) userId);
-                taskMapper.updateById(deleteTask);
-
-                successCount++;
-            } catch (Exception e) {
-                log.error("批量删除任务失败, taskId={}", taskId, e);
-            }
-        }
-        return successCount;
+        return taskBatchHelper.batchDeleteTasks(taskIds, userId, this);
     }
 
     @Override
     @Transactional
     public int batchAssignTasks(List<Long> taskIds, Long assigneeId, Long userId) {
-        log.info("批量分配任务, taskIds={}, assigneeId={}, userId={}", taskIds, assigneeId, userId);
-
-        if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
-        }
-
-        if (assigneeId == null) {
-            throw new BusinessException("指派人ID不能为空");
-        }
-
-        validateUserExists(assigneeId);
-
-        int successCount = 0;
-        for (Long taskId : taskIds) {
-            try {
-                validateTaskExists(taskId);
-                if (!hasTaskPermission(taskId, userId)) {
-                    continue;
-                }
-
-                Task task = new Task();
-                task.setId(taskId);
-                task.setAssigneeId(assigneeId);
-                task.setUpdaterId((long) userId);
-                taskMapper.updateById(task);
-
-                successCount++;
-            } catch (Exception e) {
-                log.error("批量分配任务失败, taskId={}", taskId, e);
-            }
-        }
-        return successCount;
+        return taskBatchHelper.batchAssignTasks(taskIds, assigneeId, userId, this);
     }
 
     @Override
@@ -780,7 +677,7 @@ public class TaskServiceImpl implements ITaskService {
         log.info("关联文档到任务, taskId={}, documentId={}, userId={}", taskId, documentId, userId);
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
-        com.promanage.service.entity.Document document = documentMapper.selectById(documentId);
+        Document document = documentMapper.selectById(documentId);
         if (document == null || Boolean.TRUE.equals(document.getDeleted())) {
             throw new BusinessException("文档不存在");
         }
@@ -803,7 +700,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<com.promanage.service.entity.Document> listAssociatedDocuments(Long taskId) {
+    public List<Document> listAssociatedDocuments(Long taskId) {
         log.debug("获取任务关联文档列表, taskId={}", taskId);
         Task task = taskMapper.selectById(taskId);
         if (task == null || task.getDocumentIds() == null || task.getDocumentIds().isEmpty()) {
@@ -821,9 +718,9 @@ public class TaskServiceImpl implements ITaskService {
         if (documentIds.isEmpty()) {
             return new ArrayList<>();
         }
-        return documentMapper.selectList(new LambdaQueryWrapper<com.promanage.service.entity.Document>()
-                .in(com.promanage.service.entity.Document::getId, documentIds)
-                .eq(com.promanage.service.entity.Document::getDeleted, false));
+        return documentMapper.selectList(new LambdaQueryWrapper<Document>()
+                .in(Document::getId, documentIds)
+                .eq(Document::getDeleted, false));
     }
 
     @Override
@@ -905,5 +802,27 @@ public class TaskServiceImpl implements ITaskService {
             if (hasTransitiveDependency(prerequisite, toTask)) return true;
         }
         return false;
+    }
+
+    private void triggerIndexTask(Task task) {
+        if (task == null || task.getId() == null) {
+            return;
+        }
+        try {
+            searchIndexingService.indexTask(task);
+        } catch (Exception e) {
+            log.error("Search indexing failed for task id={}", task.getId(), e);
+        }
+    }
+
+    private void triggerDeleteTask(Long taskId) {
+        if (taskId == null) {
+            return;
+        }
+        try {
+            searchIndexingService.deleteTask(taskId);
+        } catch (Exception e) {
+            log.error("Search delete-index failed for task id={}", taskId, e);
+        }
     }
 }

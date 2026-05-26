@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.dto.response.NotificationDigestDispatchCandidate;
 import com.promanage.service.entity.Notification;
 import com.promanage.service.entity.NotificationRule;
 import com.promanage.service.INotificationRuleService;
@@ -17,8 +18,11 @@ import com.promanage.service.notification.NotificationDeliveryChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 通知服务实现类
@@ -27,6 +31,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Notification> implements INotificationService {
+
+    private static final String DIGEST_MODE_INSTANT = "INSTANT";
 
     private final NotificationMapper notificationMapper;
     private final IWebSocketMessageService webSocketMessageService;
@@ -58,20 +64,27 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
             notification.setRelatedType(relatedType);
             notification.setIsRead(false);
             notification.setCreatorId(creatorId);
+            boolean instantDelivery = isInstantDelivery(userId, type);
+            notification.setDigestDispatched(instantDelivery);
 
             int result = notificationMapper.insert(notification);
             if (result > 0) {
                 log.info("通知发送成功, 用户ID: {}, 类型: {}, 标题: {}", userId, type, title);
 
-                // Push via WebSocket
-                try {
-                    webSocketMessageService.sendNotificationToUser(userId, title, content, relatedId, relatedType);
-                } catch (Exception e) {
-                    log.warn("发送WebSocket消息失败, 用户ID: {}, 错误: {}", userId, e.getMessage());
-                }
+                if (instantDelivery) {
+                    // Push via WebSocket
+                    try {
+                        webSocketMessageService.sendNotificationToUser(userId, title, content, relatedId, relatedType);
+                    } catch (Exception e) {
+                        log.warn("发送WebSocket消息失败, 用户ID: {}, 错误: {}", userId, e.getMessage());
+                    }
 
-                // Dispatch to external delivery channels
-                dispatchToExternalChannels(userId, type, title, content);
+                    // Dispatch to external delivery channels
+                    dispatchToExternalChannels(userId, type, title, content);
+                } else {
+                    int digestWindowMinutes = safeDigestWindowMinutes(userId, type);
+                    log.info("通知进入摘要队列, 用户ID: {}, 类型: {}, 窗口: {} 分钟", userId, type, digestWindowMinutes);
+                }
             }
             return result > 0;
         } catch (Exception e) {
@@ -110,23 +123,41 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 notification.setRelatedType(relatedType);
                 notification.setIsRead(false);
                 notification.setCreatorId(creatorId);
+                notification.setDigestDispatched(isInstantDelivery(userId, type));
                 return notification;
             }).toList();
 
             boolean result = saveBatch(notifications);
             if (result) {
                 log.info("批量通知发送成功, 用户数量: {}, 类型: {}, 标题: {}", enabledUserIds.size(), type, title);
+                Map<Long, Boolean> deliveryModeMap = notifications.stream()
+                        .collect(Collectors.toMap(
+                                Notification::getUserId,
+                                Notification::getDigestDispatched,
+                                (left, right) -> left));
+                List<Long> instantUserIds = enabledUserIds.stream()
+                        .filter(uid -> Boolean.TRUE.equals(deliveryModeMap.get(uid)))
+                        .toList();
+                List<Long> digestUserIds = enabledUserIds.stream()
+                        .filter(uid -> !Boolean.TRUE.equals(deliveryModeMap.get(uid)))
+                        .toList();
 
                 // Push via WebSocket
-                try {
-                    webSocketMessageService.sendNotificationToUsers(enabledUserIds, title, content, relatedId, relatedType);
-                } catch (Exception e) {
-                    log.warn("批量发送WebSocket消息失败, 用户数量: {}, 错误: {}", enabledUserIds.size(), e.getMessage());
+                if (!instantUserIds.isEmpty()) {
+                    try {
+                        webSocketMessageService.sendNotificationToUsers(instantUserIds, title, content, relatedId, relatedType);
+                    } catch (Exception e) {
+                        log.warn("批量发送WebSocket消息失败, 用户数量: {}, 错误: {}", instantUserIds.size(), e.getMessage());
+                    }
                 }
 
-                // Dispatch to external delivery channels for each user
-                for (Long userId : enabledUserIds) {
+                // Dispatch to external delivery channels for each instant user
+                for (Long userId : instantUserIds) {
                     dispatchToExternalChannels(userId, type, title, content);
+                }
+                for (Long userId : digestUserIds) {
+                    int digestWindowMinutes = safeDigestWindowMinutes(userId, type);
+                    log.info("通知进入摘要队列, 用户ID: {}, 类型: {}, 窗口: {} 分钟", userId, type, digestWindowMinutes);
                 }
             }
             return result;
@@ -164,6 +195,77 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 log.error("External delivery threw unexpected exception: channel={}, userId={}, error={}",
                         channel.getChannelName(), userId, e.getMessage(), e);
             }
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${promanage.notification.digest.dispatch-interval-ms:60000}",
+            initialDelayString = "${promanage.notification.digest.initial-delay-ms:60000}")
+    @Transactional
+    public void dispatchDigestNotifications() {
+        dispatchDigestNotificationsInternal();
+    }
+
+    @Override
+    @Transactional
+    public int dispatchDigestNotificationsNow() {
+        return dispatchDigestNotificationsInternal();
+    }
+
+    private int dispatchDigestNotificationsInternal() {
+        List<NotificationDigestDispatchCandidate> candidates = notificationMapper.findDispatchableDigestCandidates();
+        if (candidates == null || candidates.isEmpty()) {
+            return 0;
+        }
+
+        int processedGroups = 0;
+        for (NotificationDigestDispatchCandidate candidate : candidates) {
+            Long userId = candidate.getUserId();
+            String eventType = candidate.getEventType();
+            Long pendingCount = candidate.getPendingCount() == null ? 0L : candidate.getPendingCount();
+            String title = "通知摘要";
+            String content = String.format("你有 %d 条 %s 类型新通知（%s）",
+                    pendingCount, eventType, candidate.getDigestMode());
+
+            try {
+                webSocketMessageService.sendNotificationToUser(userId, title, content, null, "DIGEST");
+            } catch (Exception e) {
+                log.warn("发送摘要WebSocket消息失败, 用户ID: {}, 类型: {}, 错误: {}",
+                        userId, eventType, e.getMessage());
+            }
+
+            dispatchToExternalChannels(userId, eventType, title, content);
+
+            int affected = notificationMapper.markDigestDispatched(
+                    userId, eventType, candidate.getLastCreateTime());
+            log.info("摘要通知分发完成, 用户ID: {}, 类型: {}, 分发条数: {}",
+                    userId, eventType, affected);
+            processedGroups++;
+        }
+        return processedGroups;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long getPendingDigestCount(Long userId) {
+        return notificationMapper.countPendingDigestByUserId(userId);
+    }
+
+    private boolean isInstantDelivery(Long userId, String type) {
+        try {
+            String digestMode = notificationRuleService.getDigestMode(userId, type);
+            return digestMode == null || DIGEST_MODE_INSTANT.equalsIgnoreCase(digestMode.trim());
+        } catch (Exception e) {
+            log.warn("读取摘要偏好失败，回退为即时通知: userId={}, type={}, error={}", userId, type, e.getMessage());
+            return true;
+        }
+    }
+
+    private int safeDigestWindowMinutes(Long userId, String type) {
+        try {
+            return Math.max(notificationRuleService.getDigestWindowMinutes(userId, type), 0);
+        } catch (Exception e) {
+            log.warn("读取摘要窗口失败，回退为 0 分钟: userId={}, type={}, error={}", userId, type, e.getMessage());
+            return 0;
         }
     }
 

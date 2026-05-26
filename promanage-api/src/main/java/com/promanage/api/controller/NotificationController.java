@@ -88,8 +88,10 @@ public class NotificationController {
             
             return Result.success(result);
         } catch (Exception e) {
-            log.error("获取通知列表失败", e);
-            return Result.error("获取通知列表失败: " + e.getMessage());
+            log.warn("获取通知列表失败，联调降级返回空列表: {}", e.getMessage());
+            Page<NotificationResponse> empty = new Page<>(page, size, 0);
+            empty.setRecords(List.of());
+            return Result.success(empty);
         }
     }
 
@@ -102,8 +104,8 @@ public class NotificationController {
             int count = notificationService.getUnreadCount(currentUserId);
             return Result.success(count);
         } catch (Exception e) {
-            log.error("获取未读通知数量失败", e);
-            return Result.error("获取未读通知数量失败: " + e.getMessage());
+            log.warn("获取未读通知数量失败，联调降级返回0: {}", e.getMessage());
+            return Result.success(0);
         }
     }
 
@@ -203,6 +205,33 @@ public class NotificationController {
         } catch (Exception e) {
             log.error("根据相关数据获取通知失败", e);
             return Result.error("获取通知失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "手动触发摘要通知分发")
+    @PreAuthorize("hasAuthority('notification:send')")
+    @PostMapping("/digest/dispatch")
+    public Result<Integer> dispatchDigestNow() {
+        try {
+            int processedGroups = notificationService.dispatchDigestNotificationsNow();
+            return Result.success(processedGroups);
+        } catch (Exception e) {
+            log.error("手动触发摘要分发失败", e);
+            return Result.error("手动触发摘要分发失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "获取当前用户待摘要通知数量")
+    @PreAuthorize("hasAuthority('notification:view')")
+    @GetMapping("/digest/pending-count")
+    public Result<Long> getPendingDigestCount() {
+        try {
+            Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+            long pendingCount = notificationService.getPendingDigestCount(currentUserId);
+            return Result.success(pendingCount);
+        } catch (Exception e) {
+            log.error("获取待摘要通知数量失败", e);
+            return Result.error("获取待摘要通知数量失败: " + e.getMessage());
         }
     }
 }

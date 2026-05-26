@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 /**
@@ -66,9 +67,10 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
                 org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchRepositoriesAutoConfiguration.class
         }
 )
-@MapperScan("com.promanage.service.mapper")
+@MapperScan(value = "com.promanage.service.mapper", annotationClass = org.apache.ibatis.annotations.Mapper.class)
 @EnableCaching
 @EnableAsync
+@EnableScheduling
 @EnableTransactionManagement
 @EnableConfigurationProperties(com.promanage.service.infrastructure.minio.MinioProperties.class)
 public class ProManageApplication {

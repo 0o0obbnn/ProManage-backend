@@ -18,4 +18,10 @@ public class NotificationRuleRequest {
 
     @Schema(description = "Whether the rule is active", example = "true")
     private Boolean enabled;
+
+    @Schema(description = "Digest mode: INSTANT, DIGEST_15M, DIGEST_1H, DIGEST_1D", example = "INSTANT")
+    private String digestMode;
+
+    @Schema(description = "Digest window in minutes; INSTANT=0", example = "15")
+    private Integer digestWindowMinutes;
 }

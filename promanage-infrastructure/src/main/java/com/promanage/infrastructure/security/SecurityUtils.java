@@ -311,30 +311,47 @@ public final class SecurityUtils {
      * @return Optional containing user ID if present, empty otherwise
      */
     public static Optional<Long> getCurrentUserId() {
-        return getAuthenticationDetails()
-                .filter(details -> details instanceof java.util.Map)
-                .map(details -> {
-                    @SuppressWarnings("unchecked")
-                    java.util.Map<String, Object> detailsMap = (java.util.Map<String, Object>) details;
-                    Object userId = detailsMap.get("userId");
-                    if (userId instanceof Number) {
-                        return ((Number) userId).longValue();
-                    } else if (userId instanceof String) {
-                        try {
-                            return Long.parseLong((String) userId);
-                        } catch (NumberFormatException e) {
-                            log.error("Failed to parse userId from string: {}", userId, e);
-                            return null;
-                        }
-                    }
-                    return null;
-                })
-                .or(() -> {
-                    // Fallback: try to get from principal if it's a custom UserDetails implementation
-                    return getCurrentUser()
-                            .filter(userDetails -> userDetails instanceof UserDetailsWithId)
-                            .map(userDetails -> ((UserDetailsWithId) userDetails).getUserId());
-                });
+        Optional<Long> fromDetails = getAuthenticationDetails()
+                .filter(details -> details instanceof java.util.Map<?, ?>)
+                .map(details -> extractUserIdFromMap((java.util.Map<?, ?>) details))
+                .flatMap(Optional::ofNullable);
+        if (fromDetails.isPresent()) {
+            return fromDetails;
+        }
+
+        return getPrincipal()
+                .flatMap(SecurityUtils::extractUserIdFromPrincipal);
+    }
+
+    private static Optional<Long> extractUserIdFromPrincipal(Object principal) {
+        if (principal instanceof UserDetailsWithId userDetailsWithId) {
+            return Optional.ofNullable(userDetailsWithId.getUserId());
+        }
+
+        if (principal instanceof CustomUserDetails customUserDetails) {
+            return Optional.ofNullable(customUserDetails.getId());
+        }
+
+        if (principal instanceof java.util.Map<?, ?> map) {
+            return Optional.ofNullable(extractUserIdFromMap(map));
+        }
+
+        return Optional.empty();
+    }
+
+    private static Long extractUserIdFromMap(java.util.Map<?, ?> detailsMap) {
+        Object userId = detailsMap.get("userId");
+        if (userId instanceof Number) {
+            return ((Number) userId).longValue();
+        }
+        if (userId instanceof String) {
+            try {
+                return Long.parseLong((String) userId);
+            } catch (NumberFormatException e) {
+                log.error("Failed to parse userId from string: {}", userId, e);
+            }
+        }
+        return null;
     }
 
     /**

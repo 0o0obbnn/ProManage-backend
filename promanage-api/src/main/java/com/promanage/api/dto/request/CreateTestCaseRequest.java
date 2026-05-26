@@ -19,6 +19,10 @@ import lombok.Data;
 @Schema(description = "创建测试用例请求")
 public class CreateTestCaseRequest {
 
+    @Schema(description = "项目ID", example = "1")
+    private Long projectId;
+
+
     /**
      * 测试用例标题
      * <p>

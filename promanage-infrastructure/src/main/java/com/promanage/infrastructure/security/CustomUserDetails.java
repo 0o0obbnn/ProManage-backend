@@ -10,7 +10,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
-public class CustomUserDetails implements UserDetails {
+public class CustomUserDetails implements UserDetails, SecurityUtils.UserDetailsWithId {
 
     private final Long id;
     private final String username;
@@ -67,6 +67,11 @@ public class CustomUserDetails implements UserDetails {
     }
 
     public Long getId() {
+        return id;
+    }
+
+    @Override
+    public Long getUserId() {
         return id;
     }
 

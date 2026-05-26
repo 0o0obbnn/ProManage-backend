@@ -1,5 +1,7 @@
 package com.promanage.service.service.impl;
 
+import com.promanage.service.dto.response.RelatedDocumentDTO;
+import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentRelation;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.DocumentRelationMapper;
@@ -41,6 +43,7 @@ class DocumentRelationServiceImplTest {
 
     private static final Long DOC_ID_1 = 1L;
     private static final Long DOC_ID_2 = 2L;
+    private static final Long DOC_ID_3 = 3L;
     private static final Long USER_ID = 100L;
 
     @Nested
@@ -221,7 +224,7 @@ class DocumentRelationServiceImplTest {
         void findRelatedByTags_noTags_returnsEmpty() {
             when(documentTagMapper.findTagIdsByDocumentId(DOC_ID_1)).thenReturn(List.of());
 
-            List<com.promanage.service.entity.Document> result =
+            List<RelatedDocumentDTO> result =
                     documentRelationService.findRelatedByTags(DOC_ID_1, 10);
 
             assertThat(result).isEmpty();
@@ -233,11 +236,73 @@ class DocumentRelationServiceImplTest {
             when(documentTagMapper.findTagIdsByDocumentId(DOC_ID_1))
                     .thenThrow(new RuntimeException("db error"));
 
-            List<com.promanage.service.entity.Document> result =
+            List<RelatedDocumentDTO> result =
                     documentRelationService.findRelatedByTags(DOC_ID_1, 10);
 
             assertThat(result).isEmpty();
         }
+
+        @Test
+        @DisplayName("returns related documents with recommendation reasons")
+        void findRelatedByTags_withOverlap_returnsDocumentsWithReasons() {
+            // Document 1 has tags 10, 20
+            when(documentTagMapper.findTagIdsByDocumentId(DOC_ID_1)).thenReturn(List.of(10L, 20L));
+            // Tag 10 is shared with DOC_ID_2 and DOC_ID_3
+            when(documentTagMapper.findDocumentIdsByTagId(10L)).thenReturn(List.of(DOC_ID_1, DOC_ID_2, DOC_ID_3));
+            // Tag 20 is shared with DOC_ID_2 only
+            when(documentTagMapper.findDocumentIdsByTagId(20L)).thenReturn(List.of(DOC_ID_1, DOC_ID_2));
+
+            Document doc2 = createDocument(DOC_ID_2, "Doc 2");
+            Document doc3 = createDocument(DOC_ID_3, "Doc 3");
+
+            when(documentMapper.selectList(any())).thenReturn(List.of(doc2, doc3));
+
+            List<RelatedDocumentDTO> result =
+                    documentRelationService.findRelatedByTags(DOC_ID_1, 10);
+
+            assertThat(result).hasSize(2);
+
+            // DOC_ID_2 shares 2 out of 2 tags -> confidence 1.0
+            RelatedDocumentDTO dto2 = result.stream()
+                    .filter(d -> d.getDocument().getId().equals(DOC_ID_2))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(dto2.getRecommendationReason()).isNotNull();
+            assertThat(dto2.getRecommendationReason().getAlgorithm()).isEqualTo("tag_overlap");
+            assertThat(dto2.getRecommendationReason().getConfidenceScore()).isEqualTo(1.0);
+            assertThat(dto2.getRecommendationReason().getMatchedSignals()).contains("tag:10", "tag:20");
+
+            // DOC_ID_3 shares 1 out of 2 tags -> confidence 0.5
+            RelatedDocumentDTO dto3 = result.stream()
+                    .filter(d -> d.getDocument().getId().equals(DOC_ID_3))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(dto3.getRecommendationReason()).isNotNull();
+            assertThat(dto3.getRecommendationReason().getAlgorithm()).isEqualTo("tag_overlap");
+            assertThat(dto3.getRecommendationReason().getConfidenceScore()).isEqualTo(0.5);
+            assertThat(dto3.getRecommendationReason().getMatchedSignals()).containsExactly("tag:10");
+        }
+
+        @Test
+        @DisplayName("excludes source document from results")
+        void findRelatedByTags_excludesSourceDocument() {
+            when(documentTagMapper.findTagIdsByDocumentId(DOC_ID_1)).thenReturn(List.of(10L));
+            // Tag 10 is only on DOC_ID_1 (self)
+            when(documentTagMapper.findDocumentIdsByTagId(10L)).thenReturn(List.of(DOC_ID_1));
+
+            List<RelatedDocumentDTO> result =
+                    documentRelationService.findRelatedByTags(DOC_ID_1, 10);
+
+            assertThat(result).isEmpty();
+        }
+    }
+
+    private Document createDocument(Long id, String title) {
+        Document doc = new Document();
+        doc.setId(id);
+        doc.setTitle(title);
+        doc.setDeleted(false);
+        return doc;
     }
 
     private DocumentRelation createRelation(Long id, Long sourceId, Long targetId, String type) {

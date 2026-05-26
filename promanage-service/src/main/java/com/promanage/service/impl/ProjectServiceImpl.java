@@ -552,12 +552,12 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
                     project.setName(dto.getName());
                     project.setCode(dto.getCode());
                     project.setDescription(dto.getDescription());
-                    project.setStatus(dto.getStatus());
+                    project.setStatus(dto.getStatus() != null ? dto.getStatus().getCode() : null);
                     project.setOwnerId(dto.getOwnerId());
                     project.setOrganizationId(dto.getOrganizationId());
                     project.setStartDate(dto.getStartDate());
                     project.setEndDate(dto.getEndDate());
-                    project.setPriority(dto.getPriority());
+                    project.setPriority(dto.getPriority() != null ? dto.getPriority().getCode() : null);
                     project.setProgress(dto.getProgress());
                     project.setTags(dto.getTags());
                     project.setIcon(dto.getIcon());
@@ -575,6 +575,26 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     @Deprecated
     public PageResult<Project> listUserProjects(Long userId, Integer page, Integer pageSize, Integer status) {
         return listUserProjects(userId, page, pageSize, status, null);
+    }
+
+    @Override
+    public boolean checkCodeExists(String code, Long requesterId) {
+        if (StringUtils.isBlank(code)) {
+            return false;
+        }
+        Long organizationId = null;
+        try {
+            organizationId = resolveOrganizationId(null, requesterId);
+        } catch (Exception e) {
+            log.warn("检查项目编码时获取组织ID失败, code={}, requesterId={}, err={}", code, requesterId, e.getMessage());
+        }
+
+        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Project::getCode, code);
+        if (organizationId != null) {
+            wrapper.eq(Project::getOrganizationId, organizationId);
+        }
+        return projectMapper.selectCount(wrapper) > 0;
     }
 
     @Override

@@ -1,0 +1,11 @@
+timestamp=Mon May 25 01:19:46 CST 2026
+frontend_lsof:
+COMMAND   PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+node    51583 liuyibin   34u  IPv4 0xeedc653b677f7bd4      0t0  TCP *:3000 (LISTEN)
+backend_lsof:
+COMMAND   PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+java    73279 liuyibin  166u  IPv6 0x4047c6e918795e00      0t0  TCP *:8080 (LISTEN)
+health_status:
+200
+health_body:
+{"status":"UP","groups":["liveness","readiness"],"components":{"db":{"status":"UP","details":{"database":"H2","validationQuery":"isValid()"}},"diskSpace":{"status":"UP","details":{"total":494384795648,"free":257533579264,"threshold":1048576

@@ -12,6 +12,8 @@ import com.promanage.api.dto.response.TaskResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.common.enums.TaskStatus;
+import com.promanage.common.enums.Priority;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.api.dto.response.TaskActivityResponse;
 import com.promanage.api.dto.response.TaskAttachmentResponse;
@@ -134,6 +136,8 @@ public class TaskController {
         task.setTags(request.getTags());
         task.setProjectId(projectId);
         task.setProgressPercentage(0); // 默认进度0%
+        task.setCreatorId(userId);
+        task.setUpdaterId(userId);
 
         Long taskId = taskService.createTask(task);
 
@@ -570,8 +574,8 @@ public class TaskController {
                 .id(task.getId())
                 .title(task.getTitle())
                 .description(task.getDescription())
-                .status(task.getStatus())
-                .priority(task.getPriority())
+                .status(TaskStatus.getByCode(task.getStatus()))
+                .priority(Priority.getByCode(task.getPriority()))
                 .assigneeId(task.getAssigneeId())
                 .assigneeName(assignee != null ? assignee.getRealName() : null)
                 .assigneeAvatar(assignee != null ? assignee.getAvatar() : null)

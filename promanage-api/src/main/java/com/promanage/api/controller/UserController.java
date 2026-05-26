@@ -5,6 +5,8 @@ import com.promanage.api.dto.request.UserUpdateRequest;
 import com.promanage.api.dto.request.UserAssignRoleRequest;
 import com.promanage.api.dto.request.UserUpdatePasswordRequest;
 import com.promanage.api.dto.request.UserUpdateStatusRequest;
+import com.promanage.api.dto.request.ChangePasswordRequest;
+
 import com.promanage.api.dto.response.UserResponse;
 import com.promanage.api.dto.response.RoleResponse;
 import com.promanage.common.result.PageResult;
@@ -86,6 +88,80 @@ public class UserController {
         
         return Result.success(response);
     }
+
+    /**
+     * 获取当前登录用户信息
+     *
+     * @return 当前用户信息
+     */
+    @GetMapping("/current")
+    @Operation(summary = "获取当前登录用户信息", description = "获取当前登录用户的详细信息")
+    public Result<UserResponse> getCurrentUser() {
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("获取当前登录用户详情, id={}", currentUserId);
+        User user = userService.getById(currentUserId);
+        UserResponse response = convertToUserResponse(user);
+        return Result.success(response);
+    }
+
+    /**
+     * 更新当前登录用户信息
+     *
+     * @param request 更新用户请求
+     * @return 更新后的用户信息
+     */
+    @PutMapping("/current")
+    @Operation(summary = "更新当前登录用户信息", description = "更新当前登录用户的个人基本信息")
+    public Result<UserResponse> updateCurrentUser(@Valid @RequestBody UserUpdateRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("更新当前登录用户信息, id={}", currentUserId);
+        
+        User existingUser = userService.getById(currentUserId);
+        if (request.getEmail() != null && !request.getEmail().equals(existingUser.getEmail())) {
+            if (userService.existsByEmail(request.getEmail())) {
+                throw new BusinessException(ResultCode.EMAIL_ALREADY_EXISTS);
+            }
+        }
+        
+        User updateUser = new User();
+        updateUser.setEmail(request.getEmail());
+        updateUser.setPhone(request.getPhone());
+        updateUser.setRealName(request.getRealName());
+        updateUser.setOrganizationId(request.getOrganizationId());
+        updateUser.setDepartmentId(request.getDepartmentId());
+        updateUser.setPosition(request.getPosition());
+        updateUser.setAvatar(request.getAvatar());
+        
+        userService.update(currentUserId, updateUser);
+        
+        User updatedUser = userService.getById(currentUserId);
+        UserResponse response = convertToUserResponse(updatedUser);
+        return Result.success(response);
+    }
+
+    /**
+     * 修改当前登录用户密码
+     *
+     * @param request 修改密码请求
+     * @return 操作结果
+     */
+    @PostMapping("/change-password")
+    @Operation(summary = "修改当前用户密码", description = "修改当前登录用户的密码")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("修改当前用户密码, userId={}", currentUserId);
+        
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "两次输入密码不一致");
+        }
+        
+        userService.updatePassword(currentUserId, request.getOldPassword(), request.getNewPassword());
+        return Result.success();
+    }
+
 
     /**
      * 根据ID获取用户详情

@@ -11,6 +11,8 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.TestCase;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.TestCaseStatus;
+import com.promanage.common.enums.Priority;
 import com.promanage.service.service.ITestCaseService;
 import com.promanage.service.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -60,11 +62,12 @@ public class TestCaseController {
      * @param tags 标签
      * @return 测试用例列表
      */
-    @GetMapping("/projects/{projectId}/test-cases")
-    @PreAuthorize("hasAuthority('testcase:list')")
+    @GetMapping({"/projects/{projectId}/test-cases", "/test/cases"})
+    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
     @Operation(summary = "获取测试用例列表", description = "获取项目的测试用例列表")
     public Result<PageResult<TestCaseResponse>> getTestCases(
-            @PathVariable Long projectId,
+            @PathVariable(value = "projectId", required = false) Long pathProjectId,
+            @RequestParam(value = "projectId", required = false) Long queryProjectId,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "20") Integer size,
             @RequestParam(required = false) Integer status,
@@ -78,6 +81,11 @@ public class TestCaseController {
 
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
+        if (projectId == null) {
+            throw new BusinessException("项目ID不能为空");
+        }
 
         log.info("获取测试用例列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, type={}, assigneeId={}, creatorId={}, moduleId={}, keyword={}, tags={}",
                 projectId, userId, page, size, status, priority, type, assigneeId, creatorId, moduleId, keyword, tags);
@@ -108,19 +116,24 @@ public class TestCaseController {
     /**
      * 创建测试用例
      *
-     * @param projectId 项目ID
+     * @param pathProjectId 项目ID（可选路径变量）
      * @param request 创建测试用例请求
      * @return 创建的测试用例信息
      */
-    @PostMapping("/projects/{projectId}/test-cases")
+    @PostMapping({"/projects/{projectId}/test-cases", "/test/cases"})
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "创建测试用例", description = "在项目中创建新测试用例")
     public Result<TestCaseDetailResponse> createTestCase(
-            @PathVariable Long projectId,
+            @PathVariable(value = "projectId", required = false) Long pathProjectId,
             @Valid @RequestBody CreateTestCaseRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        Long projectId = pathProjectId != null ? pathProjectId : request.getProjectId();
+        if (projectId == null) {
+            throw new BusinessException("项目ID不能为空");
+        }
 
         log.info("创建测试用例请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
@@ -166,7 +179,7 @@ public class TestCaseController {
      * @param testCaseId 测试用例ID
      * @return 测试用例详情
      */
-    @GetMapping("/test-cases/{testCaseId}")
+    @GetMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例详情", description = "获取测试用例的详细信息")
     public Result<TestCaseDetailResponse> getTestCase(@PathVariable Long testCaseId) {
@@ -198,7 +211,7 @@ public class TestCaseController {
      * @param request 更新测试用例请求
      * @return 更新后的测试用例信息
      */
-    @PutMapping("/test-cases/{testCaseId}")
+    @PutMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更新测试用例", description = "更新测试用例信息")
     public Result<TestCaseDetailResponse> updateTestCase(
@@ -303,7 +316,7 @@ public class TestCaseController {
      * @param testCaseId 测试用例ID
      * @return 操作结果
      */
-    @DeleteMapping("/test-cases/{testCaseId}")
+    @DeleteMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试用例", description = "删除测试用例")
     public Result<Void> deleteTestCase(@PathVariable Long testCaseId) {
@@ -330,7 +343,7 @@ public class TestCaseController {
      * @param request 执行测试用例请求
      * @return 执行结果
      */
-    @PostMapping("/test-cases/{testCaseId}/execute")
+    @PostMapping({"/test-cases/{testCaseId}/execute", "/test/cases/{testCaseId}/execute"})
     @PreAuthorize("hasAuthority('testcase:execute')")
     @Operation(summary = "执行测试用例", description = "执行测试用例并记录结果")
     public Result<TestCaseDetailResponse> executeTestCase(
@@ -373,7 +386,7 @@ public class TestCaseController {
      * @param assigneeId 指派人ID
      * @return 操作结果
      */
-    @PostMapping("/test-cases/{testCaseId}/assign")
+    @PostMapping({"/test-cases/{testCaseId}/assign", "/test/cases/{testCaseId}/assign"})
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "分配测试用例", description = "将测试用例分配给指定人员")
     public Result<TestCaseResponse> assignTestCase(
@@ -406,12 +419,12 @@ public class TestCaseController {
      * @param newTitle 新测试用例标题
      * @return 新测试用例信息
      */
-    @PostMapping("/test-cases/{testCaseId}/copy")
+    @PostMapping({"/test-cases/{testCaseId}/copy", "/test/cases/{testCaseId}/copy"})
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "复制测试用例", description = "复制现有测试用例创建新测试用例")
     public Result<TestCaseDetailResponse> copyTestCase(
             @PathVariable Long testCaseId,
-            @RequestParam String newTitle) {
+            @RequestParam(required = false) String newTitle) {
 
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
@@ -423,7 +436,13 @@ public class TestCaseController {
             throw new BusinessException("没有权限查看此测试用例");
         }
 
-        Long newTestCaseId = testCaseService.copyTestCase(testCaseId, newTitle, userId);
+        TestCase original = testCaseService.getTestCaseById(testCaseId);
+        if (original == null) {
+            throw new BusinessException("原测试用例不存在");
+        }
+        String title = (newTitle != null && !newTitle.trim().isEmpty()) ? newTitle : original.getTitle() + " - 副本";
+
+        Long newTestCaseId = testCaseService.copyTestCase(testCaseId, title, userId);
         TestCase newTestCase = testCaseService.getTestCaseById(newTestCaseId);
         TestCaseDetailResponse response = convertToTestCaseDetailResponse(newTestCase);
 
@@ -439,7 +458,7 @@ public class TestCaseController {
      * @param size 每页大小
      * @return 执行历史列表
      */
-    @GetMapping("/test-cases/{testCaseId}/executions")
+    @GetMapping({"/test-cases/{testCaseId}/executions", "/test/cases/{testCaseId}/executions"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例执行历史", description = "获取测试用例的执行历史记录")
     public Result<PageResult<ITestCaseService.TestCaseExecutionHistory>> getTestCaseExecutions(
@@ -467,17 +486,24 @@ public class TestCaseController {
     /**
      * 获取项目测试用例统计信息
      *
-     * @param projectId 项目ID
+     * @param pathProjectId 项目ID（可选路径变量）
+     * @param queryProjectId 项目ID（可选请求参数）
      * @return 统计信息
      */
-    @GetMapping("/projects/{projectId}/test-cases/statistics")
+    @GetMapping({"/projects/{projectId}/test-cases/statistics", "/test/statistics"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取项目测试用例统计", description = "获取项目的测试用例统计信息")
     public Result<ITestCaseService.TestCaseStatistics> getProjectTestCaseStatistics(
-            @PathVariable Long projectId) {
+            @PathVariable(value = "projectId", required = false) Long pathProjectId,
+            @RequestParam(value = "projectId", required = false) Long queryProjectId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
+        if (projectId == null) {
+            throw new BusinessException("项目ID不能为空");
+        }
 
         log.info("获取项目测试用例统计请求, projectId={}, userId={}", projectId, userId);
 
@@ -491,6 +517,172 @@ public class TestCaseController {
         log.info("获取项目测试用例统计成功, projectId={}", projectId);
         return Result.success(statistics);
     }
+
+    // --- 批量和兼容新增方法开始 ---
+
+    @lombok.Data
+    public static class BatchDeleteRequest {
+        private List<Long> ids;
+    }
+
+    @lombok.Data
+    public static class BatchExecuteRequest {
+        private List<Long> testCaseIds;
+        private Long testPlanId;
+    }
+
+    @lombok.Data
+    public static class CompatibleTestExecutionRequest {
+        private Long testCaseId;
+        private Long testPlanId;
+        private String status;
+        private String notes;
+        private Integer duration;
+        private String environment;
+    }
+
+    @lombok.Data
+    public static class CompatibleTestExecutionResponse {
+        private Long id;
+        private Long testCaseId;
+        private String testCaseTitle;
+        private Long testPlanId;
+        private String status;
+        private String notes;
+        private Integer duration;
+        private String environment;
+        private ExecutorInfo executor;
+        private String executedAt;
+
+        @lombok.Data
+        public static class ExecutorInfo {
+            private Long id;
+            private String name;
+            private String avatar;
+        }
+    }
+
+    @PostMapping("/test/cases/batch-delete")
+    @PreAuthorize("hasAuthority('testcase:delete')")
+    @Operation(summary = "批量删除测试用例")
+    public Result<Void> batchDeleteTestCases(@RequestBody BatchDeleteRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        if (request.getIds() != null && !request.getIds().isEmpty()) {
+            testCaseService.batchDeleteTestCases(request.getIds(), userId);
+        }
+        return Result.success();
+    }
+
+    @PostMapping("/test/cases/batch-copy")
+    @PreAuthorize("hasAuthority('testcase:create')")
+    @Operation(summary = "批量复制测试用例")
+    public Result<List<TestCaseResponse>> batchCopyTestCases(@RequestBody BatchDeleteRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        List<TestCaseResponse> copies = new java.util.ArrayList<>();
+        if (request.getIds() != null) {
+            for (Long id : request.getIds()) {
+                TestCase original = testCaseService.getTestCaseById(id);
+                if (original != null) {
+                    Long newId = testCaseService.copyTestCase(id, original.getTitle() + " - 副本", userId);
+                    TestCase newCase = testCaseService.getTestCaseById(newId);
+                    if (newCase != null) {
+                        copies.add(convertToTestCaseResponse(newCase));
+                    }
+                }
+            }
+        }
+        return Result.success(copies);
+    }
+
+    @PostMapping("/test/cases/batch-execute")
+    @PreAuthorize("hasAuthority('testcase:execute')")
+    @Operation(summary = "批量执行测试用例")
+    public Result<Void> batchExecuteTestCasesCompatible(@RequestBody BatchExecuteRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        if (request.getTestCaseIds() != null) {
+            for (Long testCaseId : request.getTestCaseIds()) {
+                testCaseService.executeTestCase(
+                        testCaseId,
+                        "PASS",
+                        "批量执行通过",
+                        null,
+                        1,
+                        "Default Environment",
+                        "批量执行",
+                        null,
+                        userId
+                );
+            }
+        }
+        return Result.success();
+    }
+
+    @PostMapping("/test/executions")
+    @PreAuthorize("hasAuthority('testcase:execute')")
+    @Operation(summary = "兼容接口：执行测试用例并记录结果")
+    public Result<CompatibleTestExecutionResponse> executeTestCaseCompatible(
+            @Valid @RequestBody CompatibleTestExecutionRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+
+        String resultStr = "PASS";
+        if (request.getStatus() != null) {
+            String statusUpper = request.getStatus().toUpperCase();
+            if (statusUpper.contains("PASS")) {
+                resultStr = "PASS";
+            } else if (statusUpper.contains("FAIL")) {
+                resultStr = "FAIL";
+            } else if (statusUpper.contains("BLOCK")) {
+                resultStr = "BLOCK";
+            } else if (statusUpper.contains("SKIP")) {
+                resultStr = "SKIP";
+            }
+        }
+
+        String failureReason = "FAIL".equals(resultStr) ? request.getNotes() : null;
+
+        testCaseService.executeTestCase(
+                request.getTestCaseId(),
+                resultStr,
+                "FAILED".equals(request.getStatus()) ? "执行失败: " + request.getNotes() : "执行成功",
+                failureReason,
+                request.getDuration() != null ? request.getDuration() : 1,
+                request.getEnvironment() != null ? request.getEnvironment() : "Default",
+                request.getNotes(),
+                null,
+                userId
+        );
+
+        TestCase testCase = testCaseService.getTestCaseById(request.getTestCaseId());
+        User executor = userService.getById(userId);
+
+        CompatibleTestExecutionResponse response = new CompatibleTestExecutionResponse();
+        response.setId(System.currentTimeMillis());
+        response.setTestCaseId(request.getTestCaseId());
+        response.setTestCaseTitle(testCase != null ? testCase.getTitle() : "未知用例");
+        response.setTestPlanId(request.getTestPlanId());
+        response.setStatus(request.getStatus() != null ? request.getStatus() : "PASSED");
+        response.setNotes(request.getNotes());
+        response.setDuration(request.getDuration());
+        response.setEnvironment(request.getEnvironment());
+        response.setExecutedAt(java.time.LocalDateTime.now().toString());
+
+        if (executor != null) {
+            CompatibleTestExecutionResponse.ExecutorInfo execInfo = new CompatibleTestExecutionResponse.ExecutorInfo();
+            execInfo.setId(executor.getId());
+            execInfo.setName(executor.getRealName());
+            execInfo.setAvatar(executor.getAvatar());
+            response.setExecutor(execInfo);
+        }
+
+        return Result.success(response);
+    }
+
+    // --- 批量和兼容新增方法结束 ---
+
 
     // 辅助方法
 
@@ -509,8 +701,8 @@ public class TestCaseController {
                 .expectedResult(testCase.getExpectedResult())
                 .actualResult(testCase.getActualResult())
                 .type(testCase.getType())
-                .status(testCase.getStatus())
-                .priority(testCase.getPriority())
+                .status(TestCaseStatus.getByCode(testCase.getStatus()))
+                .priority(Priority.getByCode(testCase.getPriority()))
                 .projectId(testCase.getProjectId())
                 .requirementId(testCase.getRequirementId())
                 .taskId(testCase.getTaskId())

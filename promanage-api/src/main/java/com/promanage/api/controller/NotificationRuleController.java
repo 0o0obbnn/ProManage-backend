@@ -44,7 +44,11 @@ public class NotificationRuleController {
         try {
             Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
             NotificationRule rule = notificationRuleService.createRule(
-                    currentUserId, request.getEventType(), request.getChannel());
+                    currentUserId,
+                    request.getEventType(),
+                    request.getChannel(),
+                    request.getDigestMode(),
+                    request.getDigestWindowMinutes());
             return Result.success(rule);
         } catch (Exception e) {
             log.error("Failed to create notification rule", e);
@@ -61,7 +65,12 @@ public class NotificationRuleController {
         try {
             Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
             NotificationRule rule = notificationRuleService.updateRule(
-                    id, currentUserId, request.getEnabled(), request.getChannel());
+                    id,
+                    currentUserId,
+                    request.getEnabled(),
+                    request.getChannel(),
+                    request.getDigestMode(),
+                    request.getDigestWindowMinutes());
             return Result.success(rule);
         } catch (Exception e) {
             log.error("Failed to update notification rule", e);

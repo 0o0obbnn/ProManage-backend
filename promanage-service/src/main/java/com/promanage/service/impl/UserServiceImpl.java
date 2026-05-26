@@ -15,6 +15,7 @@ import com.promanage.service.mapper.PermissionMapper;
 import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.UserRoleMapper;
+import com.promanage.service.ILicenseService;
 import com.promanage.service.service.IPasswordService;
 import com.promanage.service.service.IUserService;
 import com.promanage.service.service.IPermissionService;
@@ -44,16 +45,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
-/**
- * 用户服务实现类
- * <p>
- * 实现用户管理的所有业务逻辑,包括CRUD操作、角色管理和权限检查
- * 使用Redis缓存提高查询性能,使用事务保证数据一致性
- * </p>
- *
- * @author ProManage Team
- * @date 2025-09-30
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -68,6 +59,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     private final CacheManager cacheManager;
     private final IPasswordService passwordService;
     private final IPermissionService permissionService;
+    private final ILicenseService licenseService;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -84,18 +76,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         return CustomUserDetails.create(user, authorities);
     }
 
-    /**
-     * Build GrantedAuthority list from user's roles and permissions.
-     * Roles are prefixed with "ROLE_" (Spring Security convention).
-     * Permissions are added as-is by their code (e.g., "document:create").
-     */
     private List<GrantedAuthority> loadUserAuthorities(Long userId) {
         List<GrantedAuthority> authorities = new ArrayList<>();
 
-        // Load roles
         List<Role> roles = getUserRoles(userId);
         if (roles.isEmpty()) {
-            // Fallback: no roles assigned, grant ROLE_USER
             authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
             return authorities;
         }
@@ -103,13 +88,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         for (Role role : roles) {
             String roleCode = role.getRoleCode();
             if (roleCode != null && !roleCode.isBlank()) {
-                // Add ROLE_ prefix if the code doesn't already have it
                 String authority = roleCode.startsWith("ROLE_") ? roleCode : "ROLE_" + roleCode;
                 authorities.add(new SimpleGrantedAuthority(authority));
             }
         }
 
-        // Load permissions
         List<Permission> permissions = getUserPermissions(userId);
         for (Permission permission : permissions) {
             String permCode = permission.getPermissionCode();
@@ -130,11 +113,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户ID不能为空");
         }
 
-        // Get current user
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
-        // Users can view their own profile, or SuperAdmin can view anyone
         if (!currentUserId.equals(id) && !permissionService.isSuperAdmin(currentUserId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您只能查看自己的详细信息");
         }
@@ -156,7 +137,6 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             return Collections.emptyMap();
         }
 
-        // 去重
         List<Long> uniqueIds = ids.stream()
             .distinct()
             .filter(id -> id != null)
@@ -166,10 +146,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             return Collections.emptyMap();
         }
 
-        // 使用MyBatis-Plus的selectByIds方法批量查询
-        List<User> users = userMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.promanage.common.entity.User>().in(com.promanage.common.entity.User::getId, uniqueIds));
+        List<User> users = userMapper.selectList(new LambdaQueryWrapper<User>().in(User::getId, uniqueIds));
 
-        // 转换为Map，方便按ID查找
         Map<Long, User> userMap = users.stream()
             .filter(user -> user != null && !user.getDeleted())
             .collect(Collectors.toMap(User::getId, user -> user));
@@ -206,10 +184,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     public PageResult<User> listUsers(Integer page, Integer pageSize, String keyword) {
         log.info("分页查询用户列表, page={}, pageSize={}, keyword={}", page, pageSize, keyword);
 
-        // 构建分页对象
         Page<User> pageParam = new Page<>(page, pageSize);
 
-        // 构建查询条件
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotBlank(keyword)) {
             queryWrapper.and(w -> w
@@ -220,7 +196,6 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
         queryWrapper.orderByDesc(User::getCreateTime);
 
-        // 执行查询
         IPage<User> result = userMapper.selectPage(pageParam, queryWrapper);
 
         log.info("查询用户列表成功, total={}", result.getTotal());
@@ -260,10 +235,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     public Long create(User user) {
         log.info("创建用户, username={}", user.getUsername());
 
-        // 参数验证
         validateUser(user, true);
 
-        // 检查用户名唯一性
         if (existsByUsername(user.getUsername())) {
             log.warn("用户名已存在, username={}", user.getUsername());
             throw new BusinessException(ResultCode.USER_ALREADY_EXISTS);
@@ -275,15 +248,18 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "邮箱已被使用");
         }
 
-        // 加密密码
+        // F-002: 组织席位配额校验
+        if (user.getOrganizationId() != null) {
+            licenseService.assertSeatQuotaAvailable(user.getOrganizationId());
+        }
+
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
         // 设置默认值
         if (user.getStatus() == null) {
-            user.setStatus(1); // 默认启用状态
+            user.setStatus(1);
         }
 
-        // 保存用户
         userMapper.insert(user);
 
         log.info("创建用户成功, id={}, username={}", user.getId(), user.getUsername());
@@ -295,10 +271,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     public Long register(User user) {
         log.info("用户注册, username={}", user.getUsername());
 
-        // 创建用户
         Long userId = create(user);
 
-        // 分配默认角色
         Long defaultRoleId = userProperties.getDefaultRoleId();
         addRole(userId, defaultRoleId);
 
@@ -311,25 +285,19 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     public void update(Long id, User user) {
         log.info("更新用户信息, id={}", id);
 
-        // Get current user
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
-        // Permission check: Users can only update their own profile or SuperAdmin can update anyone
         if (!permissionService.canModifyUser(currentUserId, id)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您无权修改此用户信息");
         }
 
-        // 检查用户是否存在
         User existingUser = getByIdWithoutPermissionCheck(id);
 
-        // 记录旧的用户名和邮箱，用于清除缓存
         String oldUsername = existingUser.getUsername();
         String oldEmail = existingUser.getEmail();
 
-        // 更新字段
         if (StringUtils.isNotBlank(user.getEmail())) {
-            // 检查邮箱唯一性
             User emailUser = getByEmail(user.getEmail());
             if (emailUser != null && !emailUser.getId().equals(id)) {
                 throw new BusinessException(ResultCode.PARAM_ERROR, "邮箱已被使用");
@@ -346,13 +314,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             existingUser.setAvatar(user.getAvatar());
         }
 
-        // 保存更新
         userMapper.updateById(existingUser);
 
-        // 手动清除缓存
         evictUserCache(id, oldUsername, oldEmail);
 
-        // 如果邮箱或用户名发生变化，也清除新的缓存键
         if (user.getEmail() != null && !user.getEmail().equals(oldEmail)) {
             evictCacheByKey("users:email", user.getEmail());
         }
@@ -443,8 +408,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userMapper.updateById(user);
 
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
         log.info("修改密码成功, userId={}", id);
     }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -473,8 +442,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userMapper.updateById(user);
 
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
         log.info("重置密码成功, userId={}", id);
     }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -494,8 +467,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userMapper.updateById(user);
 
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
         log.info("通过验证码重置密码成功, userId={}", id);
     }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -594,7 +571,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         // 先获取用户信息用于清除缓存
         Map<Long, User> users = getByIds(ids);
 
-        int count = userMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.promanage.common.entity.User>().in(com.promanage.common.entity.User::getId, ids));
+        int count = userMapper.delete(new LambdaQueryWrapper<User>().in(User::getId, ids));
 
         // 清除缓存
         users.values().forEach(user ->

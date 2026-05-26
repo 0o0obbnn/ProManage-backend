@@ -1,5 +1,7 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.sensitive.Sensitive;
+import com.promanage.common.sensitive.SensitiveType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -44,6 +46,7 @@ public class ProjectMemberResponse {
     private String avatar;
 
     @Schema(description = "电子邮箱", example = "developer@example.com")
+    @Sensitive(type = SensitiveType.EMAIL)
     private String email;
 
     @Schema(description = "角色ID", example = "3")

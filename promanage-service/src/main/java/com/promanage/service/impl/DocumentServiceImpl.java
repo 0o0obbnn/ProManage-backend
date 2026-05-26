@@ -23,6 +23,7 @@ import com.promanage.service.service.IDocumentAccessLogService;
 import com.promanage.service.service.IDocumentFavoriteService;
 import com.promanage.service.service.IDocumentFolderService;
 import com.promanage.service.service.IDocumentService;
+import com.promanage.service.search.SearchIndexingService;
 import com.promanage.service.service.IDocumentVersionService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -71,6 +72,7 @@ public class DocumentServiceImpl implements IDocumentService {
     private final DocumentStatisticsService documentStatisticsService;
     private final IDocumentFavoriteService documentFavoriteService;
     private final IDocumentAccessLogService documentAccessLogService;
+    private final SearchIndexingService searchIndexingService;
 
     // UploadProperties 将通过构造函数注入，但需要使用 @Autowired 以支持可选注入
     @Autowired(required = false)
@@ -188,6 +190,8 @@ public class DocumentServiceImpl implements IDocumentService {
         documentMapper.updateById(update);
 
         documentMapper.deleteById(id);
+
+        triggerDeleteDocument(id);
 
         log.info("删除文档成功, id={}", id);
     }
@@ -484,6 +488,7 @@ public class DocumentServiceImpl implements IDocumentService {
         validateDocument(document, true);
         setDefaultDocumentValues(document);
         documentMapper.insert(document);
+        triggerIndexDocument(document);
         return document.getId();
     }
 
@@ -532,6 +537,8 @@ public class DocumentServiceImpl implements IDocumentService {
         // Record edit access for recent-documents tracking
         documentAccessLogService.recordAccess(updaterId, documentId, "EDIT");
 
+        triggerIndexDocument(getByIdWithoutView(documentId));
+
         return getByIdWithoutView(documentId);
     }
 
@@ -569,6 +576,8 @@ public class DocumentServiceImpl implements IDocumentService {
         log.info("自动保存成功, documentId={}, titleChanged={}, contentChanged={}",
                 documentId, titleChanged, contentChanged);
 
+        triggerIndexDocument(getByIdWithoutView(documentId));
+
         return getByIdWithoutView(documentId);
     }
 
@@ -576,6 +585,7 @@ public class DocumentServiceImpl implements IDocumentService {
     public void update(Long id, Document document, String changeLog) {
         document.setId(id);
         documentMapper.updateById(document);
+        triggerIndexDocument(document);
     }
 
     @Override
@@ -700,5 +710,27 @@ public class DocumentServiceImpl implements IDocumentService {
         }
 
         return filename.substring(lastDotIndex + 1);
+    }
+
+    private void triggerIndexDocument(Document document) {
+        if (document == null || document.getId() == null) {
+            return;
+        }
+        try {
+            searchIndexingService.indexDocument(document);
+        } catch (Exception e) {
+            log.error("Search indexing failed for document id={}", document.getId(), e);
+        }
+    }
+
+    private void triggerDeleteDocument(Long documentId) {
+        if (documentId == null) {
+            return;
+        }
+        try {
+            searchIndexingService.deleteDocument(documentId);
+        } catch (Exception e) {
+            log.error("Search delete-index failed for document id={}", documentId, e);
+        }
     }
 }

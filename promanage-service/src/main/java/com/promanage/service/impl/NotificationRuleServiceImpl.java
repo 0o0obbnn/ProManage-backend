@@ -21,11 +21,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationRuleServiceImpl implements INotificationRuleService {
 
+    private static final String CHANNEL_IN_APP = "IN_APP";
+    private static final String DIGEST_MODE_INSTANT = "INSTANT";
+    private static final int DIGEST_WINDOW_INSTANT = 0;
+
     private final NotificationRuleMapper notificationRuleMapper;
 
     @Override
     @Transactional
-    public NotificationRule createRule(Long userId, String eventType, String channel) {
+    public NotificationRule createRule(Long userId, String eventType, String channel, String digestMode, Integer digestWindowMinutes) {
         // Check for duplicate
         LambdaQueryWrapper<NotificationRule> dupCheck = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
@@ -42,6 +46,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
         rule.setEventType(eventType);
         rule.setChannel(channel);
         rule.setEnabled(true);
+        applyDigestPreference(rule, digestMode, digestWindowMinutes);
         notificationRuleMapper.insert(rule);
 
         log.info("Notification rule created: userId={}, eventType={}, channel={}", userId, eventType, channel);
@@ -50,7 +55,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
 
     @Override
     @Transactional
-    public NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel) {
+    public NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel, String digestMode, Integer digestWindowMinutes) {
         NotificationRule rule = notificationRuleMapper.selectById(ruleId);
         if (rule == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "Notification rule not found: " + ruleId);
@@ -64,6 +69,9 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
         }
         if (channel != null) {
             rule.setChannel(channel);
+        }
+        if (digestMode != null || digestWindowMinutes != null) {
+            applyDigestPreference(rule, digestMode, digestWindowMinutes);
         }
         notificationRuleMapper.updateById(rule);
 
@@ -101,7 +109,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
         LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .eq(NotificationRule::getEventType, eventType)
-                .eq(NotificationRule::getChannel, "IN_APP");
+                .eq(NotificationRule::getChannel, CHANNEL_IN_APP);
         NotificationRule rule = notificationRuleMapper.selectOne(query);
 
         // If no explicit rule exists, notifications are enabled by default
@@ -118,5 +126,54 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
                 .eq(NotificationRule::getEventType, eventType)
                 .eq(NotificationRule::getEnabled, true);
         return notificationRuleMapper.selectList(query);
+    }
+
+    @Override
+    public String getDigestMode(Long userId, String eventType) {
+        NotificationRule inAppRule = getInAppRule(userId, eventType);
+        if (inAppRule == null || inAppRule.getDigestMode() == null) {
+            return DIGEST_MODE_INSTANT;
+        }
+        return inAppRule.getDigestMode();
+    }
+
+    @Override
+    public int getDigestWindowMinutes(Long userId, String eventType) {
+        NotificationRule inAppRule = getInAppRule(userId, eventType);
+        if (inAppRule == null || inAppRule.getDigestWindowMinutes() == null) {
+            return DIGEST_WINDOW_INSTANT;
+        }
+        return Math.max(inAppRule.getDigestWindowMinutes(), DIGEST_WINDOW_INSTANT);
+    }
+
+    private NotificationRule getInAppRule(Long userId, String eventType) {
+        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+                .eq(NotificationRule::getUserId, userId)
+                .eq(NotificationRule::getEventType, eventType)
+                .eq(NotificationRule::getChannel, CHANNEL_IN_APP);
+        return notificationRuleMapper.selectOne(query);
+    }
+
+    private void applyDigestPreference(NotificationRule rule, String digestMode, Integer digestWindowMinutes) {
+        String normalizedMode = digestMode == null ? DIGEST_MODE_INSTANT : digestMode.trim().toUpperCase();
+        switch (normalizedMode) {
+            case "INSTANT" -> {
+                rule.setDigestMode(DIGEST_MODE_INSTANT);
+                rule.setDigestWindowMinutes(DIGEST_WINDOW_INSTANT);
+            }
+            case "DIGEST_15M" -> {
+                rule.setDigestMode("DIGEST_15M");
+                rule.setDigestWindowMinutes(digestWindowMinutes != null ? digestWindowMinutes : 15);
+            }
+            case "DIGEST_1H" -> {
+                rule.setDigestMode("DIGEST_1H");
+                rule.setDigestWindowMinutes(digestWindowMinutes != null ? digestWindowMinutes : 60);
+            }
+            case "DIGEST_1D" -> {
+                rule.setDigestMode("DIGEST_1D");
+                rule.setDigestWindowMinutes(digestWindowMinutes != null ? digestWindowMinutes : 1440);
+            }
+            default -> throw new BusinessException(ResultCode.PARAM_ERROR, "digestMode不合法");
+        }
     }
 }

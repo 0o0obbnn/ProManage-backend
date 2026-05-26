@@ -32,7 +32,7 @@ public class DocumentAnchor {
     @Schema(description = "锚点键（slug形式）")
     private String anchorKey;
 
-    @Schema(description = "锚点类型: HEADING")
+    @Schema(description = "锚点类型: HEADING, PARAGRAPH")
     private String anchorType;
 
     @Schema(description = "原始标题文本")

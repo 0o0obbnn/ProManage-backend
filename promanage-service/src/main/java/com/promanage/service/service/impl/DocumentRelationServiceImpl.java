@@ -1,6 +1,7 @@
 package com.promanage.service.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.promanage.service.dto.response.RelatedDocumentDTO;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentRelation;
 import com.promanage.service.mapper.DocumentMapper;
@@ -11,7 +12,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -25,27 +31,63 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
     private final DocumentRelationMapper documentRelationMapper;
 
     @Override
-    public List<Document> findRelatedByTags(Long documentId, int limit) {
+    public List<RelatedDocumentDTO> findRelatedByTags(Long documentId, int limit) {
         try {
             List<Long> tagIds = documentTagMapper.findTagIdsByDocumentId(documentId);
-            if (tagIds == null || tagIds.isEmpty()) return List.of();
+            if (tagIds == null || tagIds.isEmpty()) {
+                return List.of();
+            }
 
-            // gather doc ids sharing any tag
-            Set<Long> relatedDocIds = new HashSet<>();
+            Map<Long, Integer> docTagOverlapCount = new HashMap<>();
             for (Long tagId : tagIds) {
                 List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tagId);
-                if (docIds != null) relatedDocIds.addAll(docIds);
+                if (docIds != null) {
+                    for (Long docId : docIds) {
+                        if (!documentId.equals(docId)) {
+                            docTagOverlapCount.merge(docId, 1, Integer::sum);
+                        }
+                    }
+                }
             }
-            relatedDocIds.remove(documentId);
-            if (relatedDocIds.isEmpty()) return List.of();
+            if (docTagOverlapCount.isEmpty()) {
+                return List.of();
+            }
 
-            // fetch limited documents ordered by update time desc, filter deleted
+            Set<Long> relatedDocIds = docTagOverlapCount.keySet();
+
             LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
             wrapper.in(Document::getId, relatedDocIds)
                    .eq(Document::getDeleted, false)
                    .orderByDesc(Document::getUpdateTime)
                    .last("LIMIT " + Math.max(1, limit));
-            return documentMapper.selectList(wrapper);
+            List<Document> documents = documentMapper.selectList(wrapper);
+
+            int totalTags = tagIds.size();
+            List<RelatedDocumentDTO> result = new ArrayList<>();
+            for (Document doc : documents) {
+                int overlap = docTagOverlapCount.getOrDefault(doc.getId(), 0);
+                double confidence = totalTags > 0 ? (double) overlap / totalTags : 0.0;
+
+                List<String> matchedSignals = new ArrayList<>();
+                for (Long tagId : tagIds) {
+                    List<Long> docsForTag = documentTagMapper.findDocumentIdsByTagId(tagId);
+                    if (docsForTag != null && docsForTag.contains(doc.getId())) {
+                        matchedSignals.add("tag:" + tagId);
+                    }
+                }
+
+                RelatedDocumentDTO.RecommendationReason reason = RelatedDocumentDTO.RecommendationReason.builder()
+                        .algorithm("tag_overlap")
+                        .matchedSignals(matchedSignals)
+                        .confidenceScore(Math.round(confidence * 100.0) / 100.0)
+                        .build();
+
+                result.add(RelatedDocumentDTO.builder()
+                        .document(doc)
+                        .recommendationReason(reason)
+                        .build());
+            }
+            return result;
         } catch (Exception e) {
             log.warn("查找关联文档失败, documentId={}", documentId, e);
             return List.of();

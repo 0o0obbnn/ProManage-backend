@@ -14,6 +14,7 @@ import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.dto.OrganizationSettingsDTO;
 import com.promanage.service.IOrganizationService;
+import com.promanage.service.ILicenseService;
 import com.promanage.service.entity.Project;
 import com.promanage.service.mapper.OrganizationMapper;
 import com.promanage.service.mapper.ProjectMapper;
@@ -67,6 +68,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     private final ProjectMapper projectMapper;
     private final IUserService userService;
     private final IPermissionService permissionService;
+    private final ILicenseService licenseService;
     private final ObjectMapper objectMapper;
     private final Validator validator;
 
@@ -133,6 +135,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
         organization.setDeletedBy(null);
 
         organizationMapper.insert(organization);
+        licenseService.ensureTrialLicense(organization.getId(), creatorId);
 
         log.info("组织创建成功, ID: {}", organization.getId());
         return organization;

@@ -1,3 +1,8 @@
+---
+title: "ProManage 系统架构设计文档"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 系统架构设计文档
 
 ## 文档信息

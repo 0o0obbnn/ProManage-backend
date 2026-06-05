@@ -10,7 +10,7 @@ import com.promanage.service.dto.TimelineEvent;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
 import com.promanage.service.mapper.ChangeRequestImpactMapper;
 import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import com.promanage.common.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

@@ -2,8 +2,8 @@ package com.promanage.service.impl;
 
 import com.promanage.service.entity.DocumentFavorite;
 import com.promanage.service.mapper.DocumentFavoriteMapper;
-import com.promanage.service.service.IDocumentFavoriteService;
-import com.promanage.service.service.IDocumentService;
+import com.promanage.service.IDocumentFavoriteService;
+import com.promanage.service.IDocumentService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;

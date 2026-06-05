@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # PRD-系统管理台与协作收件箱
 
 > **提升说明**：本文档于 2026-05-24 由前端执行切片（`promanage-frontend/docs/01-requirements/PRD-系统管理台与协作收件箱.md`）提升为后端权威 PRD。前端原始文档的角色模型（5 角色）已对齐至后端 4 角色 RBAC 模型（SUPER_ADMIN / ORG_ADMIN / PROJECT_ADMIN / PROJECT_MEMBER），错误码已统一为后端数字编码体系（10xxx-50xxx）。

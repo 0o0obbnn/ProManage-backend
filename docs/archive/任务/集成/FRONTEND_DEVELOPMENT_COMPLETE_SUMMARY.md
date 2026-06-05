@@ -1,3 +1,11 @@
+---
+title: "ProManage前端开发完整总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage前端开发完整总结
 
 ## 项目概述

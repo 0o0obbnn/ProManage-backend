@@ -25,9 +25,9 @@ import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.ProjectMemberMapper;
 import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.IRoleService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.IRoleService;
+import com.promanage.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -599,7 +599,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Transactional(readOnly = true)
-    public List<Project> listByIds(List<Long> projectIds) {
+    public List<Project> listByIds(java.util.Collection<? extends java.io.Serializable> projectIds) {
         log.info("批量查询项目, projectIds={}", projectIds);
         
         if (projectIds == null || projectIds.isEmpty()) {

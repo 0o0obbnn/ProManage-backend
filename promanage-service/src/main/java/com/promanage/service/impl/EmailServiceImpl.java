@@ -1,6 +1,6 @@
 package com.promanage.service.impl;
 
-import com.promanage.service.service.IEmailService;
+import com.promanage.service.IEmailService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;

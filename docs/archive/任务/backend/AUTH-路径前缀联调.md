@@ -1,3 +1,11 @@
+---
+title: "[AUTH] 统一路径前缀联调（/api/v1）"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # [AUTH] 统一路径前缀联调（/api/v1）
 
 - 模块: AUTH

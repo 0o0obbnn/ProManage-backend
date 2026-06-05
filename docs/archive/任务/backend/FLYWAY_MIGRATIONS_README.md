@@ -1,3 +1,11 @@
+---
+title: "Database Migrations"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # Database Migrations
 
 This directory contains Flyway database migration scripts for the ProManage system.

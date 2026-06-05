@@ -1,3 +1,11 @@
+---
+title: "ProManage 设计问题分析与最优解决方案"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 设计问题分析与最优解决方案
 
 ## 问题检查结果

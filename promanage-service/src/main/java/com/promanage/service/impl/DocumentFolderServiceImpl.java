@@ -8,7 +8,7 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.mapper.DocumentFolderMapper;
-import com.promanage.service.service.IDocumentFolderService;
+import com.promanage.service.IDocumentFolderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;

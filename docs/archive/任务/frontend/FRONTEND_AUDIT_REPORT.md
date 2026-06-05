@@ -1,3 +1,11 @@
+---
+title: "ProManage 前端全面审查报告"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # ProManage 前端全面审查报告
 
 **审查时间**: 2025-01-11

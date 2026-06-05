@@ -1,3 +1,11 @@
+---
+title: "ProManage Production Database Configuration"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # ProManage Production Database Configuration
 
 ## Production Environment Setup

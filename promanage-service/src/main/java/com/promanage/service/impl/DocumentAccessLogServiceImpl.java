@@ -5,7 +5,7 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentAccessLog;
 import com.promanage.service.mapper.DocumentAccessLogMapper;
 import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.service.IDocumentAccessLogService;
+import com.promanage.service.IDocumentAccessLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

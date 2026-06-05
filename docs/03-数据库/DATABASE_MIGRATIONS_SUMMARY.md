@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-06-04
+---
+
 # Database Migrations Implementation - Day 5 Complete
 
 ## Executive Summary

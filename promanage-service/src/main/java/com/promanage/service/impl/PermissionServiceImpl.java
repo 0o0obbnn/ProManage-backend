@@ -32,7 +32,7 @@ import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.RolePermissionMapper;
 import com.promanage.service.mapper.UserRoleMapper;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;

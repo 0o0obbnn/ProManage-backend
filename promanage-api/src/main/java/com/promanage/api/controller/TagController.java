@@ -3,7 +3,7 @@ package com.promanage.api.controller;
 import com.promanage.common.domain.Result;
 import com.promanage.api.dto.response.TagResponse;
 import com.promanage.service.entity.Tag;
-import com.promanage.service.service.ITagService;
+import com.promanage.service.ITagService;
 import com.promanage.api.mapper.TagDtoMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;

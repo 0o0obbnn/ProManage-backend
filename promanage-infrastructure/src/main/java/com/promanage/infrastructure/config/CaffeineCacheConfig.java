@@ -63,7 +63,8 @@ public class CaffeineCacheConfig {
                 "users:id", "users:username", "users:email",
                 "userRoles", "userPermissions", "userPermissionCheck",
                 "roles", "permissions", "rolePermissions",
-                "tasks", "documents", "documentVersions"
+                "tasks", "documents", "documentVersions",
+                "inbox-list"
         ));
 
         log.info("Caffeine local cache manager initialized (maxSize=1000, ttl=10min)");

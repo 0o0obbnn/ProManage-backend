@@ -8,7 +8,7 @@ import com.promanage.service.dto.response.PermissionTreeResponse;
 import com.promanage.common.domain.Result;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

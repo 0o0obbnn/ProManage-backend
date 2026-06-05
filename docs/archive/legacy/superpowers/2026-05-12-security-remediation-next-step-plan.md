@@ -1,3 +1,8 @@
+---
+title: "Security Remediation Progress Check And Next Development Plan"
+lifecycle: "archived"
+authority: "shared"
+---
 # Security Remediation Progress Check And Next Development Plan
 
 ## Execution Status (2026-05-12)

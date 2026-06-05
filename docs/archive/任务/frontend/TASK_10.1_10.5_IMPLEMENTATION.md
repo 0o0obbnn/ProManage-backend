@@ -1,3 +1,11 @@
+---
+title: "任务 10.1-10.5 实现文档"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 任务 10.1-10.5 实现文档
 
 **任务**: WebSocket实时推送  

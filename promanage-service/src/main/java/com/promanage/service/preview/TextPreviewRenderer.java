@@ -1,7 +1,7 @@
 package com.promanage.service.preview;
 
 import com.promanage.service.entity.Document;
-import com.promanage.service.service.IDocumentPreviewService.PreviewResult;
+import com.promanage.service.IDocumentPreviewService.PreviewResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

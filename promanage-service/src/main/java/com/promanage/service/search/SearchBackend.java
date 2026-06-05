@@ -1,7 +1,7 @@
 package com.promanage.service.search;
 
 import com.promanage.common.result.PageResult;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.ISearchService;
 import java.util.List;
 
 /**

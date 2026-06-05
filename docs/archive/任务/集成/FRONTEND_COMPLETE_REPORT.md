@@ -1,3 +1,11 @@
+---
+title: "ProManage 前端开发完成报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 前端开发完成报告
 
 **项目名称**: ProManage 项目管理系统  

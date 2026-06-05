@@ -1,3 +1,11 @@
+---
+title: "[AUTH] 刷新令牌参数统一（JSON DTO）"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # [AUTH] 刷新令牌参数统一（JSON DTO）
 
 - 模块: AUTH

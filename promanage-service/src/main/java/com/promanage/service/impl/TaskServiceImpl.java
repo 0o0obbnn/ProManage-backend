@@ -27,7 +27,7 @@ import com.promanage.service.mapper.TaskCheckItemMapper;
 import com.promanage.service.mapper.DocumentMapper;
 
 import com.promanage.service.search.SearchIndexingService;
-import com.promanage.service.service.ITaskService;
+import com.promanage.service.ITaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -622,9 +622,7 @@ public class TaskServiceImpl implements ITaskService {
             throw new BusinessException("附件不存在");
         }
         validateTaskAccess(attachment.getTaskId(), userId);
-        attachment.setDeleted(true);
-        attachment.setUpdaterId(userId);
-        taskAttachmentMapper.updateById(attachment);
+        taskAttachmentMapper.deleteById(attachmentId);
         recordTaskActivity(attachment.getTaskId(), userId, "ATTACHMENT_DELETE", "删除了附件: " + attachment.getFileName());
     }
 

@@ -1,3 +1,11 @@
+---
+title: "ProManage 前端快速启动指南"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # ProManage 前端快速启动指南
 
 ## 🚀 快速开始

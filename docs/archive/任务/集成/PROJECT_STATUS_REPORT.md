@@ -1,3 +1,11 @@
+---
+title: "ProManage 项目状态全面审查报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 项目状态全面审查报告
 
 **审查日期**: 2025-10-09

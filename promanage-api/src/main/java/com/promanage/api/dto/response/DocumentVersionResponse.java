@@ -3,7 +3,7 @@ package com.promanage.api.dto.response;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.promanage.common.entity.User;
 import com.promanage.service.entity.DocumentVersion;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

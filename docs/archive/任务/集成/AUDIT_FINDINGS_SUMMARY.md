@@ -1,3 +1,11 @@
+---
+title: "ProManage 审计发现摘要 (2025-10-12)"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 审计发现摘要 (2025-10-12)
 
 本文档记录了对 ProManage 项目进行全面审计时发现的核心问题。

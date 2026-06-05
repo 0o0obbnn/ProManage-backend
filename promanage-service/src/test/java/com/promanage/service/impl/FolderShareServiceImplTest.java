@@ -4,7 +4,7 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.FolderShare;
 import com.promanage.service.mapper.FolderShareMapper;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

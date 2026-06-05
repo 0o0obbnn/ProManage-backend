@@ -106,7 +106,7 @@ class OrganizationControllerTest {
         when(organizationDtoMapper.toDto(organization)).thenReturn(organizationDTO);
 
         mockMvc.perform(get("/api/v1/organizations")
-                        .with(authenticatedUser(42L, "ORGANIZATION_VIEW")))
+                        .with(authenticatedUser(42L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.list[0].id").value(1))
@@ -141,7 +141,7 @@ class OrganizationControllerTest {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 5L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(authenticatedUser(42L, "ORGANIZATION_VIEW")))
+                        .with(authenticatedUser(42L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.list[0].id").value(10))
                 .andExpect(jsonPath("$.data.list[0].username").value("jane"))
@@ -181,7 +181,7 @@ class OrganizationControllerTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 5L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request))
-                        .with(authenticatedUser(42L, "ORGANIZATION_UPDATE")))
+                        .with(authenticatedUser(42L, "org:update")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.security.passwordMinLength").value(10))
                 .andExpect(jsonPath("$.data.project.storageLimitMb").value(20480L));

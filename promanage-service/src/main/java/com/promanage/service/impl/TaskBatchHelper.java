@@ -5,7 +5,7 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Task;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.UserMapper;
-import com.promanage.service.service.ITaskService;
+import com.promanage.service.ITaskService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

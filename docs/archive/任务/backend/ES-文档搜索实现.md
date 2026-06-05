@@ -1,3 +1,11 @@
+---
+title: "[ES] 文档搜索实现（DOC-008）"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # [ES] 文档搜索实现（DOC-008）
 
 - 模块: DOC/SEARCH

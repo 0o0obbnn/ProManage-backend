@@ -5,7 +5,7 @@ import com.promanage.common.audit.Auditable;
 import com.promanage.common.domain.Result;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.request.UserEventBatchRequest;
-import com.promanage.service.service.IUserEventService;
+import com.promanage.service.IUserEventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

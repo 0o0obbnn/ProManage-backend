@@ -1,7 +1,8 @@
 package com.promanage.api.controller;
 
 import com.promanage.common.domain.Result;
-import com.promanage.service.service.IAnalyticsService;
+import com.promanage.service.IAnalyticsService;
+import com.promanage.service.impl.ActiveMetricsScheduler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,16 @@ import java.util.Map;
 public class AnalyticsController {
 
     private final IAnalyticsService analyticsService;
+    private final ActiveMetricsScheduler activeMetricsScheduler;
+
+    @GetMapping("/analytics/active-metrics")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "获取北极星活跃度指标 (WAU/WAT)")
+    public Result<Map<String, Integer>> getActiveMetrics() {
+        // 默认组织 ID = 1L
+        Long orgId = 1L;
+        return Result.success(activeMetricsScheduler.getMetricsForOrg(orgId));
+    }
 
     @GetMapping("/analytics/dashboard")
     @PreAuthorize("isAuthenticated()")

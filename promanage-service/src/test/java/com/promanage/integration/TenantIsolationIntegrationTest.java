@@ -39,14 +39,18 @@ class TenantIsolationIntegrationTest {
         TenantContext.setTenantId(1L);
         Project p1 = new Project();
         p1.setName("Tenant 1 Project");
+        p1.setCode("T1-PROJ");
         p1.setOrganizationId(1L);
+        p1.setOwnerId(1L);
         projectService.save(p1);
 
         // Tenant 2
         TenantContext.setTenantId(2L);
         Project p2 = new Project();
         p2.setName("Tenant 2 Project");
+        p2.setCode("T2-PROJ");
         p2.setOrganizationId(2L);
+        p2.setOwnerId(1L);
         projectService.save(p2);
 
         // Verify Tenant 1 only sees their project

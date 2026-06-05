@@ -7,6 +7,10 @@ import com.promanage.api.dto.response.PendingActionsResponse.PendingItem;
 import com.promanage.api.dto.response.SubscriptionFeedResponse;
 import com.promanage.api.dto.response.WorkspaceDashboardResponse;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.entity.Organization;
+import com.promanage.common.entity.User;
+import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IProjectService;
@@ -15,21 +19,28 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Notification;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectActivity;
+import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Task;
 import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.NotificationMapper;
+import com.promanage.service.mapper.OrganizationMapper;
+import com.promanage.service.mapper.ProjectMemberMapper;
 import com.promanage.service.mapper.ProjectActivityMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.service.IDocumentAccessLogService;
-import com.promanage.service.service.ISubscriptionService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.mapper.UserMapper;
+import com.promanage.service.IDocumentAccessLogService;
+import com.promanage.service.ISubscriptionService;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,9 +48,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -58,11 +72,87 @@ public class WorkspaceController {
     private final IDocumentAccessLogService documentAccessLogService;
     private final ProjectActivityMapper projectActivityMapper;
     private final ProjectMapper projectMapper;
+    private final ProjectMemberMapper projectMemberMapper;
+    private final OrganizationMapper organizationMapper;
+    private final UserMapper userMapper;
     private final IProjectService projectService;
     private final IUserService userService;
     private final ISubscriptionService subscriptionService;
 
-    @GetMapping("/workspace/dashboard")
+    @GetMapping("/v1/workspaces")
+    @Operation(summary = "工作空间列表", description = "基于组织与项目成员关系返回当前用户可见工作空间")
+    public Result<List<Map<String, Object>>> listWorkspaces() {
+        Long userId = currentUserId();
+        return Result.success(buildWorkspaceSummaries(userId));
+    }
+
+    @GetMapping("/v1/workspaces/{workspaceId}")
+    @Operation(summary = "工作空间详情", description = "返回当前用户可见工作空间详情")
+    public Result<Map<String, Object>> workspaceDetail(@PathVariable Long workspaceId) {
+        Long userId = currentUserId();
+        return buildWorkspaceSummaries(userId).stream()
+                .filter(item -> Objects.equals(workspaceId, item.get("id")))
+                .findFirst()
+                .map(Result::success)
+                .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND, "工作空间不存在"));
+    }
+
+    @GetMapping("/v1/workspaces/personalized-cards")
+    @Operation(summary = "个性化卡片列表", description = "读取当前用户保存的卡片排序，未保存时返回角色默认配置")
+    public Result<List<Map<String, Object>>> personalizedCards(@RequestParam(required = false) String role) {
+        Long userId = currentUserId();
+        User currentUser = userMapper.selectById(userId);
+        String effectiveRole = role == null || role.isBlank() ? "ROLE_DEVELOPER" : role;
+
+        List<Map<String, Object>> cards;
+        if (currentUser == null || currentUser.getPreferences() == null || currentUser.getPreferences().isBlank()) {
+            cards = defaultCardsByRole(effectiveRole);
+        } else {
+            List<String> orderedIds = parseCardOrder(currentUser.getPreferences(), effectiveRole);
+            if (orderedIds.isEmpty()) {
+                cards = defaultCardsByRole(effectiveRole);
+            } else {
+                Map<String, Map<String, Object>> defaultCardMap = defaultCardsByRole(effectiveRole).stream()
+                        .collect(Collectors.toMap(card -> String.valueOf(card.get("id")), card -> card, (a, b) -> a, LinkedHashMap::new));
+                List<Map<String, Object>> orderedCards = new ArrayList<>();
+                for (String id : orderedIds) {
+                    Map<String, Object> card = defaultCardMap.remove(id);
+                    if (card != null) {
+                        orderedCards.add(card);
+                    }
+                }
+                orderedCards.addAll(defaultCardMap.values());
+                cards = orderedCards;
+            }
+        }
+        return Result.success(populateCardConfigs(cards, userId));
+    }
+
+    @PostMapping("/v1/workspaces/personalized-cards/order")
+    @Operation(summary = "保存个性化卡片排序", description = "将当前用户卡片顺序写入 tb_user.preferences JSON 字段")
+    public Result<Map<String, Object>> saveCardOrder(
+            @RequestBody(required = false) Map<String, Object> payload,
+            @RequestParam(required = false) String role) {
+        Long userId = currentUserId();
+        String effectiveRole = role == null || role.isBlank() ? "ROLE_DEVELOPER" : role;
+        List<String> cardIds = extractCardIds(payload);
+
+        if (cardIds.isEmpty()) {
+            return Result.success(Map.of("success", false, "message", "cardIds 不能为空"));
+        }
+
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.USER_NOT_FOUND, "用户不存在");
+        }
+
+        String updatedPreferences = mergeCardOrder(user.getPreferences(), effectiveRole, cardIds);
+        user.setPreferences(updatedPreferences);
+        userMapper.updateById(user);
+        return Result.success(Map.of("success", true));
+    }
+
+    @GetMapping("/v1/workspaces/dashboard")
     @Operation(summary = "个性化仪表盘", description = "返回当前用户的仪表盘聚合数据")
     public Result<WorkspaceDashboardResponse> dashboard() {
         Long userId = currentUserId();
@@ -97,7 +187,7 @@ public class WorkspaceController {
                 .build());
     }
 
-    @GetMapping("/workspace/pending-actions")
+    @GetMapping("/v1/workspaces/pending-actions")
     @Operation(summary = "待处理事项", description = "返回当前用户的待审批、分配任务、未读通知")
     public Result<PendingActionsResponse> pendingActions() {
         Long userId = currentUserId();
@@ -138,7 +228,7 @@ public class WorkspaceController {
                 .build());
     }
 
-    @GetMapping("/workspace/recent-documents")
+    @GetMapping("/v1/workspaces/recent-documents")
     @Operation(summary = "最近文档", description = "返回当前用户最近访问的文档（按实际访问历史排序）")
     public Result<List<Document>> recentDocuments() {
         Long userId = currentUserId();
@@ -157,7 +247,7 @@ public class WorkspaceController {
         return Result.success(docs);
     }
 
-    @GetMapping("/workspace/activity-stream")
+    @GetMapping("/v1/workspaces/activity-stream")
     @Operation(summary = "活动流", description = "返回当前用户相关的最近活动")
     public Result<List<Notification>> activityStream() {
         Long userId = currentUserId();
@@ -168,7 +258,7 @@ public class WorkspaceController {
         return Result.success(activities);
     }
 
-    @GetMapping("/workspace/my-change-requests")
+    @GetMapping("/v1/workspaces/my-change-requests")
     @Operation(summary = "我的变更请求聚合视图", description = "返回当前用户创建的或待当前用户审批的变更请求，支持分页")
     public Result<PageResult<MyChangeRequestsResponse>> myChangeRequests(
             @RequestParam(defaultValue = "1") Integer page,
@@ -256,7 +346,7 @@ public class WorkspaceController {
         return Result.success(PageResult.of(pageList, (long) total, page, pageSize));
     }
 
-    @GetMapping("/workspace/subscription-feed")
+    @GetMapping("/v1/workspaces/subscription-feed")
     @Operation(summary = "订阅内容动态流", description = "返回当前用户订阅的项目和文档的最近活动动态，最多20条。" +
             "优先使用显式关注数据；当用户没有关注记录时，回退到项目成员关系。")
     public Result<List<SubscriptionFeedResponse>> subscriptionFeed() {
@@ -318,6 +408,12 @@ public class WorkspaceController {
         return Result.success(feed);
     }
 
+    @GetMapping("/v1/feed")
+    @Operation(summary = "订阅内容动态流（兼容别名）", description = "兼容前端历史路径，转发到 /api/v1/workspaces/subscription-feed")
+    public Result<List<SubscriptionFeedResponse>> subscriptionFeedAlias() {
+        return subscriptionFeed();
+    }
+
     /**
      * Resolve project IDs where the given user is the owner.
      */
@@ -358,8 +454,52 @@ public class WorkspaceController {
 
     private Long currentUserId() {
         return SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new com.promanage.common.exception.BusinessException(
-                        com.promanage.common.domain.ResultCode.UNAUTHORIZED, "用户未登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
+    }
+
+    private List<Map<String, Object>> buildWorkspaceSummaries(Long userId) {
+        User currentUser = userMapper.selectById(userId);
+        if (currentUser == null) {
+            throw new BusinessException(ResultCode.USER_NOT_FOUND, "用户不存在");
+        }
+
+        Long organizationId = currentUser.getOrganizationId();
+        Organization organization = organizationId == null ? null : organizationMapper.selectById(organizationId);
+        List<Project> memberProjects = projectMapper.findByMemberId(userId);
+        List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
+        long membershipCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<ProjectMember>()
+                .eq(ProjectMember::getUserId, userId)
+                .eq(ProjectMember::getDeleted, false));
+
+        Set<Long> subscribedProjectIds = new LinkedHashSet<>();
+        for (Project project : memberProjects) {
+            if (project != null && project.getId() != null) {
+                subscribedProjectIds.add(project.getId());
+            }
+        }
+        for (Project project : ownedProjects) {
+            if (project != null && project.getId() != null) {
+                subscribedProjectIds.add(project.getId());
+            }
+        }
+
+        Map<String, Object> workspace = new LinkedHashMap<>();
+        workspace.put("id", organization != null ? organization.getId() : userId);
+        workspace.put("name", organization != null && organization.getName() != null
+                ? organization.getName()
+                : "个人工作空间");
+        workspace.put("code", organization != null && organization.getSlug() != null
+                ? organization.getSlug()
+                : "USER-" + userId);
+        workspace.put("description", organization != null ? organization.getDescription() : "当前用户个人工作空间");
+        workspace.put("status", "ACTIVE");
+        workspace.put("organizationId", organizationId);
+        workspace.put("projectCount", subscribedProjectIds.size());
+        workspace.put("ownedProjectCount", ownedProjects.size());
+        workspace.put("membershipCount", membershipCount);
+        workspace.put("createdAt", formatTime(currentUser.getCreateTime()));
+        workspace.put("updatedAt", formatTime(currentUser.getUpdateTime()));
+        return List.of(workspace);
     }
 
     private String formatTime(java.time.LocalDateTime time) {
@@ -385,5 +525,153 @@ public class WorkspaceController {
                         Map.Entry::getKey,
                         e -> e.getValue().getRealName() != null ? e.getValue().getRealName() : "未知用户",
                         (a, b) -> a));
+    }
+
+    @SuppressWarnings("unchecked")
+    private String mergeCardOrder(String existingPreferences, String role, List<String> cardIds) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        if (existingPreferences != null && !existingPreferences.isBlank()) {
+            try {
+                root = new com.fasterxml.jackson.databind.ObjectMapper().readValue(existingPreferences, Map.class);
+            } catch (Exception ex) {
+                log.warn("解析用户 preferences 失败，将覆盖旧值: {}", ex.getMessage());
+            }
+        }
+
+        Map<String, Object> workspacePreferences;
+        Object workspaceObj = root.get("workspace");
+        if (workspaceObj instanceof Map<?, ?> workspaceMap) {
+            workspacePreferences = new LinkedHashMap<>((Map<String, Object>) workspaceMap);
+        } else {
+            workspacePreferences = new LinkedHashMap<>();
+        }
+
+        workspacePreferences.put(role, cardIds);
+        root.put("workspace", workspacePreferences);
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(root);
+        } catch (Exception ex) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "保存个性化卡片失败");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> parseCardOrder(String preferences, String role) {
+        try {
+            Map<String, Object> root = new com.fasterxml.jackson.databind.ObjectMapper().readValue(preferences, Map.class);
+            Object workspaceObj = root.get("workspace");
+            if (!(workspaceObj instanceof Map<?, ?> workspaceMap)) {
+                return List.of();
+            }
+            Object roleObj = workspaceMap.get(role);
+            if (!(roleObj instanceof List<?> list)) {
+                return List.of();
+            }
+            return list.stream().map(String::valueOf).collect(Collectors.toList());
+        } catch (Exception ex) {
+            log.warn("解析用户 preferences 失败: {}", ex.getMessage());
+            return List.of();
+        }
+    }
+
+    private List<String> extractCardIds(Map<String, Object> payload) {
+        if (payload == null) {
+            return List.of();
+        }
+        Object value = payload.get("cardIds");
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toList());
+    }
+
+    private List<Map<String, Object>> defaultCardsByRole(String role) {
+        if ("ROLE_DEVELOPER".equals(role)) {
+            return List.of(
+                    card("dev-tasks", "待办任务", "METRIC", "DevTaskMetricCard", role, "small"),
+                    card("dev-bugs", "活跃缺陷", "METRIC", "DevBugMetricCard", role, "small"),
+                    card("dev-prs", "PR评审", "METRIC", "DevPrMetricCard", role, "small"),
+                    card("dev-defects", "缺陷与流水线", "LIST", "DevDefectPipelineCard", role, "large")
+            );
+        }
+        if ("ROLE_QA".equals(role)) {
+            return List.of(
+                    card("qa-cases", "测试用例库", "METRIC", "QaCasesCard", role, "small"),
+                    card("qa-executions", "执行历史记录", "METRIC", "QaExecutionsCard", role, "small"),
+                    card("qa-pipelines", "流水线监控", "METRIC", "QaPipelinesCard", role, "small"),
+                    card("qa-queue", "测试任务排队", "LIST", "QaQueueCard", role, "large")
+            );
+        }
+        return List.of(
+                card("pm-projects", "活跃项目", "METRIC", "PmProjectsCard", "ROLE_PROJECT_MANAGER", "small"),
+                card("pm-health", "项目健康度", "METRIC", "PmHealthCard", "ROLE_PROJECT_MANAGER", "small"),
+                card("pm-changes", "待决变更", "METRIC", "PmChangesCard", "ROLE_PROJECT_MANAGER", "small"),
+                card("pm-activities", "项目动态流", "LIST", "PmActivitiesCard", "ROLE_PROJECT_MANAGER", "large")
+        );
+    }
+
+    private Map<String, Object> card(String id, String title, String type, String componentName, String role, String size) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("title", title);
+        m.put("type", type);
+        m.put("componentName", componentName);
+        m.put("role", role);
+        m.put("size", size);
+        return m;
+    }
+
+    private List<Map<String, Object>> populateCardConfigs(List<Map<String, Object>> cards, Long userId) {
+        List<Map<String, Object>> populated = new ArrayList<>();
+        for (Map<String, Object> card : cards) {
+            Map<String, Object> cardCopy = new LinkedHashMap<>(card);
+            Map<String, Object> config = getCardConfig(String.valueOf(card.get("id")), userId);
+            if (config != null) {
+                cardCopy.put("config", config);
+            }
+            populated.add(cardCopy);
+        }
+        return populated;
+    }
+
+    private Map<String, Object> getCardConfig(String cardId, Long userId) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        if ("pm-projects".equals(cardId)) {
+            List<Project> memberProjects = projectMapper.findByMemberId(userId);
+            List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
+            Set<Long> visibleProjectIds = new java.util.HashSet<>();
+            for (Project p : memberProjects) if (p != null) visibleProjectIds.add(p.getId());
+            for (Project p : ownedProjects) if (p != null) visibleProjectIds.add(p.getId());
+
+            List<Project> projects = visibleProjectIds.isEmpty() ? List.of() : projectMapper.selectList(
+                    new LambdaQueryWrapper<Project>().in(Project::getId, visibleProjectIds).eq(Project::getDeleted, false)
+            );
+            long active = projects.stream().filter(p -> Objects.equals(p.getStatus(), 1)).count();
+            config.put("value", String.format("%02d 活跃", active));
+            config.put("desc", String.format("总项目数：%d 个", projects.size()));
+        } else if ("pm-health".equals(cardId)) {
+            List<Project> memberProjects = projectMapper.findByMemberId(userId);
+            List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
+            Set<Long> visibleProjectIds = new java.util.HashSet<>();
+            for (Project p : memberProjects) if (p != null) visibleProjectIds.add(p.getId());
+            for (Project p : ownedProjects) if (p != null) visibleProjectIds.add(p.getId());
+
+            List<Project> projects = visibleProjectIds.isEmpty() ? List.of() : projectMapper.selectList(
+                    new LambdaQueryWrapper<Project>().in(Project::getId, visibleProjectIds).eq(Project::getDeleted, false)
+            );
+            double avgProgress = projects.stream()
+                    .mapToInt(p -> p.getProgress() != null ? p.getProgress() : 0)
+                    .average()
+                    .orElse(0.0);
+            config.put("value", String.format("%d%%", (int) Math.round(avgProgress)));
+            config.put("desc", "运行状况稳定");
+        } else if ("pm-changes".equals(cardId)) {
+            long pending = changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
+                    .eq(ChangeRequest::getDeleted, false)
+                    .in(ChangeRequest::getStatus, List.of("SUBMITTED", "UNDER_REVIEW")));
+            config.put("value", String.format("%02d 待决", pending));
+            config.put("desc", "等待审批中");
+        }
+        return config.isEmpty() ? null : config;
     }
 }

@@ -6,7 +6,7 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.DocumentVersionMapper;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

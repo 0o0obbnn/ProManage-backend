@@ -1,3 +1,11 @@
+---
+title: "ProManage Backend Docs"
+category: "指南"
+scope: "shared"
+type: "guide"
+lifecycle: "active"
+authority: "shared"
+---
 # ProManage Backend Docs
 
 ## 项目开发文档目录
@@ -40,6 +48,7 @@
 | [AI-Agent架构.md](./02-architecture/AI-Agent架构.md) | AI功能设计、推荐引擎 |
 | [部署架构.md](./02-architecture/部署架构.md) | 部署方案、运维配置 |
 | [安全合规设计.md](./02-architecture/安全合规设计.md) | 安全设计、审计日志 |
+| [代码现状梳理.md](./02-architecture/代码现状梳理.md) | **代码实证现状快照**（全栈）：实际分层/域模型/状态机、设计-实现偏差、风险发现 |
 
 ### 03-database 数据库层
 
@@ -103,8 +112,9 @@
 | 最新开发计划 | [plans/NEXT_DEVELOPMENT_PLAN_*.md](./plans/) |
 | 下一版本 AI 项目管理平台任务 | [plans/NEXT_VERSION_AI_AGENT_PM_PLATFORM_TASKS_2026-05-17.md](./plans/NEXT_VERSION_AI_AGENT_PM_PLATFORM_TASKS_2026-05-17.md) |
 | PRD实现状态 | [reviews/PRD_IMPLEMENTATION_AUDIT_*.md](./reviews/) |
+| 安全·越权审查 | [reviews/安全-越权扫描.md](./reviews/安全-越权扫描.md) |
 | 部署指南 | [deployment/](./deployment/) |
 | API文档 | [04-api/openapi.yaml](./04-api/openapi.yaml) |
 
 ---
-最后更新: 2026-05-24
+最后更新: 2026-06-04

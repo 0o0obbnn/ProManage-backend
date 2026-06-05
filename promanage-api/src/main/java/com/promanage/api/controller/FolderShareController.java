@@ -3,11 +3,12 @@ package com.promanage.api.controller;
 import com.promanage.common.domain.Result;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.FolderShare;
-import com.promanage.service.service.IFolderShareService;
+import com.promanage.service.IFolderShareService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,6 +24,7 @@ public class FolderShareController {
     private final IFolderShareService folderShareService;
 
     @PostMapping("/folders/{folderId}/shares")
+    @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('ADMIN')")
     @Operation(summary = "创建文件夹分享", description = "为指定文件夹创建内部用户分享")
     public Result<FolderShare> createShare(
             @PathVariable Long folderId,
@@ -38,6 +40,7 @@ public class FolderShareController {
     }
 
     @PostMapping("/folders/{folderId}/shares/external")
+    @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('ADMIN')")
     @Operation(summary = "创建外部分享链接", description = "生成外部可访问的分享链接")
     public Result<Map<String, String>> createExternalShare(
             @PathVariable Long folderId,
@@ -52,12 +55,14 @@ public class FolderShareController {
     }
 
     @GetMapping("/folders/{folderId}/shares")
+    @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('ADMIN')")
     @Operation(summary = "查询文件夹分享列表")
     public Result<List<FolderShare>> getShares(@PathVariable Long folderId) {
         return Result.success(folderShareService.getSharesByFolder(folderId));
     }
 
     @DeleteMapping("/folders/{folderId}/shares/{shareId}")
+    @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('ADMIN')")
     @Operation(summary = "撤销分享")
     public Result<Void> revokeShare(@PathVariable Long folderId, @PathVariable Long shareId) {
         folderShareService.revokeShare(shareId);

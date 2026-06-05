@@ -1,6 +1,6 @@
 package com.promanage.service.impl;
 
-import com.promanage.service.service.impl.TestCaseServiceImpl;
+import com.promanage.service.impl.TestCaseServiceImpl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.common.exception.BusinessException;
@@ -10,8 +10,8 @@ import com.promanage.service.entity.TestExecution;
 import com.promanage.service.mapper.TestCaseMapper;
 import com.promanage.service.mapper.TestExecutionMapper;
 import com.promanage.service.IProjectService;
-import com.promanage.service.service.ITestCaseService;
-import com.promanage.service.service.impl.TestCaseImportExportHelper;
+import com.promanage.service.ITestCaseService;
+import com.promanage.service.impl.TestCaseImportExportHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -165,7 +165,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(15))
@@ -187,7 +187,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "30")
                         .param("includeExpired", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(30))
@@ -208,7 +208,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("onlyExpired", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(10))
@@ -230,7 +230,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("expiringWithinDays", "7")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -252,7 +252,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(15))
@@ -277,7 +277,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("keyword", "有效")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -300,7 +300,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("subscriptionPlan", "PRO")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(10))
@@ -316,7 +316,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                 .thenThrow(new RuntimeException("订阅已过期，无法访问"));
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 16L) // 已过期订阅的组织
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法访问"));
@@ -339,7 +339,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(put("/api/v1/organizations/{id}", 16L) // 已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法操作"));
@@ -366,7 +366,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 16L) // 已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(settingsJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法操作"));
@@ -388,7 +388,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 16L) // 续费已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(renewalJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -407,7 +407,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("pageSize", "20")
                         .param("expiringWithinDays", "7")
                         .param("forReminder", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))

@@ -21,7 +21,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/notification-rules")
+@RequestMapping("/api/v1/notifications/rules")
 @RequiredArgsConstructor
 @Tag(name = "Notification Rule Management", description = "Notification rule configuration APIs")
 public class NotificationRuleController {

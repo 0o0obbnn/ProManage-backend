@@ -1,3 +1,11 @@
+---
+title: "ProManage 前后端联调测试报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 前后端联调测试报告
 
 **测试时间**: 2025-10-04 17:21  

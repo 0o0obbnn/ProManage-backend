@@ -13,7 +13,7 @@ import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.search.DatabaseSearchBackend;
 import com.promanage.service.search.ElasticsearchSearchBackend;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.ISearchService;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;

@@ -155,7 +155,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.security.passwordMinLength").value(10));
@@ -167,7 +167,7 @@ class RoleBasedPermissionTest {
         doNothing().when(organizationService).activateOrganization(eq(1L), eq(100L));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/activate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -178,7 +178,7 @@ class RoleBasedPermissionTest {
         doNothing().when(organizationService).deactivateOrganization(eq(1L), eq(100L));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -199,7 +199,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -224,7 +224,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -236,7 +236,7 @@ class RoleBasedPermissionTest {
 
 
         mockMvc.perform(put("/api/v1/organizations/{id}/activate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -248,7 +248,7 @@ class RoleBasedPermissionTest {
 
 
         mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -269,7 +269,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -286,7 +286,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -295,7 +295,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -308,7 +308,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(organization);
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -317,7 +317,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(organization);
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -341,7 +341,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -352,7 +352,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -387,7 +387,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(settings);
 
         mockMvc.perform(get("/api/v1/organizations/{id}/settings", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -396,7 +396,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(settings);
 
         mockMvc.perform(get("/api/v1/organizations/{id}/settings", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -419,7 +419,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password"))) // 只有查看权限
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password"))) // 只有查看权限
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }

@@ -9,7 +9,7 @@ import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
 import com.promanage.service.IProjectService;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

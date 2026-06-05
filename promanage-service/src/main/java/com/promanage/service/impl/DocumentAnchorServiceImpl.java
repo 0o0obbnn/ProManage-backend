@@ -3,7 +3,7 @@ package com.promanage.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.entity.DocumentAnchor;
 import com.promanage.service.mapper.DocumentAnchorMapper;
-import com.promanage.service.service.IDocumentAnchorService;
+import com.promanage.service.IDocumentAnchorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

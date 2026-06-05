@@ -1,3 +1,8 @@
+---
+title: "项目管理系统（ProManage）产品需求文档 V2.0"
+lifecycle: "archived"
+authority: "shared"
+---
 # 项目管理系统（ProManage）产品需求文档 V2.0
 
 ## 文档信息

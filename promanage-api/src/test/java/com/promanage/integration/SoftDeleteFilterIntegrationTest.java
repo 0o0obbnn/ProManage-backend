@@ -148,7 +148,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(20))
@@ -171,7 +171,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "30")
                         .param("includeDeleted", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(30))
@@ -192,7 +192,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("onlyDeleted", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(10))
@@ -215,7 +215,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(20))
@@ -240,7 +240,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("keyword", "活跃")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -263,7 +263,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("isActive", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(15))
@@ -283,7 +283,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "50")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(20))
@@ -299,7 +299,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                 .thenThrow(new RuntimeException("组织不存在"));
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 21L) // 已删除组织的ID
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("组织不存在"));
@@ -322,7 +322,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(put("/api/v1/organizations/{id}", 21L) // 已删除组织的ID
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("组织不存在"));
@@ -336,7 +336,7 @@ class SoftDeleteFilterIntegrationTest extends PostgreSQLContainerBaseTest {
                 .when(organizationService).deleteOrganization(eq(21L), eq(1L));
 
         mockMvc.perform(delete("/api/v1/organizations/{id}", 21L) // 已删除组织的ID
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_DELETE")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:delete")).password("password")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.message").value("组织不存在"));

@@ -1,3 +1,11 @@
+---
+title: "[SECURITY] 全局异常处理器（BE-003）"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # [SECURITY] 全局异常处理器（BE-003）
 
 - 模块: SECURITY

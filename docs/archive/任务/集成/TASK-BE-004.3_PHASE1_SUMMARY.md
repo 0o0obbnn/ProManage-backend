@@ -1,3 +1,11 @@
+---
+title: "TASK-BE-004.3: 任务评论功能增强 - 阶段性开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # TASK-BE-004.3: 任务评论功能增强 - 阶段性开发总结
 
 **任务编号**: TASK-BE-004.3

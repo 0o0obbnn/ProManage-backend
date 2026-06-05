@@ -9,7 +9,7 @@ import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.HighlightField;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import com.promanage.common.result.PageResult;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.ISearchService;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;

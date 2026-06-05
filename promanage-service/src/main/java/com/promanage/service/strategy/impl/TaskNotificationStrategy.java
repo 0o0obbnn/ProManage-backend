@@ -3,7 +3,7 @@ package com.promanage.service.strategy.impl;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.Task;
 import com.promanage.service.IProjectService;
-import com.promanage.service.service.ITaskService;
+import com.promanage.service.ITaskService;
 import com.promanage.service.strategy.NotificationStrategy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

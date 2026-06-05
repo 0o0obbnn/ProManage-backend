@@ -1,3 +1,11 @@
+---
+title: "任务 8.2-8.5 实现文档"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 任务 8.2-8.5 实现文档
 
 **任务**: 文档管理页面增强  

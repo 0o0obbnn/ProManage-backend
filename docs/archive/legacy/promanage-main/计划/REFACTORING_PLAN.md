@@ -1,3 +1,8 @@
+---
+title: "Backend Refactoring: Root Cause Analysis and Optimal Solution"
+lifecycle: "archived"
+authority: "shared"
+---
 # Backend Refactoring: Root Cause Analysis and Optimal Solution
 
 ## 1. Problem Summary

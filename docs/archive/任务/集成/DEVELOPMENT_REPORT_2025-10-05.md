@@ -1,3 +1,11 @@
+---
+title: "ProManage 前端开发报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 前端开发报告
 
 **日期**: 2025-10-05  

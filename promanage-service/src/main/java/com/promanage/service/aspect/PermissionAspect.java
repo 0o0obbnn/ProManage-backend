@@ -3,7 +3,7 @@ package com.promanage.service.aspect;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.infrastructure.security.RequirePermission;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;

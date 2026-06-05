@@ -1,3 +1,11 @@
+---
+title: "TASK-FE-014 & TASK-FE-015 实施报告"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # TASK-FE-014 & TASK-FE-015 实施报告
 
 **任务**: 文档编辑器增强 + 任务甘特图优化

@@ -1,3 +1,11 @@
+---
+title: "任务2: 项目看板视图开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # 任务2: 项目看板视图开发总结
 
 ## 任务概述

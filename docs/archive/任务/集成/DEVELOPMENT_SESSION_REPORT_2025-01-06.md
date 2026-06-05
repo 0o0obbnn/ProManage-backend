@@ -1,3 +1,11 @@
+---
+title: "ProManage 开发会话报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 开发会话报告
 
 **日期**: 2025-01-06  

@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # ProManage 数据库 ER 模型
 
 ## 1. 实体关系图 (ER Diagram)

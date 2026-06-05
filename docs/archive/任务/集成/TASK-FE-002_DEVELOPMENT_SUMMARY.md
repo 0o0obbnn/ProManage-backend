@@ -1,3 +1,11 @@
+---
+title: "TASK-FE-002 开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # TASK-FE-002 开发总结
 
 ## 任务概述

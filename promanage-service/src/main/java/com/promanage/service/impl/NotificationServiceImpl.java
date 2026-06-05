@@ -22,6 +22,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -426,6 +427,24 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Notification getNotificationById(Long notificationId, Long userId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
+        if (!currentUserId.equals(userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "您只能查看自己的通知");
+        }
+        Notification notification = notificationMapper.selectById(notificationId);
+        if (notification == null || Boolean.TRUE.equals(notification.getDeleted())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "通知不存在");
+        }
+        if (!Objects.equals(notification.getUserId(), userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "此通知不属于您");
+        }
+        return notification;
+    }
+
+    @Override
     @Transactional
     public boolean deleteNotificationBatch(List<Long> notificationIds, Long userId) {
         try {
@@ -450,6 +469,24 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
             log.error("批量通知删除失败, 用户ID: {}, 错误: {}", userId, e.getMessage(), e);
             return false;
         }
+    }
+
+    @Override
+    @Transactional
+    public int clearReadNotifications(Long userId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
+        if (!currentUserId.equals(userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "您只能清理自己的通知");
+        }
+        List<Long> readIds = notificationMapper.findByUserId(userId).stream()
+                .filter(item -> Boolean.TRUE.equals(item.getIsRead()))
+                .map(Notification::getId)
+                .toList();
+        if (readIds.isEmpty()) {
+            return 0;
+        }
+        return notificationMapper.deleteNotificationBatch(readIds, userId);
     }
 
     @Override

@@ -1,3 +1,11 @@
+---
+title: "TASK-FE-014 & TASK-FE-015 完成总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # TASK-FE-014 & TASK-FE-015 完成总结
 
 **任务**: 文档编辑器增强 + 任务甘特图优化  

@@ -34,28 +34,28 @@ ALTER COLUMN tenant_id SET NOT NULL;
 -- =====================================================
 
 -- 租户隔离索引(最重要)
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_org_tenant_active 
+CREATE INDEX IF NOT EXISTS idx_org_tenant_active 
 ON organizations(tenant_id, deleted_at) 
 WHERE deleted_at IS NULL;
 
 -- 软删除过滤索引
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_org_deleted_at 
+CREATE INDEX IF NOT EXISTS idx_org_deleted_at 
 ON organizations(deleted_at) 
 WHERE deleted_at IS NOT NULL;
 
 -- slug唯一性索引(仅活跃组织)
 DROP INDEX IF EXISTS idx_org_slug;
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS idx_org_slug_unique_active 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_org_slug_unique_active 
 ON organizations(slug) 
 WHERE deleted_at IS NULL;
 
 -- 订阅查询索引
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_org_subscription_expires 
+CREATE INDEX IF NOT EXISTS idx_org_subscription_expires 
 ON organizations(subscription_expires_at, deleted_at) 
 WHERE deleted_at IS NULL AND subscription_expires_at IS NOT NULL;
 
 -- 激活状态索引
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_org_active_status 
+CREATE INDEX IF NOT EXISTS idx_org_active_status 
 ON organizations(is_active, deleted_at) 
 WHERE deleted_at IS NULL;
 

@@ -86,12 +86,4 @@ public interface IProjectService extends IService<Project> {
      * @return true表示已存在，false表示不存在
      */
     boolean checkCodeExists(String code, Long requesterId);
-
-    /**
-     * 根据项目ID列表批量查询项目
-     *
-     * @param projectIds 项目ID列表
-     * @return 项目列表
-     */
-    List<Project> listByIds(List<Long> projectIds);
 }

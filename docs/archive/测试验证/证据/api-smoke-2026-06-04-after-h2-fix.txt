@@ -1,0 +1,38 @@
+SMOKE_API_R7
+TIMESTAMP=2026-06-04 22:15:08 +0800
+BASE_URL=http://localhost:8080
+USER=admin
+
+GET    /actuator/health                                           HTTP=200 BODY={"status":"UP","groups":["liveness","readiness"],"components":{"db":{"status":"UP","details":{"database":"H2","validationQuery":"isValid()"}},"diskSpace":{"status":"UP","details":{"total":494384795648,"free":320879890432
+GET    /api/v1/auth/me                                            HTTP=200 BODY={"code":200,"message":"操作成功","data":{"id":1,"username":"admin","email":"a***@p***.com","phone":null,"realName":"系统管理员","avatar":null,"status":1,"organizationId":null,"departmentId":null,"bio":null,"department":null,"posi
+GET    /api/v1/auth/permissions                                   HTTP=200 BODY={"code":200,"message":"操作成功","data":["profile:view","profile:permissions","project:view","document:view","document:edit","task:view","change:view","test:view","system:view","org:view","role:view","policy:view","audit:vie
+GET    /api/v1/projects?page=1&pageSize=10                        HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":10,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508194,"success":true}
+GET    /api/v1/projects/1                                         HTTP=200 BODY={"code":200,"message":"操作成功","data":{"id":1,"name":"联调兼容项目-1","code":"DEMO-1","description":"本地联调降级数据","status":"ACTIVE","organizationId":0,"ownerId":1,"ownerName":"admin","startDate":null,"endDate":null,"priority":"MEDI
+GET    /api/v1/projects/1/statistics                              HTTP=400 BODY={"code":1002,"message":"项目不存在","timestamp":1780582508279,"success":false}
+GET    /api/v1/documents?page=1&pageSize=10                       HTTP=200 BODY={"code":200,"message":"操作成功","data":{"data":[],"total":0,"page":1,"pageSize":20,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508322,"success":true}
+GET    /api/v1/tasks?page=1&pageSize=10                           HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":20,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508371,"success":true}
+GET    /api/v1/change-requests?page=1&pageSize=10                 HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":10,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508415,"success":true}
+GET    /api/v1/change-requests/statistics                         HTTP=200 BODY={"code":200,"message":"操作成功","data":{"total":0,"draft":0,"underReview":0,"approved":0,"rejected":0},"timestamp":1780582508440,"success":true}
+GET    /api/v1/notifications?page=1&pageSize=10                   HTTP=200 BODY={"code":200,"message":"操作成功","data":{"records":[],"total":0,"size":10,"current":1,"pages":0},"timestamp":1780582508463,"success":true}
+GET    /api/v1/notifications/unread-count                         HTTP=200 BODY={"code":200,"message":"操作成功","data":0,"timestamp":1780582508489,"success":true}
+GET    /api/v1/notifications/settings                             HTTP=200 BODY={"code":200,"message":"操作成功","data":{"emailEnabled":true,"pushEnabled":true,"types":{"SYSTEM":true,"TASK":true,"DOCUMENT":true,"CHANGE":true,"TEST":true,"COMMENT":true,"MENTION":true,"APPROVAL":true}},"timestamp":1780582
+GET    /api/v1/notifications/rules                                HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508575,"success":false}
+GET    /api/v1/feed?page=1&pageSize=10                            HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508602,"success":false}
+GET    /api/v1/admin/roles                                        HTTP=200 BODY={"code":200,"message":"操作成功","data":[{"id":2,"roleCode":"SUPER_ADMIN","roleName":"超级管理员","description":"全局角色（前端多工作台预览）"},{"id":1,"roleCode":"ADMIN","roleName":"系统管理员","description":"系统管理角色（后端管理接口）"},{"id":3,"roleCode":"E
+GET    /api/v1/admin/policies                                     HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508648,"success":false}
+GET    /api/v1/admin/audit-logs?page=1&pageSize=10                HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508672,"success":false}
+GET    /api/v1/inbox/items?page=1&pageSize=10                     HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":10,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508697,"success":true}
+GET    /api/v1/inbox/approvals?page=1&pageSize=10                 HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":10,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582508720,"success":true}
+GET    /api/v1/dashboard/exec/portfolio                           HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508746,"success":false}
+GET    /api/v1/dashboard/dev/task-flow                            HTTP=200 BODY={"code":200,"message":"操作成功","data":{"myTasks":[],"prQueue":[],"bugList":[],"buildPipeline":[],"agentConsole":{"activeAgents":0,"suggestionsPending":0},"meta":{"partialFields":["buildPipeline","agentConsole"],"partial":t
+GET    /api/v1/dashboard/pm/feedback-aggregate                    HTTP=200 BODY={"code":200,"message":"操作成功","data":{"urgentTopics":[],"prdDrafts":[],"experimentDecisions":[],"competitorRadar":[]},"timestamp":1780582508794,"success":true}
+GET    /api/v1/dashboard/qa/lab                                   HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508816,"success":false}
+GET    /api/v1/dashboard/ext-vendor/scope                         HTTP=501 BODY={"code":501,"message":"外部供应商工作台暂未开放","timestamp":1780582508835,"success":false}
+GET    /api/v1/dashboard/ext-auditor/timeline                     HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508855,"success":false}
+GET    /api/v1/dashboard/ext-customer/health                      HTTP=501 BODY={"code":501,"message":"客户健康度工作台暂未开放","timestamp":1780582508874,"success":false}
+GET    /api/v1/workspaces                                         HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508894,"success":false}
+GET    /api/v1/workspaces/1                                       HTTP=500 BODY={"code":500,"message":"服务器内部错误","timestamp":1780582508915,"success":false}
+GET    /api/v1/workspaces/personalized-cards?role=ROLE_DEVELOPER  HTTP=200 BODY={"code":200,"message":"操作成功","data":[{"id":"dev-tasks","title":"待办任务","type":"METRIC","componentName":"DevTaskMetricCard","role":"ROLE_DEVELOPER","size":"small"},{"id":"dev-bugs","title":"活跃缺陷","type":"METRIC","component
+POST   /api/v1/workspaces/personalized-cards/order?role=ROLE_DEVELOPER HTTP=200 BODY={"code":200,"message":"操作成功","data":{"success":true},"timestamp":1780582508960,"success":true}
+GET    /api/v1/search?keyword=demo&page=1&pageSize=10             HTTP=200 BODY={"code":200,"message":"操作成功","data":{"list":[],"total":0,"page":1,"pageSize":20,"totalPages":0,"hasNext":false,"hasPrevious":false},"timestamp":1780582509003,"success":true}
+GET    /api/v1/search/suggestions?keyword=demo                    HTTP=200 BODY={"code":200,"message":"操作成功","data":[],"timestamp":1780582509024,"success":true}

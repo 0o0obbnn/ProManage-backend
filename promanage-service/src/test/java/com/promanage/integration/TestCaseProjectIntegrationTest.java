@@ -2,8 +2,8 @@ package com.promanage.integration;
 
 import com.promanage.common.entity.User;
 import com.promanage.service.entity.TestCase;
-import com.promanage.service.service.ITestCaseService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.ITestCaseService;
+import com.promanage.service.IUserService;
 import com.promanage.common.result.PageResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,13 +41,13 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户（创建者和执行者）
         User creator = new User();
         creator.setUsername("creator");
-        creator.setPassword("password123");
+        creator.setPassword("Password123!");
         creator.setEmail("creator@example.com");
         creator.setRealName("创建者");
 
         User assignee = new User();
         assignee.setUsername("assignee");
-        assignee.setPassword("password123");
+        assignee.setPassword("Password123!");
         assignee.setEmail("assignee@example.com");
         assignee.setRealName("执行者");
 
@@ -118,7 +118,7 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User creator = new User();
         creator.setUsername("creator2");
-        creator.setPassword("password123");
+        creator.setPassword("Password123!");
         creator.setEmail("creator2@example.com");
         creator.setRealName("创建者2");
 
@@ -167,7 +167,7 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User user = new User();
         user.setUsername("tester");
-        user.setPassword("password123");
+        user.setPassword("Password123!");
         user.setEmail("tester@example.com");
         user.setRealName("测试员");
 

@@ -6,7 +6,7 @@ import com.promanage.common.domain.Result;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.ContentFollow;
 import com.promanage.service.entity.Subscription;
-import com.promanage.service.service.ISubscriptionService;
+import com.promanage.service.ISubscriptionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -59,7 +59,8 @@ public class SubscriptionController {
         subscription.setAutoRenew(request.getAutoRenew());
         subscription.setStartAt(request.getStartAt());
         subscription.setEndAt(request.getEndAt());
-        return Result.success(subscriptionService.updateSubscription(id, subscription));
+        Long userId = SecurityUtils.getCurrentUserId().orElse(null);
+        return Result.success(subscriptionService.updateSubscription(id, subscription, userId));
     }
 
     @DeleteMapping("/subscriptions/{id}")

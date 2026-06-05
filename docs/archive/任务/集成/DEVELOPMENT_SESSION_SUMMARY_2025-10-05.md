@@ -1,3 +1,11 @@
+---
+title: "ProManage 开发进度总结报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 开发进度总结报告
 
 **报告日期**: 2025-10-05

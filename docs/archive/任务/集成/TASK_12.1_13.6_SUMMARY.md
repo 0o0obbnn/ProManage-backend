@@ -1,3 +1,11 @@
+---
+title: "任务 12.1-13.6 开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # 任务 12.1-13.6 开发总结
 
 **开发日期**: 2025-10-05  

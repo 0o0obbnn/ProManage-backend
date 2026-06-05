@@ -236,13 +236,13 @@ class TaskServiceImplTest {
 
         when(taskAttachmentMapper.selectById(1L)).thenReturn(attachment);
         when(taskMapper.selectById(1L)).thenReturn(task);
-        when(taskAttachmentMapper.updateById((TaskAttachment) any())).thenReturn(1);
+        when(taskAttachmentMapper.deleteById(1L)).thenReturn(1);
 
         // When
         taskService.deleteTaskAttachment(1L, 1L);
 
         // Then
-        verify(taskAttachmentMapper, times(1)).updateById((TaskAttachment) any());
+        verify(taskAttachmentMapper, times(1)).deleteById(1L);
     }
 
     @Test

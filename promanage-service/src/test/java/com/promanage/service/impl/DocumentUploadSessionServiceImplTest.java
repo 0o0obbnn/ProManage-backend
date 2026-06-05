@@ -8,7 +8,7 @@ import com.promanage.service.dto.response.UploadSessionResponse;
 import com.promanage.service.entity.DocumentUploadSession;
 import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentUploadSessionMapper;
-import com.promanage.service.service.IDocumentService;
+import com.promanage.service.IDocumentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

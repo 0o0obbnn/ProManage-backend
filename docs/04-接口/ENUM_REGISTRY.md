@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # 统一枚举注册表 (Enum Registry)
 
 本文档是 ProManage 系统枚举值的单一事实来源（Single Source of Truth, SoT）。前后端和数据库必须严格遵守此约定。

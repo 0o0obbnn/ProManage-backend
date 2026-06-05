@@ -1,3 +1,11 @@
+---
+title: "任务 3.7 和 4.3 实现文档"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 任务 3.7 和 4.3 实现文档
 
 **实现日期**: 2025-10-05  

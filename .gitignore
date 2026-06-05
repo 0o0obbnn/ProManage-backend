@@ -193,3 +193,6 @@ secrets/
 .mcp.json
 code-review/
 .omx/
+.gitnexus
+# Added by code-review-graph
+.code-review-graph/

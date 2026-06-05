@@ -1,3 +1,11 @@
+---
+title: "性能优化功能修复报告"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 性能优化功能修复报告
 
 **修复时间**: 2025-01-11

@@ -6,7 +6,7 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.request.HeartbeatEditSessionRequest;
 import com.promanage.service.dto.request.StartEditSessionRequest;
 import com.promanage.service.dto.response.EditSessionResponse;
-import com.promanage.service.service.IDocumentEditSessionService;
+import com.promanage.service.IDocumentEditSessionService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;

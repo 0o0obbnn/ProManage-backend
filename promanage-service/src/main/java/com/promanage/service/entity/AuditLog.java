@@ -45,6 +45,12 @@ public class AuditLog {
     @TableField("payload_hash")
     private String payloadHash;
 
+    @TableField("before_payload")
+    private String beforePayload;
+
+    @TableField("after_payload")
+    private String afterPayload;
+
     @TableField("result")
     private String result;
 

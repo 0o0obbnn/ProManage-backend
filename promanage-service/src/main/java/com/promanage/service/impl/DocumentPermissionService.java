@@ -4,11 +4,13 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.IProjectService;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.FolderShare;
 import com.promanage.service.entity.Project;
+import com.promanage.service.mapper.DocumentFolderMapper;
 import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.service.IFolderShareService;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IFolderShareService;
+import com.promanage.service.IPermissionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -35,17 +37,20 @@ public class DocumentPermissionService {
     private final IPermissionService permissionService;
     private final DocumentMapper documentMapper;
     private final IFolderShareService folderShareService;
+    private final DocumentFolderMapper documentFolderMapper;
 
     public DocumentPermissionService(
             IProjectService projectService,
             IPermissionService permissionService,
             @Lazy DocumentMapper documentMapper,
-            IFolderShareService folderShareService
+            IFolderShareService folderShareService,
+            DocumentFolderMapper documentFolderMapper
     ) {
         this.projectService = projectService;
         this.permissionService = permissionService;
         this.documentMapper = documentMapper;
         this.folderShareService = folderShareService;
+        this.documentFolderMapper = documentFolderMapper;
     }
 
     /**
@@ -285,6 +290,23 @@ public class DocumentPermissionService {
             return false;
         }
         return permissionService.isSuperAdmin(userId);
+    }
+
+    /**
+     * 检查用户是否可以管理文件夹的分享（系统管理员、文件夹创建者或项目管理员）
+     */
+    public boolean canManageFolderShare(Long userId, Long folderId) {
+        if (userId == null || folderId == null) {
+            return false;
+        }
+        if (hasSystemAdminPermission(userId)) {
+            return true;
+        }
+        DocumentFolder folder = documentFolderMapper.selectById(folderId);
+        if (folder == null || folder.getDeleted()) {
+            return false;
+        }
+        return userId.equals(folder.getCreatorId()) || hasProjectAdminPermission(folder.getProjectId(), userId);
     }
 
     /**

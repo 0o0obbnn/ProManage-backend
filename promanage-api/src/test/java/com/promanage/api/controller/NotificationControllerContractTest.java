@@ -6,9 +6,13 @@ import com.promanage.api.mapper.NotificationDtoMapper;
 import com.promanage.service.INotificationService;
 import com.promanage.service.entity.Notification;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -44,6 +49,20 @@ class NotificationControllerContractTest {
         mockMvc = MockMvcBuilders.standaloneSetup(notificationController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(
+                        "testUser",
+                        null,
+                        Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"))
+                );
+        authentication.setDetails(java.util.Map.of("userId", 1L));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -51,7 +70,7 @@ class NotificationControllerContractTest {
         Page<Notification> page = new Page<>(1, 10, 1);
         page.setRecords(List.of(new Notification()));
 
-        when(notificationService.getUserNotifications(isNull(), eq(1), eq(10))).thenReturn(page);
+        when(notificationService.getUserNotifications(eq(1L), eq(1), eq(10))).thenReturn(page);
         when(notificationDtoMapper.toDtoList(page.getRecords())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/notifications"))
@@ -61,7 +80,7 @@ class NotificationControllerContractTest {
 
     @Test
     void shouldMarkAllRead_whenPostNotificationsMarkAllRead() throws Exception {
-        when(notificationService.markAllAsRead(isNull())).thenReturn(true);
+        when(notificationService.markAllAsRead(eq(1L))).thenReturn(true);
 
         mockMvc.perform(post("/api/v1/notifications/mark-all-read"))
                 .andExpect(status().isOk())
@@ -81,7 +100,7 @@ class NotificationControllerContractTest {
 
     @Test
     void shouldGetPendingDigestCount_whenGetNotificationsDigestPendingCount() throws Exception {
-        when(notificationService.getPendingDigestCount(isNull())).thenReturn(5L);
+        when(notificationService.getPendingDigestCount(eq(1L))).thenReturn(5L);
 
         mockMvc.perform(get("/api/v1/notifications/digest/pending-count"))
                 .andExpect(status().isOk())

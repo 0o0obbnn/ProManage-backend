@@ -113,8 +113,13 @@ public class RedisConfig {
             )
             .disableCachingNullValues();
 
+        java.util.Map<String, RedisCacheConfiguration> cacheConfigs = new java.util.HashMap<>();
+        cacheConfigs.put("inbox-list", config.entryTtl(Duration.ofSeconds(30)));
+        cacheConfigs.put("dashboard", config.entryTtl(Duration.ofSeconds(60)));
+
         RedisCacheManager cacheManager = RedisCacheManager.builder(connectionFactory)
             .cacheDefaults(config)
+            .withInitialCacheConfigurations(cacheConfigs)
             .transactionAware()
             .build();
 

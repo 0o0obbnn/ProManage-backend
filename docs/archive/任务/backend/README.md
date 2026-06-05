@@ -1,3 +1,11 @@
+---
+title: "Database Documentation"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # Database Documentation
 
 数据库文档已归入 `docs/backend/database/`，作为后端文档的一部分使用。

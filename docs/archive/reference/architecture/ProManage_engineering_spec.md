@@ -1,3 +1,8 @@
+---
+title: "ProManage 项目工程规范文档 V1.0"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 项目工程规范文档 V1.0
 
 ## 文档信息

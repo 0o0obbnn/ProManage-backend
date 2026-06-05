@@ -3,9 +3,9 @@ package com.promanage.service.impl;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IAuthService;
-import com.promanage.service.service.IEmailService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IAuthService;
+import com.promanage.service.IEmailService;
+import com.promanage.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -183,10 +183,8 @@ public class AuthServiceImpl implements IAuthService {
                     // 邮件发送失败不影响注册
                 }
 
-                // 返回创建的用户（不包含密码）
-                User registeredUser = userService.getByUsername(username);
-                registeredUser.setPassword(null);  // 不返回密码
-                return registeredUser;
+                // 返回创建的用户
+                return userService.getByUsername(username);
 
             } finally {
                 // 释放邮箱锁

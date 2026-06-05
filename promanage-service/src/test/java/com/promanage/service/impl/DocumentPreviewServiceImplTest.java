@@ -1,8 +1,8 @@
 package com.promanage.service.impl;
 
 import com.promanage.service.entity.Document;
-import com.promanage.service.service.IDocumentPreviewService;
-import com.promanage.service.service.IDocumentPreviewService.PreviewResult;
+import com.promanage.service.IDocumentPreviewService;
+import com.promanage.service.IDocumentPreviewService.PreviewResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

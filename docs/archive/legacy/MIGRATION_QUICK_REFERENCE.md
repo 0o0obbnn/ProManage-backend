@@ -1,3 +1,8 @@
+---
+title: "Database Migrations Quick Reference"
+lifecycle: "archived"
+authority: "shared"
+---
 # Database Migrations Quick Reference
 
 ## Default Credentials

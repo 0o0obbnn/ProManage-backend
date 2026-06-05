@@ -1,3 +1,11 @@
+---
+title: "WebSocket实时推送功能实现总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # WebSocket实时推送功能实现总结
 
 **任务**: TASK-BE-007 WebSocket实时推送

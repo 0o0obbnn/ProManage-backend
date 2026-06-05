@@ -1,9 +1,9 @@
 package com.promanage.integration;
 
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IUserService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.IRoleService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.IRoleService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -41,7 +41,7 @@ class UserPermissionIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User user = new User();
         user.setUsername("permissiontestuser");
-        user.setPassword("password123");
+        user.setPassword("Password123!");
         user.setEmail("permissiontestuser@example.com");
         user.setRealName("权限测试用户");
 

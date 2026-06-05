@@ -1,3 +1,11 @@
+---
+title: "任务 8.2-8.5 最终报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # 任务 8.2-8.5 最终报告
 
 **完成日期**: 2025-10-05  

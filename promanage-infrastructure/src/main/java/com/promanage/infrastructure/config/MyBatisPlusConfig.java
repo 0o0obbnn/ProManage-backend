@@ -31,10 +31,10 @@ public class MyBatisPlusConfig {
 
     private static final List<String> TENANT_TABLES = Arrays.asList(
             "tb_project", "tb_user", "tb_role", "tb_permission",
-            "tb_user_role", "tb_role_permission", "tb_notification",
+            "tb_role_permission", "tb_notification",
             "tb_notification_rules", "tb_audit_log", "tb_license",
-            "tb_usage_snapshot", "tb_user_event", "organizations",
-            "organization_audit_logs"
+            "tb_usage_snapshot", "tb_user_event",
+            "organization_audit_logs", "tb_security_policy"
     );
 
     @Bean

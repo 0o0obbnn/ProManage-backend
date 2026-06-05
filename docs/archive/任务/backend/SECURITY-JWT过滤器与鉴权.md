@@ -1,3 +1,11 @@
+---
+title: "[SECURITY] JWT 过滤器与鉴权（BE-004/DOC-009）"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # [SECURITY] JWT 过滤器与鉴权（BE-004/DOC-009）
 
 - 模块: SECURITY

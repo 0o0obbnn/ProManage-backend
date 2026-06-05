@@ -8,7 +8,7 @@ import com.promanage.service.dto.request.UserEventBatchRequest;
 import com.promanage.service.dto.request.UserEventPayloadRequest;
 import com.promanage.service.entity.UserEvent;
 import com.promanage.service.mapper.UserEventMapper;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

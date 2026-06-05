@@ -249,4 +249,31 @@ public class ProjectController {
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         return Result.success(projectService.getProjectStats(projectId, userId));
     }
+
+    @GetMapping("/{projectId}/statistics")
+    @PreAuthorize("hasAnyAuthority('project:read','project:view')")
+    @Operation(summary = "获取项目统计数据（兼容别名）", description = "兼容前端历史路径，转发到 /stats")
+    public Result<ProjectStatsDTO> getProjectStatisticsAlias(@PathVariable Long projectId) {
+        return getProjectStats(projectId);
+    }
+
+    @PostMapping("/{projectId}/archive")
+    @PreAuthorize("hasAuthority('project:update')")
+    @Operation(summary = "归档项目", description = "将项目状态变更为归档")
+    public Result<Void> archiveProject(@PathVariable Long projectId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+        projectService.archive(projectId, userId);
+        return Result.success();
+    }
+
+    @PostMapping("/{projectId}/restore")
+    @PreAuthorize("hasAuthority('project:update')")
+    @Operation(summary = "恢复项目", description = "将归档项目恢复为活跃状态")
+    public Result<Void> restoreProject(@PathVariable Long projectId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+        projectService.unarchive(projectId, userId);
+        return Result.success();
+    }
 }

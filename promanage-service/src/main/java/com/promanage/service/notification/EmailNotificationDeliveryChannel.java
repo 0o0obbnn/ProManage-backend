@@ -1,6 +1,6 @@
 package com.promanage.service.notification;
 
-import com.promanage.service.service.IEmailService;
+import com.promanage.service.IEmailService;
 import lombok.extern.slf4j.Slf4j;
 
 /**

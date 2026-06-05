@@ -1,3 +1,11 @@
+---
+title: "文档管理功能开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # 文档管理功能开发总结
 
 ## 📅 开发日期

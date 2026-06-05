@@ -2,15 +2,21 @@
 # Run: mvn test -Pintegration-tests
 
 spring:
+  autoconfigure:
+    exclude:
+      - com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure
+
   datasource:
-    url: ${DB_URL:jdbc:postgresql://db.promanage.supabase.co:5432/postgres?sslmode=require}
+    url: ${DB_URL:jdbc:postgresql://db.xtzvxjvhvfmaghrznqli.supabase.co:5432/postgres?sslmode=require}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    type: com.zaxxer.hikari.HikariDataSource
     hikari:
       maximum-pool-size: 5
-      minimum-idle: 2
+      minimum-idle: 1
       connection-timeout: 30000
+      idle-timeout: 300000
 
   data:
     redis:
@@ -20,7 +26,7 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
-    baseline-version: 0
+    baseline-version: 1.0.25
     validate-on-migrate: true
     out-of-order: false
     clean-disabled: true

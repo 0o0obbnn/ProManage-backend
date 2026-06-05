@@ -10,10 +10,12 @@ import com.promanage.common.domain.Result;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.Task;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.entity.ChangeRequest;
+import com.promanage.service.ISearchService;
 import com.promanage.infrastructure.security.SecurityUtils;
-import com.promanage.service.service.ITaskService;
-import com.promanage.service.service.IDocumentService;
+import com.promanage.service.ITaskService;
+import com.promanage.service.IDocumentService;
+import com.promanage.service.IChangeRequestService;
 import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.domain.ResultCode;
@@ -26,8 +28,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -50,6 +55,7 @@ public class SearchController {
     private final com.promanage.service.IProjectService projectService;
     private final ITaskService taskService;
     private final IDocumentService documentService;
+    private final IChangeRequestService changeRequestService;
     private final ProjectDtoMapper projectDtoMapper;
 
     /**
@@ -249,6 +255,35 @@ public class SearchController {
         return Result.success(tasks);
     }
 
+    @GetMapping("/changes")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "变更搜索（兼容路径）")
+    public Result<Map<String, Object>> searchChanges(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam(required = false) String status) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+
+        PageResult<ChangeRequest> source = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
+        List<Map<String, Object>> list = source.getList().stream()
+                .filter(change -> normalizedKeyword.isEmpty()
+                        || (change.getTitle() != null && change.getTitle().contains(normalizedKeyword))
+                        || (change.getDescription() != null && change.getDescription().contains(normalizedKeyword)))
+                .map(change -> toChangeSearchItem(change, normalizedKeyword))
+                .collect(Collectors.toList());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("list", list);
+        data.put("total", source.getTotal());
+        data.put("page", source.getPage());
+        data.put("pageSize", source.getPageSize());
+        data.put("totalPages", source.getTotalPages());
+        return Result.success(data);
+    }
+
     /**
      * 将搜索结果转换为响应DTO
      *
@@ -308,6 +343,26 @@ public class SearchController {
             }
         }
         return null;
+    }
+
+    private Map<String, Object> toChangeSearchItem(ChangeRequest changeRequest, String keyword) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", changeRequest.getId());
+        item.put("type", "change");
+        item.put("title", changeRequest.getTitle());
+        item.put("description", changeRequest.getDescription() == null ? "变更请求" : changeRequest.getDescription());
+        item.put("url", "/changes/" + changeRequest.getId());
+        item.put("createdAt", changeRequest.getCreateTime() == null ? Instant.now().toString() : changeRequest.getCreateTime().toString());
+
+        Map<String, Object> creator = new LinkedHashMap<>();
+        creator.put("id", changeRequest.getRequesterId());
+        creator.put("name", changeRequest.getRequesterId() == null ? "unknown" : "user-" + changeRequest.getRequesterId());
+        item.put("creator", creator);
+
+        String title = changeRequest.getTitle() == null ? "" : changeRequest.getTitle();
+        String highlighted = keyword == null || keyword.isBlank() ? title : title.replace(keyword, "<mark>" + keyword + "</mark>");
+        item.put("highlight", Map.of("title", highlighted));
+        return item;
     }
     
     private PageResult<DocumentResponse> convertSearchResultToDocumentPage(PageResult<ISearchService.SearchResult> searchResults, Long userId) {

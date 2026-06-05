@@ -1,3 +1,11 @@
+---
+title: "ProManage 后端开发进度全面审查评估报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 后端开发进度全面审查评估报告
 
 **生成时间**: 2026-05-09  

@@ -5,7 +5,7 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.request.HeartbeatEditSessionRequest;
 import com.promanage.service.dto.request.StartEditSessionRequest;
 import com.promanage.service.dto.response.EditSessionResponse;
-import com.promanage.service.service.IDocumentEditSessionService;
+import com.promanage.service.IDocumentEditSessionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

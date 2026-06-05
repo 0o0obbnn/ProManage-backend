@@ -3,7 +3,7 @@ package com.promanage.api.controller;
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Subscription;
-import com.promanage.service.service.ISubscriptionService;
+import com.promanage.service.ISubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

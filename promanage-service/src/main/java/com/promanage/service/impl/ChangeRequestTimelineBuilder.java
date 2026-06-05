@@ -10,7 +10,7 @@ import com.promanage.service.entity.Comment;
 import com.promanage.service.mapper.ChangeRequestApprovalMapper;
 import com.promanage.service.mapper.ChangeRequestImpactMapper;
 import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

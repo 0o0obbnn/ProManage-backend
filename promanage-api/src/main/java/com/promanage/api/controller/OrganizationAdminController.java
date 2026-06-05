@@ -5,7 +5,7 @@ import com.promanage.common.result.PageResult;
 import com.promanage.common.entity.User;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IOrganizationService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.common.exception.BusinessException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,7 +46,7 @@ public class OrganizationAdminController {
     }
 
     @GetMapping("/{orgId}/members")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     @Operation(summary = "获取组织成员列表")
     public Result<PageResult<OrganizationMemberCompatDTO>> getOrganizationMembers(
             @PathVariable Long orgId,
@@ -97,7 +97,7 @@ public class OrganizationAdminController {
     }
 
     @PutMapping("/{orgId}/members/{userId}/status")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "修改组织成员状态")
     public Result<java.util.Map<String, Boolean>> updateOrganizationMemberStatus(
             @PathVariable Long orgId,

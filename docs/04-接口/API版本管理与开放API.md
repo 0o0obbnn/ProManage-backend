@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # ProManage API 版本管理与开放 API 策略
 
 > 编写依据：`docs/01-requirements/新增功能清单_2026-05.md` F-105  

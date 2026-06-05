@@ -17,7 +17,7 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.service.entity.Permission;
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -169,7 +169,7 @@ public class UserController {
      * @param id 用户ID
      * @return 用户详情
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @Operation(summary = "获取用户详情", description = "根据用户ID获取用户详细信息")
     @PreAuthorize("hasAuthority('user:view')")
     public Result<UserResponse> getUserById(
@@ -241,7 +241,7 @@ public class UserController {
      * @param request 更新用户请求
      * @return 更新后的用户信息
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     @Operation(summary = "更新用户信息", description = "更新用户的基本信息（不包括密码）")
     @PreAuthorize("hasAuthority('user:update')")
     public Result<UserResponse> updateUser(
@@ -288,7 +288,7 @@ public class UserController {
      * @param id 用户ID
      * @return 操作结果
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     @Operation(summary = "删除用户", description = "逻辑删除用户（不是物理删除）")
     @PreAuthorize("hasAuthority('user:delete')")
     public Result<Void> deleteUser(
@@ -396,6 +396,17 @@ public class UserController {
         userService.resetPassword(id, request.getNewPassword());
         
         log.info("用户密码修改成功, id={}", id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @Operation(summary = "重置用户密码（兼容别名）", description = "兼容旧前端调用，重置为临时密码")
+    @PreAuthorize("hasAuthority('user:reset-password')")
+    public Result<Void> resetUserPasswordAlias(
+            @Parameter(description = "用户ID", example = "1")
+            @PathVariable Long id) {
+        log.info("重置用户密码（兼容别名）, id={}", id);
+        userService.resetPassword(id, "Temp@123456");
         return Result.success();
     }
 

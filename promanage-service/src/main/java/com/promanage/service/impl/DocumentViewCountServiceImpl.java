@@ -3,7 +3,7 @@ package com.promanage.service.impl;
 import com.promanage.infrastructure.cache.CacheService;
 import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.service.IDocumentViewCountService;
+import com.promanage.service.IDocumentViewCountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;

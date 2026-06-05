@@ -1,3 +1,8 @@
+---
+title: "Security Remediation Evidence Report (2026-05-13)"
+lifecycle: "archived"
+authority: "shared"
+---
 # Security Remediation Evidence Report (2026-05-13)
 
 ## Scope

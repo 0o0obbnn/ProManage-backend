@@ -1,3 +1,11 @@
+---
+title: "ProManage前端项目修复总结"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # ProManage前端项目修复总结
 
 ## 🎯 修复概览

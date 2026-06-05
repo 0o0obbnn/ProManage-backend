@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # ProManage Phase 11-12 规划
 
 > 编写依据：`docs/00-product/项目现状评估_2026-05.md`、`docs/01-requirements/新增功能清单_2026-05.md`  

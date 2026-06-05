@@ -1,3 +1,9 @@
+---
+kind: 参考
+status: 当前
+updated: 2026-05-26
+---
+
 # ProManage AI Agent 协作规范
 
 ## Agent角色定义

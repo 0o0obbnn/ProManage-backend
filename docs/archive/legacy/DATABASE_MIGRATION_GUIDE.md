@@ -1,3 +1,8 @@
+---
+title: "数据库迁移执行指南"
+lifecycle: "archived"
+authority: "shared"
+---
 # 数据库迁移执行指南
 
 ## 📋 迁移概览

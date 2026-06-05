@@ -10,7 +10,7 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentEditSession;
 import com.promanage.service.mapper.DocumentEditSessionMapper;
 import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.service.IDocumentEditSessionService;
+import com.promanage.service.IDocumentEditSessionService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;

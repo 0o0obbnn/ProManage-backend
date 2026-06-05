@@ -1,3 +1,11 @@
+---
+title: "任务 12.1-13.6 实现文档"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 任务 12.1-13.6 实现文档
 
 **任务**: 搜索API集成 + Dashboard增强  

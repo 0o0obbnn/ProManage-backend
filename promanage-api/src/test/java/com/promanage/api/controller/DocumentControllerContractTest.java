@@ -3,17 +3,15 @@ package com.promanage.api.controller;
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
-import com.promanage.common.entity.User;
 import com.promanage.service.entity.Document;
-import com.promanage.service.entity.DocumentAttachment;
-import com.promanage.service.entity.DocumentRelation;
-import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.service.IDocumentFolderService;
-import com.promanage.service.service.IDocumentService;
-import com.promanage.service.service.IDocumentVersionService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.ITagService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IDocumentFolderService;
+import com.promanage.service.IDocumentService;
+import com.promanage.service.IDocumentVersionService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.ITagService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IAnalyticsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,7 +23,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +31,6 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,17 +48,23 @@ class DocumentControllerContractTest {
     @Mock
     private IUserService userService;
     @Mock
-    private CommentMapper commentMapper;
+    private IDocumentCommentService documentCommentService;
     @Mock
     private ITagService tagService;
     @Mock
     private IPermissionService permissionService;
+    @Mock
+    private IAnalyticsService analyticsService;
+
     @InjectMocks
-    private DocumentController documentController;
+    private DocumentActionController documentActionController;
+
+    @InjectMocks
+    private DocumentQueryController documentQueryController;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(documentController)
+        mockMvc = MockMvcBuilders.standaloneSetup(documentActionController, documentQueryController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

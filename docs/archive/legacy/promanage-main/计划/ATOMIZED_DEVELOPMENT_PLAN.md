@@ -1,3 +1,8 @@
+---
+title: "ProManage 原子化开发任务计划 - 总览"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 原子化开发任务计划 - 总览
 
 **版本**: V1.1

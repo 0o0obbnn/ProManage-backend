@@ -1,3 +1,11 @@
+---
+title: "ProManage Code Review 修复总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage Code Review 修复总结
 
 **日期:** 2025-10-01

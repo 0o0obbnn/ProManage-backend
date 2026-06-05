@@ -4,18 +4,17 @@ import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.entity.Document;
-import com.promanage.service.entity.DocumentAnchor;
-import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.service.IDocumentAnchorService;
-import com.promanage.service.service.IDocumentAttachmentService;
-import com.promanage.service.service.IDocumentFolderService;
-import com.promanage.service.service.IDocumentPreviewService;
-import com.promanage.service.service.IDocumentRelationService;
-import com.promanage.service.service.IDocumentService;
-import com.promanage.service.service.IDocumentVersionService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.ITagService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IDocumentAttachmentService;
+import com.promanage.service.IDocumentFolderService;
+import com.promanage.service.IDocumentPreviewService;
+import com.promanage.service.IDocumentRelationService;
+import com.promanage.service.IDocumentService;
+import com.promanage.service.IDocumentVersionService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.ITagService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IAnalyticsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,8 +28,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.Collections;
 import java.util.List;
@@ -54,7 +53,7 @@ class DocumentControllerTest {
     @Mock
     private IUserService userService;
     @Mock
-    private CommentMapper commentMapper;
+    private IDocumentCommentService documentCommentService;
     @Mock
     private IDocumentAttachmentService documentAttachmentService;
     @Mock
@@ -65,14 +64,20 @@ class DocumentControllerTest {
     private IDocumentVersionService documentVersionService;
     @Mock
     private IPermissionService permissionService;
+    @Mock
+    private IAnalyticsService analyticsService;
+
     @InjectMocks
-    private DocumentController documentController;
+    private DocumentActionController documentActionController;
+
+    @InjectMocks
+    private DocumentQueryController documentQueryController;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(documentController)
+        mockMvc = MockMvcBuilders.standaloneSetup(documentActionController, documentQueryController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

@@ -36,7 +36,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.cache.CacheManager;
 import com.promanage.common.config.UserProperties;
-import com.promanage.service.service.IPasswordService;
+import com.promanage.service.IPasswordService;
 import com.promanage.service.ILicenseService;
 
 /**
@@ -71,7 +71,7 @@ class UserServiceImplTest {
     private ILicenseService licenseService;
 
     @Mock
-    private com.promanage.service.service.IPermissionService permissionService;
+    private com.promanage.service.IPermissionService permissionService;
 
     @InjectMocks
     private UserServiceImpl userService;

@@ -1,8 +1,8 @@
 package com.promanage.service.impl;
 
 import com.promanage.service.entity.Tag;
-import com.promanage.service.service.IDocumentTagService;
-import com.promanage.service.service.ITagService;
+import com.promanage.service.IDocumentTagService;
+import com.promanage.service.ITagService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;

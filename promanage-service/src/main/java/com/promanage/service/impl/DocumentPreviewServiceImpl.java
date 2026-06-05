@@ -5,7 +5,7 @@ import com.promanage.service.preview.DocumentPreviewRenderer;
 import com.promanage.service.preview.PdfPreviewRenderer;
 import com.promanage.service.preview.TextPreviewRenderer;
 import com.promanage.service.preview.UnsupportedPreviewRenderer;
-import com.promanage.service.service.IDocumentPreviewService;
+import com.promanage.service.IDocumentPreviewService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

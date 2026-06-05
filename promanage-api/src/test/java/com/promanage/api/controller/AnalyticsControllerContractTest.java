@@ -1,7 +1,7 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
-import com.promanage.service.service.IAnalyticsService;
+import com.promanage.service.IAnalyticsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

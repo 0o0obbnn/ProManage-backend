@@ -5,7 +5,7 @@ import com.promanage.service.dto.SearchResultDTO;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.ISearchService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;

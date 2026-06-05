@@ -1,6 +1,7 @@
 package com.promanage.common.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -30,6 +31,7 @@ public class User extends BaseEntity {
     /**
      * 密码（加密后）
      */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Schema(description = "密码", example = "encrypted_password")
     private String password;
 
@@ -81,6 +83,12 @@ public class User extends BaseEntity {
      */
     @Schema(description = "职位", example = "系统管理员")
     private String position;
+
+    /**
+     * 用户偏好设置（JSON）
+     */
+    @Schema(description = "用户偏好设置(JSON)", example = "{\"workspace\":{\"ROLE_DEVELOPER\":[\"dev-tasks\"]}}")
+    private String preferences;
 
     /**
      * 最后登录时间

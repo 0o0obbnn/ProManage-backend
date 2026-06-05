@@ -1,3 +1,11 @@
+---
+title: "ProManage Database Design Documentation"
+category: "任务"
+scope: "backend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "backend"
+---
 # ProManage Database Design Documentation
 
 ## Overview

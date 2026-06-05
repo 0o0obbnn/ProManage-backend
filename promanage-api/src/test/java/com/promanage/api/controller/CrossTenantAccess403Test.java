@@ -130,7 +130,7 @@ class CrossTenantAccess403Test {
                 .thenThrow(new RuntimeException("无权访问"));
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 2L) // 访问组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
@@ -147,7 +147,7 @@ class CrossTenantAccess403Test {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 2L) // 获取组织B的成员
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -187,7 +187,7 @@ class CrossTenantAccess403Test {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 2L) // 更新组织B设置
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(settingsJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -201,7 +201,7 @@ class CrossTenantAccess403Test {
                 .when(organizationService).deactivateOrganization(eq(2L), eq(100L));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 2L) // 停用组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -215,7 +215,7 @@ class CrossTenantAccess403Test {
                 .when(organizationService).activateOrganization(eq(2L), eq(100L));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/activate", 2L) // 激活组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -238,7 +238,7 @@ class CrossTenantAccess403Test {
         mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 2L) // 更新组织B订阅
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -252,7 +252,7 @@ class CrossTenantAccess403Test {
                 .when(organizationService).deleteOrganization(eq(2L), eq(100L));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/delete", 2L) // 删除组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_DELETE"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:delete"))
                                 .password("password"))) // 用户属于组织A
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
@@ -269,7 +269,7 @@ class CrossTenantAccess403Test {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 2L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW"))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
                                 .password("password")))
                 .andExpect(status().isForbidden());
     }

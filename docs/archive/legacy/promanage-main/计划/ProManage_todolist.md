@@ -1,3 +1,8 @@
+---
+title: "ProManage 项目原子化任务拆分与开发排期"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 项目原子化任务拆分与开发排期
 
 ## 一、项目概览

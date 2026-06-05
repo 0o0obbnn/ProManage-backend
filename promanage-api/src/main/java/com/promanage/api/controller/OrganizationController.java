@@ -57,7 +57,7 @@ public class OrganizationController {
      */
     @GetMapping
     @Operation(summary = "获取组织列表", description = "分页获取组织列表，支持搜索和状态筛选")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<PageResult<OrganizationDTO>> listOrganizations(
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") Integer pageSize,
@@ -98,7 +98,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}")
     @Operation(summary = "获取组织详情", description = "根据ID获取组织详细信息")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<OrganizationDTO> getOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
 
@@ -120,7 +120,7 @@ public class OrganizationController {
      */
     @PostMapping
     @Operation(summary = "创建组织", description = "创建新的组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_CREATE')")
+    @PreAuthorize("hasAuthority('org:create')")
     public Result<OrganizationDTO> createOrganization(
             @Parameter(description = "组织信息") @Valid @RequestBody CreateOrganizationRequestDTO request) {
         
@@ -145,7 +145,7 @@ public class OrganizationController {
      */
     @PutMapping("/{id}")
     @Operation(summary = "更新组织", description = "更新组织信息")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<OrganizationDTO> updateOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
             @Parameter(description = "组织信息") @Valid @RequestBody UpdateOrganizationRequestDTO request) {
@@ -174,7 +174,7 @@ public class OrganizationController {
      */
     @DeleteMapping("/{id}")
     @Operation(summary = "删除组织", description = "删除指定组织（逻辑删除）")
-    @PreAuthorize("hasAuthority('ORGANIZATION_DELETE')")
+    @PreAuthorize("hasAuthority('org:delete')")
     public Result<Void> deleteOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
         
@@ -192,7 +192,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/members")
     @Operation(summary = "获取组织成员", description = "获取指定组织的成员列表")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<PageResult<OrganizationMemberDTO>> getOrganizationMembers(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
@@ -215,7 +215,7 @@ public class OrganizationController {
      */
     @PostMapping("/{id}/activate")
     @Operation(summary = "激活组织", description = "激活指定组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<Void> activateOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
         
@@ -233,7 +233,7 @@ public class OrganizationController {
      */
     @PostMapping("/{id}/deactivate")
     @Operation(summary = "停用组织", description = "停用指定组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<Void> deactivateOrganization(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
 
@@ -252,7 +252,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/settings")
     @Operation(summary = "获取组织设置", description = "获取指定组织的配置设置")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<OrganizationSettingsDTO> getOrganizationSettings(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
 
@@ -273,7 +273,7 @@ public class OrganizationController {
      */
     @PutMapping("/{id}/settings")
     @Operation(summary = "更新组织设置", description = "更新指定组织的配置设置")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<OrganizationSettingsDTO> updateOrganizationSettings(
             @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
             @Parameter(description = "组织设置") @Valid @RequestBody OrganizationSettingsDTO settings) {

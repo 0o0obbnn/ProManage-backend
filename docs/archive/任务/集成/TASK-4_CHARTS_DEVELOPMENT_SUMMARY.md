@@ -1,3 +1,11 @@
+---
+title: "任务4: 项目统计图表开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # 任务4: 项目统计图表开发总结
 
 ## 任务概述

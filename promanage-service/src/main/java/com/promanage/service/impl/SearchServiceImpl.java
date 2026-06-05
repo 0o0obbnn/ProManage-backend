@@ -9,7 +9,7 @@ import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.search.DatabaseSearchBackend;
 import com.promanage.service.search.ElasticsearchSearchBackend;
 import com.promanage.service.search.SearchBackend;
-import com.promanage.service.service.ISearchService;
+import com.promanage.service.ISearchService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;

@@ -1,3 +1,8 @@
+---
+title: "ProManage 项目全面修复与验证计划"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 项目全面修复与验证计划
 
 **生成时间**: 2026-05-09

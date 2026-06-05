@@ -1,3 +1,11 @@
+---
+title: "TASK-BE-005: 变更请求API增强开发总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # TASK-BE-005: 变更请求API增强开发总结
 
 **任务编号**: TASK-BE-005

@@ -3,7 +3,7 @@ package com.promanage.service.impl;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.dto.PasswordStrengthResponse;
-import com.promanage.service.service.IPasswordService;
+import com.promanage.service.IPasswordService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

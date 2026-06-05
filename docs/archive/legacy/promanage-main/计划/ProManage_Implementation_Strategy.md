@@ -1,3 +1,8 @@
+---
+title: "ProManage 技术实施策略文档"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 技术实施策略文档
 
 ## 文档信息

@@ -3,7 +3,7 @@ package com.promanage.api.controller;
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.service.dto.request.StartUploadSessionRequest;
 import com.promanage.service.dto.response.UploadSessionResponse;
-import com.promanage.service.service.IDocumentUploadSessionService;
+import com.promanage.service.IDocumentUploadSessionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

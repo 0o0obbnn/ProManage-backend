@@ -63,9 +63,19 @@ public interface INotificationService {
     boolean deleteNotification(Long notificationId, Long userId);
 
     /**
+     * 获取通知详情
+     */
+    Notification getNotificationById(Long notificationId, Long userId);
+
+    /**
      * 批量删除通知
      */
     boolean deleteNotificationBatch(List<Long> notificationIds, Long userId);
+
+    /**
+     * 清空已读通知
+     */
+    int clearReadNotifications(Long userId);
 
     /**
      * 根据类型获取通知

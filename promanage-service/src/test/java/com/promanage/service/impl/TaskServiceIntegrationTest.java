@@ -6,7 +6,7 @@ import com.promanage.service.entity.*;
 import com.promanage.service.mapper.TaskActivityMapper;
 import com.promanage.service.mapper.TaskAttachmentMapper;
 import com.promanage.service.mapper.TaskCheckItemMapper;
-import com.promanage.service.service.ITaskService;
+import com.promanage.service.ITaskService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,11 +19,16 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("integration")
-@Transactional
+import com.promanage.integration.BaseIntegrationTest;
+import com.promanage.infrastructure.tenant.TenantContext;
+
 @EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
-class TaskServiceIntegrationTest {
+class TaskServiceIntegrationTest extends BaseIntegrationTest {
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUpTaskTest() {
+        TenantContext.setTenantId(1L);
+    }
 
     @Autowired
     private ITaskService taskService;
@@ -104,8 +109,7 @@ class TaskServiceIntegrationTest {
 
         // Verify in database
         TaskAttachment savedAttachment = taskAttachmentMapper.selectById(attachmentId);
-        assertNotNull(savedAttachment);
-        assertTrue(savedAttachment.getDeleted());
+        assertNull(savedAttachment);
     }
 
     @Test

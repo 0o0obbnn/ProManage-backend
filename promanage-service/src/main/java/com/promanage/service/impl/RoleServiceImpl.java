@@ -13,7 +13,7 @@ import com.promanage.service.entity.RolePermission;
 import com.promanage.service.mapper.PermissionMapper;
 import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.RolePermissionMapper;
-import com.promanage.service.service.IRoleService;
+import com.promanage.service.IRoleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;

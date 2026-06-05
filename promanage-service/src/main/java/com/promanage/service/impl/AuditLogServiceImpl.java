@@ -2,7 +2,7 @@ package com.promanage.service.impl;
 
 import com.promanage.service.entity.AuditLog;
 import com.promanage.service.mapper.AuditLogMapper;
-import com.promanage.service.service.IAuditLogService;
+import com.promanage.service.IAuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

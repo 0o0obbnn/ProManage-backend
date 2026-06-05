@@ -1,3 +1,11 @@
+---
+title: "ProManage SQL文件清理总结报告"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage SQL文件清理总结报告
 
 ## 📊 执行摘要

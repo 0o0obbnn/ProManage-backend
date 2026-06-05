@@ -1,3 +1,11 @@
+---
+title: "ProManage 设计问题修复总结"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 设计问题修复总结
 
 ## 修复完成情况

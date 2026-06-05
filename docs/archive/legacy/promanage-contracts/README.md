@@ -1,3 +1,8 @@
+---
+title: "README"
+lifecycle: "archived"
+authority: "shared"
+---
 Imported from the old `promanage-contracts` repository.
 
 - 原 `openapi.yaml` 与当前 [api/ProManage_API_Specification.yaml](/Users/liuyibin/project/promanage-backend/docs/api/ProManage_API_Specification.yaml) 内容相同，重复副本已删除。

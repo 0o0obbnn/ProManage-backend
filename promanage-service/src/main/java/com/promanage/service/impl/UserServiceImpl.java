@@ -16,9 +16,9 @@ import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.UserRoleMapper;
 import com.promanage.service.ILicenseService;
-import com.promanage.service.service.IPasswordService;
-import com.promanage.service.service.IUserService;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPasswordService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IPermissionService;
 import com.promanage.infrastructure.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -644,7 +644,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         log.info("为用户添加角色, userId={}, roleId={}", userId, roleId);
 
         // 检查用户是否存在
-        getById(userId);
+        getByIdWithoutPermissionCheck(userId);
 
         // 验证角色是否存在
         Role role = roleMapper.selectById(roleId);

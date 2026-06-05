@@ -1,3 +1,11 @@
+---
+title: "ProManage 前端安全修复报告"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # ProManage 前端安全修复报告
 
 **修复时间**: 2025-01-11

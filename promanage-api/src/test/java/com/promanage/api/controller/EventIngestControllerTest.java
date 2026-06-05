@@ -5,7 +5,7 @@ import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.request.UserEventBatchRequest;
 import com.promanage.service.dto.request.UserEventPayloadRequest;
-import com.promanage.service.service.IUserEventService;
+import com.promanage.service.IUserEventService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

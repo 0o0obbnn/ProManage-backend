@@ -36,7 +36,7 @@ public class LicenseController {
     private final ILicenseService licenseService;
 
     @GetMapping("/organizations/{organizationId}")
-    @PreAuthorize("hasAnyAuthority('ORGANIZATION_VIEW','org:view')")
+    @PreAuthorize("hasAuthority('org:view')")
     @Operation(summary = "获取组织许可证概览")
     public Result<LicenseOverviewResponse> getOverview(
             @Parameter(description = "组织ID") @PathVariable Long organizationId) {
@@ -44,7 +44,7 @@ public class LicenseController {
     }
 
     @PostMapping("/organizations/{organizationId}/activate")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动激活许可证")
     public Result<License> activate(
             @Parameter(description = "组织ID") @PathVariable Long organizationId,
@@ -55,7 +55,7 @@ public class LicenseController {
     }
 
     @PostMapping("/organizations/{organizationId}/renew")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动续期许可证")
     public Result<License> renew(
             @Parameter(description = "组织ID") @PathVariable Long organizationId,
@@ -66,7 +66,7 @@ public class LicenseController {
     }
 
     @PostMapping("/organizations/{organizationId}/revoke")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动收回许可证")
     public Result<License> revoke(
             @Parameter(description = "组织ID") @PathVariable Long organizationId) {

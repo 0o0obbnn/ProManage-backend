@@ -159,7 +159,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations")
                             .param("page", "1")
                             .param("pageSize", "20")
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.total").value(1000))
@@ -213,7 +213,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                             .param("page", "1")
                             .param("pageSize", "20")
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.total").value(500))
@@ -267,7 +267,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     mockMvc.perform(get("/api/v1/organizations")
                                     .param("page", "1")
                                     .param("pageSize", "20")
-                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                             .andExpect(status().isOk())
                             .andExpect(jsonPath("$.code").value(200));
                     
@@ -331,7 +331,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                                     .param("page", "1")
                                     .param("pageSize", "20")
-                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                             .andExpect(status().isOk())
                             .andExpect(jsonPath("$.code").value(200));
                     
@@ -392,7 +392,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations")
                             .param("page", "1")
                             .param("pageSize", String.valueOf(pageSize))
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.pageSize").value(pageSize));
@@ -432,7 +432,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                         .param("keyword", "测试")
                         .param("isActive", "true")
                         .param("subscriptionPlan", "PRO")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
         

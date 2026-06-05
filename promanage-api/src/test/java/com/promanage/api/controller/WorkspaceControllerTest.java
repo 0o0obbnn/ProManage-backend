@@ -16,9 +16,9 @@ import com.promanage.service.mapper.NotificationMapper;
 import com.promanage.service.mapper.ProjectActivityMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.service.IDocumentAccessLogService;
-import com.promanage.service.service.ISubscriptionService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IDocumentAccessLogService;
+import com.promanage.service.ISubscriptionService;
+import com.promanage.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -41,6 +41,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,10 +86,20 @@ class WorkspaceControllerTest {
                 .build();
     }
 
+    @Test
+    @DisplayName("旧路径 /api/workspace/* 已废弃并返回 404")
+    void oldWorkspacePathShouldReturn404() throws Exception {
+        mockMvc.perform(get("/api/workspace/dashboard"))
+                .andExpect(result -> {
+                    int httpStatus = result.getResponse().getStatus();
+                    assertTrue(httpStatus != 200);
+                });
+    }
+
     // ========== dashboard tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/dashboard")
+    @DisplayName("GET /api/v1/workspaces/dashboard")
     class DashboardTests {
 
         @Test
@@ -108,7 +119,7 @@ class WorkspaceControllerTest {
                 when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
                 when(documentMapper.selectCount(any())).thenReturn(0L);
 
-                mockMvc.perform(get("/api/workspace/dashboard"))
+                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.pendingApprovalCount").value(1));
@@ -127,7 +138,7 @@ class WorkspaceControllerTest {
                 when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
                 when(documentMapper.selectCount(any())).thenReturn(0L);
 
-                mockMvc.perform(get("/api/workspace/dashboard"))
+                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.pendingApprovalCount").value(0));
             }
@@ -145,7 +156,7 @@ class WorkspaceControllerTest {
                 when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(3);
                 when(documentMapper.selectCount(any())).thenReturn(2L);
 
-                mockMvc.perform(get("/api/workspace/dashboard"))
+                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.pendingTaskCount").value(5))
                         .andExpect(jsonPath("$.data.unreadNotificationCount").value(3))
@@ -168,7 +179,7 @@ class WorkspaceControllerTest {
                 when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
                 when(documentMapper.selectCount(any())).thenReturn(0L);
 
-                mockMvc.perform(get("/api/workspace/dashboard"))
+                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.subscribedProjectCount").value(2));
             }
@@ -180,7 +191,7 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
 
-                mockMvc.perform(get("/api/workspace/dashboard"))
+                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(result -> {
                             int httpStatus = result.getResponse().getStatus();
                             String body = result.getResponse().getContentAsString();
@@ -195,7 +206,7 @@ class WorkspaceControllerTest {
     // ========== pending-actions tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/pending-actions")
+    @DisplayName("GET /api/v1/workspaces/pending-actions")
     class PendingActionsTests {
 
         @Test
@@ -212,7 +223,7 @@ class WorkspaceControllerTest {
                 when(taskMapper.selectList(any())).thenReturn(List.of());
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/pending-actions"))
+                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.pendingApprovals.length()").value(1))
@@ -231,7 +242,7 @@ class WorkspaceControllerTest {
                 when(taskMapper.selectList(any())).thenReturn(List.of());
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/pending-actions"))
+                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.pendingApprovals").isEmpty());
             }
@@ -249,7 +260,7 @@ class WorkspaceControllerTest {
                 when(taskMapper.selectList(any())).thenReturn(List.of(myTask));
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/pending-actions"))
+                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.assignedTasks.length()").value(1))
                         .andExpect(jsonPath("$.data.assignedTasks[0].title").value("My Task"));
@@ -268,7 +279,7 @@ class WorkspaceControllerTest {
                 when(taskMapper.selectList(any())).thenReturn(List.of());
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(unread));
 
-                mockMvc.perform(get("/api/workspace/pending-actions"))
+                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.unreadNotifications.length()").value(1))
                         .andExpect(jsonPath("$.data.unreadNotifications[0].title").value("Task assigned"));
@@ -288,7 +299,7 @@ class WorkspaceControllerTest {
                 when(taskMapper.selectList(any())).thenReturn(List.of());
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(read, unread));
 
-                mockMvc.perform(get("/api/workspace/pending-actions"))
+                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.unreadNotifications.length()").value(1))
                         .andExpect(jsonPath("$.data.unreadNotifications[0].title").value("Unread notification"));
@@ -299,7 +310,7 @@ class WorkspaceControllerTest {
     // ========== activity-stream tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/activity-stream")
+    @DisplayName("GET /api/v1/workspaces/activity-stream")
     class ActivityStreamTests {
 
         @Test
@@ -313,7 +324,7 @@ class WorkspaceControllerTest {
 
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(n1, n2));
 
-                mockMvc.perform(get("/api/workspace/activity-stream"))
+                mockMvc.perform(get("/api/v1/workspaces/activity-stream"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.length()").value(2));
@@ -328,7 +339,7 @@ class WorkspaceControllerTest {
 
                 when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/activity-stream"))
+                mockMvc.perform(get("/api/v1/workspaces/activity-stream"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data").isEmpty());
             }
@@ -338,7 +349,7 @@ class WorkspaceControllerTest {
     // ========== my-change-requests tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/my-change-requests")
+    @DisplayName("GET /api/v1/workspaces/my-change-requests")
     class MyChangeRequestsTests {
 
         @Test
@@ -353,7 +364,7 @@ class WorkspaceControllerTest {
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
                 when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "Project A")));
 
-                mockMvc.perform(get("/api/workspace/my-change-requests"))
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.list").isArray())
@@ -383,7 +394,7 @@ class WorkspaceControllerTest {
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
                 when(projectService.listByIds(List.of(10L))).thenReturn(List.of(ownedProject));
 
-                mockMvc.perform(get("/api/workspace/my-change-requests"))
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.list.length()").value(2))
@@ -403,7 +414,7 @@ class WorkspaceControllerTest {
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
                 when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "P")));
 
-                mockMvc.perform(get("/api/workspace/my-change-requests"))
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.list.length()").value(1))
                         .andExpect(jsonPath("$.data.list[0].relation").value("CREATED"));
@@ -422,7 +433,7 @@ class WorkspaceControllerTest {
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
                 when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "P")));
 
-                mockMvc.perform(get("/api/workspace/my-change-requests")
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests")
                                 .param("page", "1")
                                 .param("pageSize", "10"))
                         .andExpect(status().isOk())
@@ -437,7 +448,7 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
 
-                mockMvc.perform(get("/api/workspace/my-change-requests"))
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(result -> {
                             int httpStatus = result.getResponse().getStatus();
                             String body = result.getResponse().getContentAsString();
@@ -457,7 +468,7 @@ class WorkspaceControllerTest {
                 when(changeRequestMapper.selectList(any())).thenReturn(List.of());
                 when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/my-change-requests"))
+                mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.list").isEmpty())
@@ -469,7 +480,7 @@ class WorkspaceControllerTest {
     // ========== subscription-feed tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/subscription-feed")
+    @DisplayName("GET /api/v1/workspaces/subscription-feed")
     class SubscriptionFeedTests {
 
         @Test
@@ -492,7 +503,7 @@ class WorkspaceControllerTest {
                 actor.setRealName("Test User");
                 when(userService.getByIds(List.of(CURRENT_USER_ID))).thenReturn(Map.of(CURRENT_USER_ID, actor));
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data").isArray())
@@ -528,7 +539,7 @@ class WorkspaceControllerTest {
                 actor.setRealName("Other User");
                 when(userService.getByIds(List.of(OTHER_USER_ID))).thenReturn(Map.of(OTHER_USER_ID, actor));
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].targetName").value("Member Project"));
@@ -548,7 +559,7 @@ class WorkspaceControllerTest {
                         .thenReturn(List.of());
                 when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data").isEmpty());
@@ -561,7 +572,7 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(result -> {
                             int httpStatus = result.getResponse().getStatus();
                             String body = result.getResponse().getContentAsString();
@@ -582,7 +593,7 @@ class WorkspaceControllerTest {
                         .thenReturn(List.of(10L));
                 when(projectActivityMapper.selectList(any())).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data").isEmpty());
@@ -609,7 +620,7 @@ class WorkspaceControllerTest {
                 actor.setRealName("Other User");
                 when(userService.getByIds(List.of(OTHER_USER_ID))).thenReturn(Map.of(OTHER_USER_ID, actor));
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].targetName").value("Followed"));
@@ -627,7 +638,7 @@ class WorkspaceControllerTest {
                         .thenReturn(List.of());
                 when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
 
-                mockMvc.perform(get("/api/workspace/subscription-feed"))
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data").isEmpty());
             }
@@ -637,7 +648,7 @@ class WorkspaceControllerTest {
     // ========== recent-documents tests ==========
 
     @Nested
-    @DisplayName("GET /api/workspace/recent-documents")
+    @DisplayName("GET /api/v1/workspaces/recent-documents")
     class RecentDocumentsTests {
 
         @Test
@@ -655,7 +666,7 @@ class WorkspaceControllerTest {
                 when(documentAccessLogService.getRecentAccessedDocuments(CURRENT_USER_ID, 10))
                         .thenReturn(List.of(doc));
 
-                mockMvc.perform(get("/api/workspace/recent-documents"))
+                mockMvc.perform(get("/api/v1/workspaces/recent-documents"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.length()").value(1))
@@ -680,7 +691,7 @@ class WorkspaceControllerTest {
                         .thenReturn(List.of());
                 when(documentMapper.selectList(any())).thenReturn(List.of(doc));
 
-                mockMvc.perform(get("/api/workspace/recent-documents"))
+                mockMvc.perform(get("/api/v1/workspaces/recent-documents"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].title").value("My Doc"));

@@ -9,14 +9,15 @@ import com.promanage.api.dto.response.ChangeRequestApprovalResponse;
 import com.promanage.service.dto.ChangeRequestTimelineResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
+import com.promanage.common.enums.ChangeRequestStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestImpact;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IChangeRequestService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IChangeRequestService;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,7 +26,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -264,6 +267,79 @@ public class ChangeRequestController {
 
         log.info("更新变更请求成功, changeRequestId={}", changeRequestId);
         return Result.success(response);
+    }
+
+    @GetMapping("/change-requests")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "全局变更列表（兼容路径）")
+    public Result<PageResult<ChangeRequestResponse>> getChangeRequestsByCurrentUser(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(required = false) String status) {
+
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+
+        PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
+        List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
+                .map(this::convertToChangeRequestResponse)
+                .collect(Collectors.toList());
+
+        PageResult<ChangeRequestResponse> response = PageResult.of(
+                changeRequestResponses,
+                changeRequestPage.getTotal(),
+                changeRequestPage.getPage(),
+                changeRequestPage.getPageSize()
+        );
+        return Result.success(response);
+    }
+
+    @GetMapping("/change-requests/statistics")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "变更统计（兼容路径）")
+    public Result<Map<String, Object>> getChangeRequestStatistics(
+            @RequestParam(required = false) Long projectId) {
+        if (projectId != null) {
+            IChangeRequestService.ChangeRequestStatistics stats = changeRequestService.getChangeRequestStatistics(projectId);
+            return Result.success(toCompatibleStats(stats));
+        }
+
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, 1, 500, null);
+        List<ChangeRequest> list = changeRequestPage.getList();
+        int draft = (int) list.stream().filter(change -> "DRAFT".equals(change.getStatus())).count();
+        int underReview = (int) list.stream().filter(change -> "UNDER_REVIEW".equals(change.getStatus())).count();
+        int approved = (int) list.stream().filter(change -> "APPROVED".equals(change.getStatus())).count();
+        int rejected = (int) list.stream().filter(change -> "REJECTED".equals(change.getStatus())).count();
+
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("total", list.size());
+        stats.put("draft", draft);
+        stats.put("underReview", underReview);
+        stats.put("approved", approved);
+        stats.put("rejected", rejected);
+        return Result.success(stats);
+    }
+
+    @PostMapping("/change-requests/{changeRequestId}/implement")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "变更实施（兼容路径）")
+    public Result<Map<String, Object>> implementChangeRequest(@PathVariable Long changeRequestId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        changeRequestService.implementChangeRequest(changeRequestId, userId);
+        return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.IMPLEMENTED.getCode()));
+    }
+
+    @PostMapping("/change-requests/{changeRequestId}/complete")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "变更完成（兼容路径）")
+    public Result<Map<String, Object>> completeChangeRequest(@PathVariable Long changeRequestId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        changeRequestService.closeChangeRequest(changeRequestId, userId);
+        return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.CLOSED.getCode()));
     }
 
     /**
@@ -552,5 +628,15 @@ public class ChangeRequestController {
                 .createTime(approval.getCreateTime())
                 .updateTime(approval.getUpdateTime())
                 .build();
+    }
+
+    private Map<String, Object> toCompatibleStats(IChangeRequestService.ChangeRequestStatistics source) {
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("total", source.getTotalCount());
+        stats.put("draft", source.getDraftCount());
+        stats.put("underReview", source.getUnderReviewCount());
+        stats.put("approved", source.getApprovedCount());
+        stats.put("rejected", source.getRejectedCount());
+        return stats;
     }
 }

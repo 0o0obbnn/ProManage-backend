@@ -1,3 +1,8 @@
+---
+title: "Imported From `promanage-main`"
+lifecycle: "archived"
+authority: "shared"
+---
 # Imported From `promanage-main`
 
 这里保留的是从旧 `promanage-main` 文档树中导入、且在当前 `docs/` 主目录下没有直接替代物的材料。

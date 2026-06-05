@@ -1,3 +1,11 @@
+---
+title: "ProManage 架构缺陷分析与最优修复方案"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage 架构缺陷分析与最优修复方案
 
 ## 问题分析

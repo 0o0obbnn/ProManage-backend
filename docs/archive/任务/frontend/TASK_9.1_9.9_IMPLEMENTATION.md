@@ -1,3 +1,11 @@
+---
+title: "任务 9.1-9.9 实现文档"
+category: "任务"
+scope: "frontend"
+type: "implementation-note"
+lifecycle: "archived"
+authority: "frontend"
+---
 # 任务 9.1-9.9 实现文档
 
 **任务**: 通知中心组件  

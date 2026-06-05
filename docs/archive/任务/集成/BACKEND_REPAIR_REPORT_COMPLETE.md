@@ -1,3 +1,11 @@
+---
+title: "ProManage Backend Comprehensive Repair Report"
+category: "报告"
+scope: "shared"
+type: "report"
+lifecycle: "archived"
+authority: "shared"
+---
 # ProManage Backend Comprehensive Repair Report
 
 **Date:** 2026-05-09

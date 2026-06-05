@@ -284,7 +284,7 @@ public class TaskActionController {
     }
 
     @PostMapping("/tasks/{taskId}/attachments")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "上传任务附件（兼容路径）")
     public Result<Map<String, Object>> addTaskAttachment(
             @PathVariable Long taskId,

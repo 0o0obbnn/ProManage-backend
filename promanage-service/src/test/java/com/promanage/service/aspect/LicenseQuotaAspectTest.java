@@ -106,7 +106,7 @@ class LicenseQuotaAspectTest {
 
         BusinessException exception = assertThrows(BusinessException.class, 
                 () -> licenseQuotaAspect.checkProjectQuota(joinPoint));
-        assertEquals(ResultCode.OPERATION_FAILED, exception.getResultCode());
+        assertEquals(ResultCode.OPERATION_FAILED.getCode(), exception.getCode());
         assertTrue(exception.getMessage().contains("项目数已达当前套餐配额上限"));
     }
 
@@ -133,7 +133,7 @@ class LicenseQuotaAspectTest {
 
         BusinessException exception = assertThrows(BusinessException.class, 
                 () -> licenseQuotaAspect.checkProjectQuota(joinPoint));
-        assertEquals(ResultCode.FORBIDDEN, exception.getResultCode());
+        assertEquals(ResultCode.FORBIDDEN.getCode(), exception.getCode());
         assertTrue(exception.getMessage().contains("组织许可证状态不可用"));
     }
 
@@ -163,7 +163,7 @@ class LicenseQuotaAspectTest {
 
         BusinessException exception = assertThrows(BusinessException.class, 
                 () -> licenseQuotaAspect.checkDocumentQuota(joinPoint));
-        assertEquals(ResultCode.OPERATION_FAILED, exception.getResultCode());
+        assertEquals(ResultCode.OPERATION_FAILED.getCode(), exception.getCode());
         assertTrue(exception.getMessage().contains("文档数已达当前套餐配额上限"));
     }
 
@@ -193,7 +193,7 @@ class LicenseQuotaAspectTest {
 
         BusinessException exception = assertThrows(BusinessException.class, 
                 () -> licenseQuotaAspect.checkTaskQuota(joinPoint));
-        assertEquals(ResultCode.OPERATION_FAILED, exception.getResultCode());
+        assertEquals(ResultCode.OPERATION_FAILED.getCode(), exception.getCode());
         assertTrue(exception.getMessage().contains("任务数已达当前套餐配额上限"));
     }
 }

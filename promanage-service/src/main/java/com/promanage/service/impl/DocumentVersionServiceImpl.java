@@ -181,11 +181,10 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     public String autoCreateVersion(Long documentId, String changeLog, Long creatorId) {
         log.info("自动创建版本记录, documentId={}, creatorId={}", documentId, creatorId);
 
-        Document document = documentMapper.selectById(documentId);
-        if (document == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
-        }
+        // BOLA防范：在自动生成版本前检查文档的更新权限
+        validateDocumentUpdateAccess(documentId, creatorId);
 
+        Document document = documentMapper.selectById(documentId);
         String currentVersion = document.getCurrentVersion();
         String newVersion = generateNextVersion(currentVersion);
 

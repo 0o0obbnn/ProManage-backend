@@ -270,10 +270,12 @@ public class TaskQueryController {
     }
 
     @GetMapping("/tasks/{taskId}/attachments")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "任务附件列表（兼容路径）")
     public Result<List<Map<String, Object>>> getTaskAttachments(@PathVariable Long taskId) {
-        List<TaskAttachment> attachments = taskService.listTaskAttachments(taskId);
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+        List<TaskAttachment> attachments = taskService.listTaskAttachments(taskId, userId);
         List<Map<String, Object>> payload = attachments.stream().map(attachment -> {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", attachment.getId());

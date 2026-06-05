@@ -350,4 +350,51 @@ class DocumentVersionServiceImplTest {
                     .isGreaterThan(0);
         }
     }
+
+    @Nested
+    @DisplayName("autoCreateVersion 自动创建版本测试")
+    class AutoCreateVersionTests {
+
+        @Test
+        @DisplayName("should auto create version when user is document creator")
+        void shouldAutoCreateVersion_whenUserIsCreator() {
+            when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+
+            String version = documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID);
+
+            assertThat(version).isEqualTo("1.0");
+            verify(documentVersionMapper, times(1)).insert(any(DocumentVersion.class));
+        }
+
+        @Test
+        @DisplayName("should auto create version when user is project admin")
+        void shouldAutoCreateVersion_whenUserIsProjectAdmin() {
+            Document doc = new Document();
+            doc.setId(DOCUMENT_ID);
+            doc.setProjectId(PROJECT_ID);
+            doc.setCreatorId(200L); // 别人创建的
+            when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(doc);
+            when(permissionService.isProjectAdmin(PROJECT_ID, USER_ID)).thenReturn(true);
+
+            String version = documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID);
+
+            assertThat(version).isEqualTo("1.0");
+            verify(documentVersionMapper, times(1)).insert(any(DocumentVersion.class));
+        }
+
+        @Test
+        @DisplayName("should throw BusinessException when user has no permission")
+        void shouldThrow_whenUserHasNoPermission() {
+            Document doc = new Document();
+            doc.setId(DOCUMENT_ID);
+            doc.setProjectId(PROJECT_ID);
+            doc.setCreatorId(200L); // 别人创建的
+            when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(doc);
+            when(permissionService.isProjectAdmin(PROJECT_ID, USER_ID)).thenReturn(false);
+
+            assertThatThrownBy(() -> documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("只有文档创建者或项目管理员可以更新文档");
+        }
+    }
 }

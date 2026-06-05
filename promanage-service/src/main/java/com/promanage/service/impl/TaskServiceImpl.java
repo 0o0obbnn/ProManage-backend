@@ -604,10 +604,18 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
+    public List<TaskAttachment> listTaskAttachments(Long taskId, Long userId) {
+        log.debug("获取任务附件列表（权限校验）, taskId={}, userId={}", taskId, userId);
+        validateTaskAccess(taskId, userId);
+        return listTaskAttachments(taskId);
+    }
+
+    @Override
     @Transactional
     public Long addTaskAttachment(TaskAttachment attachment) {
         log.info("添加任务附件, taskId={}, fileName={}", attachment.getTaskId(), attachment.getFileName());
         validateTaskExists(attachment.getTaskId());
+        validateTaskAccess(attachment.getTaskId(), attachment.getCreatorId());
         taskAttachmentMapper.insert(attachment);
         recordTaskActivity(attachment.getTaskId(), attachment.getCreatorId(), "ATTACHMENT_ADD", "添加了附件: " + attachment.getFileName());
         return attachment.getId();

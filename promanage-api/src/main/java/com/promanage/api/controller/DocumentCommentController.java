@@ -64,13 +64,14 @@ public class DocumentCommentController {
     @PreAuthorize("isAuthenticated()")
     public Result<Map<String, Object>> deleteDocumentComment(@PathVariable Long documentId,
                                                              @PathVariable Long commentId) {
+        Long userId = currentUserId();
         Comment comment = documentCommentService.getCommentById(commentId);
         if (comment == null
                 || !DOCUMENT_ENTITY_TYPE.equals(comment.getEntityType())
                 || !Objects.equals(documentId, comment.getEntityId())) {
             throw new BusinessException(ResultCode.NOT_FOUND, "评论不存在");
         }
-        documentCommentService.deleteComment(commentId);
+        documentCommentService.deleteComment(commentId, userId);
         return Result.success(Map.of("success", true, "documentId", documentId, "commentId", commentId));
     }
 

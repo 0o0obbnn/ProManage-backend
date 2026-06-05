@@ -3,6 +3,7 @@ package com.promanage.service.impl;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.common.result.PageResult;
+import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.*;
 import com.promanage.service.mapper.*;
 import com.promanage.service.search.SearchIndexingService;
@@ -203,6 +204,7 @@ class TaskServiceImplTest {
         attachment.setTaskId(1L);
         attachment.setFileName("test.txt");
         attachment.setFileSize(1024L);
+        attachment.setCreatorId(1L); // 必须设置操作人以满足权限校验
 
         when(taskMapper.selectById(1L)).thenReturn(task);
         when(taskAttachmentMapper.insert((TaskAttachment) any())).thenAnswer(invocation -> {
@@ -218,6 +220,71 @@ class TaskServiceImplTest {
         assertNotNull(attachmentId);
         assertEquals(1L, attachmentId);
         verify(taskAttachmentMapper, times(1)).insert((TaskAttachment) any());
+    }
+
+    @Test
+    void testAddTaskAttachment_Forbidden() {
+        // Given
+        Task task = new Task();
+        task.setId(1L);
+        task.setDeleted(false);
+        task.setReporterId(1L);
+        task.setAssigneeId(1L);
+
+        TaskAttachment attachment = new TaskAttachment();
+        attachment.setTaskId(1L);
+        attachment.setFileName("test.txt");
+        attachment.setFileSize(1024L);
+        attachment.setCreatorId(2L); // 无权限的外部用户
+
+        when(taskMapper.selectById(1L)).thenReturn(task);
+
+        // When & Then
+        assertThrows(BusinessException.class, () -> {
+            taskService.addTaskAttachment(attachment);
+        }, "没有权限操作此任务");
+    }
+
+    @Test
+    void testListTaskAttachments_WithPermission() {
+        // Given
+        Task task = new Task();
+        task.setId(1L);
+        task.setDeleted(false);
+        task.setReporterId(1L);
+        task.setAssigneeId(1L);
+
+        TaskAttachment attachment1 = new TaskAttachment();
+        attachment1.setId(1L);
+        attachment1.setTaskId(1L);
+        attachment1.setFileName("file1.txt");
+
+        when(taskMapper.selectById(1L)).thenReturn(task);
+        when(taskAttachmentMapper.selectList(any())).thenReturn(Arrays.asList(attachment1));
+
+        // When
+        List<TaskAttachment> result = taskService.listTaskAttachments(1L, 1L); // 传入有权限的userId
+
+        // Then
+        assertNotNull(result);
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void testListTaskAttachments_Forbidden() {
+        // Given
+        Task task = new Task();
+        task.setId(1L);
+        task.setDeleted(false);
+        task.setReporterId(1L);
+        task.setAssigneeId(1L);
+
+        when(taskMapper.selectById(1L)).thenReturn(task);
+
+        // When & Then
+        assertThrows(BusinessException.class, () -> {
+            taskService.listTaskAttachments(1L, 2L); // 传入无权限的userId
+        }, "没有权限操作此任务");
     }
 
     @Test

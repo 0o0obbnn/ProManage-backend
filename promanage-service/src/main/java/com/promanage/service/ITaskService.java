@@ -230,6 +230,15 @@ public interface ITaskService {
     List<TaskAttachment> listTaskAttachments(Long taskId);
 
     /**
+     * 获取任务附件列表（带用户权限校验）
+     *
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @return 附件列表
+     */
+    List<TaskAttachment> listTaskAttachments(Long taskId, Long userId);
+
+    /**
      * 添加任务附件
      *
      * @param attachment 附件实体

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -79,11 +80,14 @@ public class FolderShareServiceImpl implements IFolderShareService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void revokeShare(Long shareId) {
-        log.info("撤销文件夹分享, shareId={}", shareId);
+    public void revokeShare(Long folderId, Long shareId) {
+        log.info("撤销文件夹分享, folderId={}, shareId={}", folderId, shareId);
         FolderShare share = folderShareMapper.selectById(shareId);
         if (share == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "分享记录不存在");
+        }
+        if (!Objects.equals(folderId, share.getFolderId())) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权操作该分享记录");
         }
         folderShareMapper.deleteById(shareId);
     }

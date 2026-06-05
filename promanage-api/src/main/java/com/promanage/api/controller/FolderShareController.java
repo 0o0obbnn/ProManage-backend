@@ -65,7 +65,7 @@ public class FolderShareController {
     @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('ADMIN')")
     @Operation(summary = "撤销分享")
     public Result<Void> revokeShare(@PathVariable Long folderId, @PathVariable Long shareId) {
-        folderShareService.revokeShare(shareId);
+        folderShareService.revokeShare(folderId, shareId);
         return Result.success(null);
     }
 

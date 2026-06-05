@@ -1,7 +1,12 @@
 package com.promanage.api.controller;
 
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.exception.BusinessException;
+import com.promanage.common.entity.User;
+import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IAnalyticsService;
+import com.promanage.service.IUserService;
 import com.promanage.service.impl.ActiveMetricsScheduler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,13 +24,16 @@ public class AnalyticsController {
 
     private final IAnalyticsService analyticsService;
     private final ActiveMetricsScheduler activeMetricsScheduler;
+    private final IUserService userService;
 
     @GetMapping("/analytics/active-metrics")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "获取北极星活跃度指标 (WAU/WAT)")
     public Result<Map<String, Integer>> getActiveMetrics() {
-        // 默认组织 ID = 1L
-        Long orgId = 1L;
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        User user = userService.getById(currentUserId);
+        Long orgId = (user != null && user.getOrganizationId() != null) ? user.getOrganizationId() : 1L;
         return Result.success(activeMetricsScheduler.getMetricsForOrg(orgId));
     }
 

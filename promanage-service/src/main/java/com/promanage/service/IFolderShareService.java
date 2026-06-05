@@ -16,7 +16,7 @@ public interface IFolderShareService {
 
     List<FolderShare> getSharesByUser(Long userId);
 
-    void revokeShare(Long shareId);
+    void revokeShare(Long folderId, Long shareId);
 
     FolderShare validateShareAccess(String shareToken);
 

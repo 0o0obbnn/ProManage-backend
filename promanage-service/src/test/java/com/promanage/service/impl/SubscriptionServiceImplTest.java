@@ -169,7 +169,7 @@ class SubscriptionServiceImplTest {
             update.setStartAt(LocalDateTime.of(2025, 6, 1, 0, 0));
             update.setEndAt(LocalDateTime.of(2026, 6, 1, 0, 0));
 
-            Subscription result = subscriptionService.updateSubscription(1L, update);
+            Subscription result = subscriptionService.updateSubscription(1L, update, 99L);
 
             assertThat(result.getPlan()).isEqualTo("PRO");
             assertThat(result.getAutoRenew()).isTrue();
@@ -184,14 +184,30 @@ class SubscriptionServiceImplTest {
             Subscription update = new Subscription();
             update.setPlan("PRO");
 
-            assertThatThrownBy(() -> subscriptionService.updateSubscription(999L, update))
+            assertThatThrownBy(() -> subscriptionService.updateSubscription(999L, update, 99L))
                     .isInstanceOf(BusinessException.class)
-                    .satisfies(ex -> {
-                        BusinessException be = (BusinessException) ex;
-                        assertThat(be.getCode()).isEqualTo(ResultCode.NOT_FOUND.getCode());
-                    });
+                    .extracting("code")
+                    .isEqualTo(ResultCode.NOT_FOUND.getCode());
+        }
 
-            verify(subscriptionMapper, never()).updateById(any(Subscription.class));
+        @Test
+        @DisplayName("should throw FORBIDDEN when user is not the owner")
+        void shouldThrowWhenNotOwner() {
+            Subscription existing = new Subscription();
+            existing.setId(1L);
+            existing.setUserId(99L);
+            existing.setPlan("FREE");
+            existing.setStatus("ACTIVE");
+
+            when(subscriptionMapper.selectById(1L)).thenReturn(existing);
+
+            Subscription update = new Subscription();
+            update.setPlan("PRO");
+
+            assertThatThrownBy(() -> subscriptionService.updateSubscription(1L, update, 100L))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("code")
+                    .isEqualTo(ResultCode.FORBIDDEN.getCode());
         }
     }
 

@@ -84,7 +84,7 @@ class SubscriptionControllerContractTest {
         Subscription sub = new Subscription();
         sub.setId(2L);
         sub.setPlan("PRO");
-        when(subscriptionService.updateSubscription(eq(2L), any())).thenReturn(sub);
+        when(subscriptionService.updateSubscription(eq(2L), any(), any())).thenReturn(sub);
         mockMvc.perform(put("/api/v1/subscriptions/2")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"plan\":\"PRO\"}"))

@@ -279,4 +279,57 @@ class FolderShareServiceImplTest {
                     .isEqualTo(ResultCode.PARAM_ERROR.getCode());
         }
     }
+
+    @Nested
+    @DisplayName("revokeShare - 撤销分享")
+    class RevokeShareTests {
+
+        @Test
+        @DisplayName("正常撤销分享")
+        void revokeShare_success() {
+            Long shareId = 1L;
+            Long folderId = 10L;
+            FolderShare share = new FolderShare();
+            share.setId(shareId);
+            share.setFolderId(folderId);
+
+            given(folderShareMapper.selectById(shareId)).willReturn(share);
+
+            folderShareService.revokeShare(folderId, shareId);
+
+            org.mockito.Mockito.verify(folderShareMapper).deleteById(shareId);
+        }
+
+        @Test
+        @DisplayName("撤销分享时记录不存在抛出 NOT_FOUND")
+        void revokeShare_notFound_throwsException() {
+            Long shareId = 999L;
+            Long folderId = 10L;
+
+            given(folderShareMapper.selectById(shareId)).willReturn(null);
+
+            assertThatThrownBy(() -> folderShareService.revokeShare(folderId, shareId))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("code")
+                    .isEqualTo(ResultCode.NOT_FOUND.getCode());
+        }
+
+        @Test
+        @DisplayName("撤销分享时 folderId 不一致抛出 FORBIDDEN")
+        void revokeShare_wrongFolder_throwsException() {
+            Long shareId = 1L;
+            Long folderId = 10L;
+            Long anotherFolderId = 20L;
+            FolderShare share = new FolderShare();
+            share.setId(shareId);
+            share.setFolderId(folderId);
+
+            given(folderShareMapper.selectById(shareId)).willReturn(share);
+
+            assertThatThrownBy(() -> folderShareService.revokeShare(anotherFolderId, shareId))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("code")
+                    .isEqualTo(ResultCode.FORBIDDEN.getCode());
+        }
+    }
 }

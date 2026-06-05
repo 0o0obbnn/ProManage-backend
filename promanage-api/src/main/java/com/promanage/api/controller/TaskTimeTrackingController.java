@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ import java.util.List;
  * @since 2025-10-05
  */
 @Slf4j
+@PreAuthorize("isAuthenticated()")
 @RestController
 @RequestMapping("/api/v1/time-tracking")
 @Tag(name = "任务时间追踪", description = "任务时间追踪相关接口")

@@ -98,6 +98,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/stats")
     @Operation(summary = "获取文档统计信息", description = "获取系统或指定项目的文档统计数据")
+    @PreAuthorize("isAuthenticated()")
     public Result<Map<String, Object>> getDocumentStats(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档统计信息请求, projectId={}", projectId);
         Map<String, Object> stats = analyticsService.getDocumentStats(projectId);
@@ -106,6 +107,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/tags")
     @Operation(summary = "获取文档标签列表", description = "获取系统或指定项目的文档标签名称列表")
+    @PreAuthorize("isAuthenticated()")
     public Result<List<String>> getDocumentTags(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档标签列表请求, projectId={}", projectId);
         List<com.promanage.service.entity.Tag> tags = tagService.getTagsByProjectId(projectId);

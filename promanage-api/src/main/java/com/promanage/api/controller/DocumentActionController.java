@@ -220,6 +220,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/upload")
     @Operation(summary = "上传文档文件 (全局)", description = "上传文档文件并创建文档记录，支持从 Form 参数读取项目 ID")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Result<DocumentDetailResponse>> uploadDocumentGlobal(
             @RequestParam(name = "projectId", required = false) Long projectId,
             @RequestParam(name = "project_id", required = false) Long projectIdSnake,

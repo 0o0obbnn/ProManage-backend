@@ -132,7 +132,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
-        if (!permissionService.isProjectMember(document.getProjectId(), userId)) {
+        if (!permissionService.isProjectMember(userId, document.getProjectId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权访问此文档");
         }
     }
@@ -148,7 +148,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         if (document.getCreatorId().equals(userId)) {
             return;
         }
-        if (!permissionService.isProjectAdmin(document.getProjectId(), userId)) {
+        if (!permissionService.isProjectAdmin(userId, document.getProjectId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "只有文档创建者或项目管理员可以更新文档");
         }
     }

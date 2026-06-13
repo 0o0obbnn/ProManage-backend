@@ -16,6 +16,7 @@ import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.dto.response.DocumentFolderDTO;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentFolder;
+import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.entity.Project;
 import com.promanage.service.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
@@ -41,6 +42,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +92,9 @@ public class DocumentServiceImpl implements IDocumentService {
 
     @Value("${minio.enabled:false}")
     private boolean minioEnabled;
+
+    @Value("${promanage.upload.local-dir:./data/uploads}")
+    private String localUploadDir;
 
     @Override
     public Document getById(Long id, Long userId, boolean incrementView) {
@@ -384,6 +392,91 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = {"documents", "documentVersions"}, allEntries = true)
+    public DocumentVersion uploadVersion(Long documentId, MultipartFile file, String changes, Long updaterId) throws IOException {
+        log.info("上传文档新版本, documentId={}, updaterId={}", documentId, updaterId);
+
+        if (updaterId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+        }
+        if (documentId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "上传文件不能为空");
+        }
+
+        // 验证文档更新权限
+        documentPermissionService.validateDocumentUpdateAccess(documentId, updaterId);
+
+        Document document = documentMapper.selectById(documentId);
+        if (document == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
+        }
+
+        // 验证文件大小和类型
+        validateUploadFile(file);
+
+        // 保存文件
+        String fileUrl = resolveFileUrl(file);
+
+        // 计算新版本号
+        String currentVersion = document.getCurrentVersion();
+        String newVersion = generateNextVersion(currentVersion);
+
+        // 插入 DocumentVersion 记录
+        DocumentVersion versionRecord = new DocumentVersion();
+        versionRecord.setDocumentId(documentId);
+        versionRecord.setVersionNumber(newVersion);
+        versionRecord.setTitle(document.getTitle());
+        versionRecord.setChangeLog(StringUtils.isNotBlank(changes) ? changes : "上传新文件版本");
+        versionRecord.setFileUrl(fileUrl);
+        versionRecord.setFileSize(file.getSize());
+        versionRecord.setContentType(StringUtils.defaultIfBlank(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE));
+        versionRecord.setIsCurrent(true);
+        versionRecord.setCreatorId(updaterId);
+
+        // 创建版本
+        documentVersionService.createVersion(versionRecord, updaterId);
+
+        // 更新父文档记录
+        document.setCurrentVersion(newVersion);
+        document.setFileUrl(fileUrl);
+        document.setFileSize(file.getSize());
+        document.setContentType(StringUtils.defaultIfBlank(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE));
+        documentMapper.updateById(document);
+
+        // 触发索引更新
+        triggerIndexDocument(document);
+
+        return versionRecord;
+    }
+
+    private String generateNextVersion(String currentVersion) {
+        if (StringUtils.isBlank(currentVersion)) {
+            return "1.0";
+        }
+        try {
+            String[] parts = currentVersion.split("\\.");
+            if (parts.length >= 2) {
+                int minor = Integer.parseInt(parts[parts.length - 1]);
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < parts.length - 1; i++) {
+                    sb.append(parts[i]).append(".");
+                }
+                sb.append(minor + 1);
+                return sb.toString();
+            }
+            return currentVersion + ".1";
+        } catch (NumberFormatException e) {
+            log.warn("解析版本号失败: {}", currentVersion, e);
+            return currentVersion + ".1";
+        }
+    }
+
+
+    @Override
     public DocumentDownloadInfo getDownloadInfo(Long id, Long userId) {
         log.info("获取文档下载信息, id={}, userId={}", id, userId);
 
@@ -608,7 +701,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     /**
-     * Resolve file URL for upload: use MinIO when enabled, fall back to placeholder otherwise.
+     * Resolve file URL for upload: use MinIO when enabled, fall back to local disk storage.
      */
     private String resolveFileUrl(MultipartFile file) {
         if (minioEnabled && minioService != null) {
@@ -619,10 +712,23 @@ public class DocumentServiceImpl implements IDocumentService {
                         StringUtils.defaultIfBlank(file.getContentType(), MediaType.APPLICATION_OCTET_STREAM_VALUE)
                 );
             } catch (Exception e) {
-                log.warn("MinIO upload failed, falling back to placeholder URL", e);
+                log.warn("MinIO upload failed, falling back to local storage: {}", e.getMessage());
+                log.debug("MinIO upload exception stack trace", e);
             }
         }
-        return "/api/v1/documents/files/" + System.currentTimeMillis() + "-" + file.getOriginalFilename();
+        // Local disk storage fallback
+        try {
+            String filename = System.currentTimeMillis() + "-" + file.getOriginalFilename();
+            Path uploadPath = Paths.get(localUploadDir);
+            Files.createDirectories(uploadPath);
+            Path targetPath = uploadPath.resolve(filename);
+            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            log.info("文件保存到本地磁盘: {}", targetPath.toAbsolutePath());
+            return "/api/v1/documents/files/" + filename;
+        } catch (IOException e) {
+            log.error("文件保存到本地磁盘失败: {}", e.getMessage(), e);
+            throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "文件保存失败: " + e.getMessage());
+        }
     }
 
     /**
@@ -633,7 +739,8 @@ public class DocumentServiceImpl implements IDocumentService {
             try {
                 return minioService.generatePresignedGetUrl(fileUrl);
             } catch (Exception e) {
-                log.warn("MinIO presigned URL generation failed, returning stored key", e);
+                log.warn("MinIO presigned URL generation failed, returning stored key: {}", e.getMessage());
+                log.debug("MinIO presigned URL exception stack trace", e);
             }
         }
         return fileUrl;
@@ -719,7 +826,8 @@ public class DocumentServiceImpl implements IDocumentService {
         try {
             searchIndexingService.indexDocument(document);
         } catch (Exception e) {
-            log.error("Search indexing failed for document id={}", document.getId(), e);
+            log.warn("Search index update skipped for document id={}, error={}", document.getId(), e.getMessage());
+            log.debug("Search index update exception stack trace", e);
         }
     }
 
@@ -730,7 +838,8 @@ public class DocumentServiceImpl implements IDocumentService {
         try {
             searchIndexingService.deleteDocument(documentId);
         } catch (Exception e) {
-            log.error("Search delete-index failed for document id={}", documentId, e);
+            log.warn("Search index delete skipped for document id={}, error={}", documentId, e.getMessage());
+            log.debug("Search index delete exception stack trace", e);
         }
     }
 }

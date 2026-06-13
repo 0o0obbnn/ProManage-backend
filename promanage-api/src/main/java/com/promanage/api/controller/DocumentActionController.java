@@ -136,6 +136,18 @@ public class DocumentActionController {
         return Result.success(Map.of("documentId", documentId, "version", version));
     }
 
+    @PostMapping(value = "/documents/{documentId}/versions", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "上传文档新版本")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    public Result<DocumentVersionResponse> uploadVersion(
+            @PathVariable Long documentId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "changes", required = false) String changes) throws IOException {
+        Long currentUserId = currentUserId();
+        DocumentVersion version = documentService.uploadVersion(documentId, file, changes, currentUserId);
+        return Result.success(DocumentVersionResponse.fromEntityWithUser(version, userService));
+    }
+
     @PutMapping("/documents/{documentId}/move")
     @Operation(summary = "移动文档（兼容路径）")
     @PreAuthorize("isAuthenticated()")

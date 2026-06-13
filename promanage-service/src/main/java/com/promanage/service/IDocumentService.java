@@ -8,8 +8,10 @@ import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
+import com.promanage.service.entity.DocumentVersion;
 import com.promanage.common.enums.DocumentStatus;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
@@ -329,4 +331,16 @@ public interface IDocumentService {
      */
     @Deprecated
     void downloadDocument(Long id, Long userId, HttpServletResponse response) throws IOException;
+
+    /**
+     * 上传文档的新版本
+     *
+     * @param documentId 文档ID
+     * @param file       上传的Multipart文件
+     * @param changes    变更说明
+     * @param updaterId  更新人ID
+     * @return 文档版本实体
+     * @throws IOException IO异常
+     */
+    DocumentVersion uploadVersion(Long documentId, MultipartFile file, String changes, Long updaterId) throws IOException;
 }

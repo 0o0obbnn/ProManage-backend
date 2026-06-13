@@ -307,4 +307,77 @@ class DocumentCommentServiceImplTest {
                 anyString()
         );
     }
+
+    @Test
+    @DisplayName("用户自己提及自己时不发送通知")
+    void shouldNotSendNotification_whenUserMentionsThemselves() {
+        doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
+
+        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
+        authorUser.setId(USER_ID);
+        authorUser.setUsername("testuser");
+        authorUser.setRealName("系统管理员");
+
+        when(userService.getByUsername("testuser")).thenReturn(authorUser);
+        when(userService.getById(USER_ID)).thenReturn(authorUser);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        testDocument.setTitle("测试文档");
+
+        when(commentMapper.insert(any(Comment.class))).thenReturn(1);
+
+        Comment comment = documentCommentService.addComment(DOCUMENT_ID, "收到，我会自己跟进 @testuser", USER_ID);
+
+        assertThat(comment).isNotNull();
+        verify(webSocketMessageService, never()).sendNotificationToUser(
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+        );
+        verify(emailService, never()).sendHtmlEmail(
+                any(),
+                any(),
+                any()
+        );
+    }
+
+    @Test
+    @DisplayName("单条评论中提及同一用户多次仅发送一次通知")
+    void shouldSendSingleNotification_whenUserIsMentionedMultipleTimes() {
+        doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
+
+        com.promanage.common.entity.User mentionedUser = new com.promanage.common.entity.User();
+        mentionedUser.setId(200L);
+        mentionedUser.setUsername("testuser");
+        mentionedUser.setEmail("testuser@promanage.com");
+        mentionedUser.setRealName("测试用户");
+
+        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
+        authorUser.setId(USER_ID);
+        authorUser.setRealName("系统管理员");
+
+        when(userService.getByUsername("testuser")).thenReturn(mentionedUser);
+        when(userService.getById(USER_ID)).thenReturn(authorUser);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        testDocument.setTitle("测试文档");
+
+        when(commentMapper.insert(any(Comment.class))).thenReturn(1);
+
+        Comment comment = documentCommentService.addComment(DOCUMENT_ID, "需要 @testuser 确认以及请 @testuser 特别关注", USER_ID);
+
+        assertThat(comment).isNotNull();
+        verify(webSocketMessageService, times(1)).sendNotificationToUser(
+                eq(200L), 
+                eq("来自 系统管理员 的提及"), 
+                contains("在文档《测试文档》中提到了你"), 
+                eq(DOCUMENT_ID), 
+                eq("comment")
+        );
+        verify(emailService, times(1)).sendHtmlEmail(
+                eq("testuser@promanage.com"), 
+                contains("来自 系统管理员 的提及"), 
+                anyString()
+        );
+    }
 }

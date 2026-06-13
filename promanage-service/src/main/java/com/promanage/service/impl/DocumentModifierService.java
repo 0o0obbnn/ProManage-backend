@@ -4,16 +4,35 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.DocumentMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.CellValue;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FormulaEvaluator;
+import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.util.CellReference;
-import org.apache.poi.xssf.usermodel.*;
-import org.apache.poi.xwpf.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFCell;
+import org.apache.poi.xssf.usermodel.XSSFRow;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.springframework.stereotype.Service;
 
-import java.io.*;
-import java.nio.file.*;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
-import java.util.regex.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 文档内容修改服务
@@ -104,62 +123,63 @@ public class DocumentModifierService {
             return fileUrl;
         }
 
-        try (FileInputStream fis = new FileInputStream(filePath.toFile());
-             XSSFWorkbook workbook = new XSSFWorkbook(fis)) {
-
+        try {
+            XSSFWorkbook workbook;
+            try (InputStream fis = Files.newInputStream(filePath)) {
+                workbook = new XSSFWorkbook(fis);
+            }
             boolean modified = false;
-
-            // 1. 尝试使用精准坐标定位
-            if (anchor != null && !anchor.trim().isEmpty()) {
-                Pattern pattern = Pattern.compile("^([^!]+)!([A-Z]+[0-9]+)$");
-                Matcher matcher = pattern.matcher(anchor.trim());
-                if (matcher.matches()) {
-                    String sheetName = matcher.group(1);
-                    String cellAddressStr = matcher.group(2);
-                    XSSFSheet sheet = workbook.getSheet(sheetName);
-                    if (sheet != null) {
-                        CellReference cellRef = new CellReference(cellAddressStr);
-                        XSSFRow row = sheet.getRow(cellRef.getRow());
-                        if (row != null) {
-                            XSSFCell cell = row.getCell(cellRef.getCol());
-                            if (cell != null && replaceCellContent(cell, findText, replaceText)) {
-                                modified = true;
-                                log.info("Excel [{}] 坐标 [{}] 精准替换成功: [{}] → [{}]", fileUrl, anchor, findText, replaceText);
+            try (workbook) {
+                // 1. 尝试使用精准坐标定位
+                if (anchor != null && !anchor.trim().isEmpty()) {
+                    Pattern pattern = Pattern.compile("^([^!]+)!([A-Z]+[0-9]+)$");
+                    Matcher matcher = pattern.matcher(anchor.trim());
+                    if (matcher.matches()) {
+                        String sheetName = matcher.group(1);
+                        String cellAddressStr = matcher.group(2);
+                        XSSFSheet sheet = workbook.getSheet(sheetName);
+                        if (sheet != null) {
+                            CellReference cellRef = new CellReference(cellAddressStr);
+                            XSSFRow row = sheet.getRow(cellRef.getRow());
+                            if (row != null) {
+                                XSSFCell cell = row.getCell(cellRef.getCol());
+                                if (cell != null && replaceCellContent(cell, findText, replaceText)) {
+                                    modified = true;
+                                    log.info("Excel [{}] 坐标 [{}] 精准替换成功: [{}] → [{}]", fileUrl, anchor, findText, replaceText);
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // 2. 若精准匹配失败或未提供坐标，回退为全文检索替换首个匹配单元格
-            if (!modified) {
-                outerLoop:
-                for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
-                    XSSFSheet sheet = workbook.getSheetAt(i);
-                    for (Row row : sheet) {
-                        for (Cell cell : row) {
-                            if (cell instanceof XSSFCell && replaceCellContent((XSSFCell) cell, findText, replaceText)) {
-                                modified = true;
-                                log.info("Excel [{}] 全文匹配替换成功: [{}] → [{}]", fileUrl, findText, replaceText);
-                                break outerLoop;
+                // 2. 若精准匹配失败或未提供坐标，回退为全文检索替换首个匹配单元格
+                if (!modified) {
+                    outerLoop:
+                    for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                        XSSFSheet sheet = workbook.getSheetAt(i);
+                        for (Row row : sheet) {
+                            for (Cell cell : row) {
+                                if (cell instanceof XSSFCell && replaceCellContent((XSSFCell) cell, findText, replaceText)) {
+                                    modified = true;
+                                    log.info("Excel [{}] 全文匹配替换成功: [{}] → [{}]", fileUrl, findText, replaceText);
+                                    break outerLoop;
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // 3. 执行公式重算并写回
-            if (modified) {
-                workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
-                try (FileOutputStream fos = new FileOutputStream(filePath.toFile())) {
-                    workbook.write(fos);
+                // 3. 执行公式重算并写回
+                if (modified) {
+                    workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
+                    try (OutputStream fos = Files.newOutputStream(filePath)) {
+                        workbook.write(fos);
+                    }
+                } else {
+                    log.warn("Excel [{}] 中未找到目标文本: [{}]", fileUrl, findText);
                 }
-            } else {
-                log.warn("Excel [{}] 中未找到目标文本: [{}]", fileUrl, findText);
             }
-
         } catch (IOException e) {
-            log.error("修改 Excel 文件失败: {}", fileUrl, e);
             throw new RuntimeException("修改 Excel 文件失败: " + e.getMessage(), e);
         }
 
@@ -246,37 +266,40 @@ public class DocumentModifierService {
             return fileUrl;
         }
 
-        try (FileInputStream fis = new FileInputStream(filePath.toFile());
-             XWPFDocument doc = new XWPFDocument(fis)) {
-
-            boolean modified = false;
-            for (XWPFParagraph paragraph : doc.getParagraphs()) {
-                if (replaceInParagraph(paragraph, findText, replaceText)) {
-                    modified = true;
-                }
+        try {
+            XWPFDocument doc;
+            try (InputStream fis = Files.newInputStream(filePath)) {
+                doc = new XWPFDocument(fis);
             }
-            for (XWPFTable table : doc.getTables()) {
-                for (XWPFTableRow row : table.getRows()) {
-                    for (XWPFTableCell cell : row.getTableCells()) {
-                        for (XWPFParagraph para : cell.getParagraphs()) {
-                            if (replaceInParagraph(para, findText, replaceText)) {
-                                modified = true;
+            boolean modified = false;
+            try (doc) {
+                for (XWPFParagraph paragraph : doc.getParagraphs()) {
+                    if (replaceInParagraph(paragraph, findText, replaceText)) {
+                        modified = true;
+                    }
+                }
+                for (XWPFTable table : doc.getTables()) {
+                    for (XWPFTableRow row : table.getRows()) {
+                        for (XWPFTableCell cell : row.getTableCells()) {
+                            for (XWPFParagraph para : cell.getParagraphs()) {
+                                if (replaceInParagraph(para, findText, replaceText)) {
+                                    modified = true;
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (modified) {
-                try (FileOutputStream fos = new FileOutputStream(filePath.toFile())) {
-                    doc.write(fos);
+                if (modified) {
+                    try (OutputStream fos = Files.newOutputStream(filePath)) {
+                        doc.write(fos);
+                    }
+                    log.info("DOCX [{}] 已完成文本替换: [{}] → [{}]", fileUrl, findText, replaceText);
+                } else {
+                    log.warn("DOCX [{}] 中未找到目标文本: [{}]", fileUrl, findText);
                 }
-                log.info("DOCX [{}] 已完成文本替换: [{}] → [{}]", fileUrl, findText, replaceText);
-            } else {
-                log.warn("DOCX [{}] 中未找到目标文本: [{}]", fileUrl, findText);
             }
         } catch (IOException e) {
-            log.error("修改 DOCX 文件失败: {}", fileUrl, e);
             throw new RuntimeException("修改 DOCX 文件失败: " + e.getMessage(), e);
         }
         return fileUrl;
@@ -313,8 +336,12 @@ public class DocumentModifierService {
 
     private Path resolveLocalPath(String fileUrl) {
         if (fileUrl == null) return null;
-        if (fileUrl.startsWith("/")) {
-            return Paths.get(fileUrl);
+        try {
+            if (fileUrl.startsWith("file:")) {
+                return Paths.get(URI.create(fileUrl));
+            }
+        } catch (Exception e) {
+            log.warn("无法解析 fileUrl 作为 URI: {}", fileUrl, e);
         }
         return Paths.get(fileUrl);
     }

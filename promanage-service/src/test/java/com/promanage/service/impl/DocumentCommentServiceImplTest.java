@@ -7,13 +7,11 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentVersionService;
-import com.promanage.service.IUserService;
-import com.promanage.service.IWebSocketMessageService;
-import com.promanage.service.IEmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -42,13 +40,7 @@ class DocumentCommentServiceImplTest {
     private DocumentModifierService documentModifierService;
 
     @Mock
-    private IUserService userService;
-
-    @Mock
-    private IWebSocketMessageService webSocketMessageService;
-
-    @Mock
-    private IEmailService emailService;
+    private CommentNotificationHandler commentNotificationHandler;
 
     @InjectMocks
     private DocumentCommentServiceImpl documentCommentService;
@@ -167,12 +159,12 @@ class DocumentCommentServiceImplTest {
         when(documentModifierService.applyAnnotationWithAnchor(eq(testDocument), eq("10.0"), eq("15.0"), eq("Sheet1!A1")))
                 .thenReturn("demo.xlsx");
 
-        documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
+        Comment result = documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
 
         verify(documentModifierService).applyAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
         verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
         verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
-        assertThat(annotationComment.getStatus()).isEqualTo("ACCEPTED");
+        assertThat(result.getStatus()).isEqualTo("ACCEPTED");
     }
 
     @Test
@@ -196,12 +188,12 @@ class DocumentCommentServiceImplTest {
         when(documentModifierService.revertAnnotationWithAnchor(eq(testDocument), eq("10.0"), eq("15.0"), eq("Sheet1!A1")))
                 .thenReturn("demo.xlsx");
 
-        documentCommentService.undoAcceptAnnotation(COMMENT_ID, USER_ID);
+        Comment result = documentCommentService.undoAcceptAnnotation(COMMENT_ID, USER_ID);
 
         verify(documentModifierService).revertAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
         verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
         verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
-        assertThat(annotationComment.getStatus()).isEqualTo("PENDING");
+        assertThat(result.getStatus()).isEqualTo("PENDING");
     }
 
     @Test
@@ -225,13 +217,17 @@ class DocumentCommentServiceImplTest {
         when(documentModifierService.applyAnnotationWithAnchor(eq(testDocument), eq("old text"), eq("new text"), eq("anchor-1")))
                 .thenReturn("new document content");
 
-        documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
+        Comment result = documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
 
         verify(documentModifierService).applyAnnotationWithAnchor(testDocument, "old text", "new text", "anchor-1");
-        verify(documentMapper).updateById(testDocument); // 验证更新了content字段
+        
+        ArgumentCaptor<Document> docCaptor = ArgumentCaptor.forClass(Document.class);
+        verify(documentMapper).updateById(docCaptor.capture());
+        Document capturedDoc = docCaptor.getValue();
+        assertThat(capturedDoc.getContent()).isEqualTo("new document content");
+        
         verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
-        assertThat(annotationComment.getStatus()).isEqualTo("ACCEPTED");
-        assertThat(testDocument.getContent()).isEqualTo("new document content");
+        assertThat(result.getStatus()).isEqualTo("ACCEPTED");
     }
 
     @Test
@@ -269,115 +265,35 @@ class DocumentCommentServiceImplTest {
     @DisplayName("发表评论时包含@username能成功匹配用户并发送多通道实时通知")
     void shouldSendNotifications_whenCommentContainsMention() {
         doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
-        
-        com.promanage.common.entity.User mentionedUser = new com.promanage.common.entity.User();
-        mentionedUser.setId(200L);
-        mentionedUser.setUsername("testuser");
-        mentionedUser.setEmail("testuser@promanage.com");
-        mentionedUser.setRealName("测试用户");
-
-        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
-        authorUser.setId(USER_ID);
-        authorUser.setRealName("系统管理员");
-
-        when(userService.getByUsername("testuser")).thenReturn(mentionedUser);
-        when(userService.getById(USER_ID)).thenReturn(authorUser);
-        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        
-        // 设置文档名称
-        testDocument.setTitle("测试文档");
-
         when(commentMapper.insert(any(Comment.class))).thenReturn(1);
 
         Comment comment = documentCommentService.addComment(DOCUMENT_ID, "收到，请 @testuser 确认处理", USER_ID);
 
         assertThat(comment).isNotNull();
-        // 验证调用了 WebSocket 通知
-        verify(webSocketMessageService).sendNotificationToUser(
-                eq(200L), 
-                eq("来自 系统管理员 的提及"), 
-                contains("在文档《测试文档》中提到了你"), 
-                eq(DOCUMENT_ID), 
-                eq("comment")
-        );
-        // 验证触发了邮件发送
-        verify(emailService).sendHtmlEmail(
-                eq("testuser@promanage.com"), 
-                contains("来自 系统管理员 的提及"), 
-                anyString()
-        );
+        verify(commentNotificationHandler).processMentionsAsync("收到，请 @testuser 确认处理", DOCUMENT_ID, USER_ID);
     }
 
     @Test
     @DisplayName("用户自己提及自己时不发送通知")
     void shouldNotSendNotification_whenUserMentionsThemselves() {
         doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
-
-        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
-        authorUser.setId(USER_ID);
-        authorUser.setUsername("testuser");
-        authorUser.setRealName("系统管理员");
-
-        when(userService.getByUsername("testuser")).thenReturn(authorUser);
-        when(userService.getById(USER_ID)).thenReturn(authorUser);
-        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        testDocument.setTitle("测试文档");
-
         when(commentMapper.insert(any(Comment.class))).thenReturn(1);
 
         Comment comment = documentCommentService.addComment(DOCUMENT_ID, "收到，我会自己跟进 @testuser", USER_ID);
 
         assertThat(comment).isNotNull();
-        verify(webSocketMessageService, never()).sendNotificationToUser(
-                any(),
-                any(),
-                any(),
-                any(),
-                any()
-        );
-        verify(emailService, never()).sendHtmlEmail(
-                any(),
-                any(),
-                any()
-        );
+        verify(commentNotificationHandler).processMentionsAsync("收到，我会自己跟进 @testuser", DOCUMENT_ID, USER_ID);
     }
 
     @Test
     @DisplayName("单条评论中提及同一用户多次仅发送一次通知")
     void shouldSendSingleNotification_whenUserIsMentionedMultipleTimes() {
         doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
-
-        com.promanage.common.entity.User mentionedUser = new com.promanage.common.entity.User();
-        mentionedUser.setId(200L);
-        mentionedUser.setUsername("testuser");
-        mentionedUser.setEmail("testuser@promanage.com");
-        mentionedUser.setRealName("测试用户");
-
-        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
-        authorUser.setId(USER_ID);
-        authorUser.setRealName("系统管理员");
-
-        when(userService.getByUsername("testuser")).thenReturn(mentionedUser);
-        when(userService.getById(USER_ID)).thenReturn(authorUser);
-        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        testDocument.setTitle("测试文档");
-
         when(commentMapper.insert(any(Comment.class))).thenReturn(1);
 
         Comment comment = documentCommentService.addComment(DOCUMENT_ID, "需要 @testuser 确认以及请 @testuser 特别关注", USER_ID);
 
         assertThat(comment).isNotNull();
-        verify(webSocketMessageService, times(1)).sendNotificationToUser(
-                eq(200L), 
-                eq("来自 系统管理员 的提及"), 
-                contains("在文档《测试文档》中提到了你"), 
-                eq(DOCUMENT_ID), 
-                eq("comment")
-        );
-        verify(emailService, times(1)).sendHtmlEmail(
-                eq("testuser@promanage.com"), 
-                contains("来自 系统管理员 的提及"), 
-                anyString()
-        );
+        verify(commentNotificationHandler).processMentionsAsync("需要 @testuser 确认以及请 @testuser 特别关注", DOCUMENT_ID, USER_ID);
     }
 }

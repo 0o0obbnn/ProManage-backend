@@ -8,9 +8,7 @@ import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentCommentService;
 import com.promanage.service.IDocumentVersionService;
-import com.promanage.service.IUserService;
-import com.promanage.service.IWebSocketMessageService;
-import com.promanage.service.IEmailService;
+
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,9 +25,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     private final DocumentMapper documentMapper;
     private final IDocumentVersionService documentVersionService;
     private final DocumentModifierService documentModifierService;
-    private final IUserService userService;
-    private final IWebSocketMessageService webSocketMessageService;
-    private final IEmailService emailService;
+    private final CommentNotificationHandler commentNotificationHandler;
 
     @Override
     @Transactional(readOnly = true)
@@ -60,7 +56,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         comment.setCreatorId(userId);
         comment.setUpdaterId(userId);
         commentMapper.insert(comment);
-        processMentions(content, documentId, userId);
+        commentNotificationHandler.processMentionsAsync(content, documentId, userId);
         return comment;
     }
 
@@ -86,7 +82,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         comment.setUpdaterId(userId);
         commentMapper.insert(comment);
         log.info("新增批注建议, documentId={}, commentId={}, anchor={}", documentId, comment.getId(), annotationAnchor);
-        processMentions(content, documentId, userId);
+        commentNotificationHandler.processMentionsAsync(content, documentId, userId);
         return comment;
     }
 
@@ -123,9 +119,11 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
         // 更新文档内容（排除了 binary 格式）
         if (!isBinaryFormat(document)) {
-            document.setContent(newContent);
-            document.setUpdaterId(userId);
-            documentMapper.updateById(document);
+            Document updateDoc = new Document();
+            updateDoc.setId(document.getId());
+            updateDoc.setContent(newContent);
+            updateDoc.setUpdaterId(userId);
+            documentMapper.updateById(updateDoc);
         }
 
         // 自动创建版本记录
@@ -136,12 +134,20 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         documentVersionService.autoCreateVersion(documentId, changeLog, userId);
 
         // 更新批注状态为 ACCEPTED
-        comment.setStatus("ACCEPTED");
-        comment.setUpdaterId(userId);
-        commentMapper.updateById(comment);
+        Comment updateComment = new Comment();
+        updateComment.setId(comment.getId());
+        updateComment.setStatus("ACCEPTED");
+        updateComment.setUpdaterId(userId);
+        commentMapper.updateById(updateComment);
 
         log.info("批注已采纳, commentId={}, documentId={}", commentId, documentId);
-        return comment;
+
+        // 返回复制的实体以遵循不可变性原则，避免修改已缓存或返回的实体对象
+        Comment resultComment = new Comment();
+        org.springframework.beans.BeanUtils.copyProperties(comment, resultComment);
+        resultComment.setStatus("ACCEPTED");
+        resultComment.setUpdaterId(userId);
+        return resultComment;
     }
 
     @Override
@@ -174,9 +180,11 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
         // 更新文档内容（排除了 binary 格式）
         if (!isBinaryFormat(document)) {
-            document.setContent(restoredContent);
-            document.setUpdaterId(userId);
-            documentMapper.updateById(document);
+            Document updateDoc = new Document();
+            updateDoc.setId(document.getId());
+            updateDoc.setContent(restoredContent);
+            updateDoc.setUpdaterId(userId);
+            documentMapper.updateById(updateDoc);
         }
 
         // 自动创建回滚版本记录
@@ -187,12 +195,20 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         documentVersionService.autoCreateVersion(documentId, changeLog, userId);
 
         // 将批注状态回归 PENDING
-        comment.setStatus("PENDING");
-        comment.setUpdaterId(userId);
-        commentMapper.updateById(comment);
+        Comment updateComment = new Comment();
+        updateComment.setId(comment.getId());
+        updateComment.setStatus("PENDING");
+        updateComment.setUpdaterId(userId);
+        commentMapper.updateById(updateComment);
 
         log.info("已撤销批注采纳, commentId={}, documentId={}", commentId, documentId);
-        return comment;
+
+        // 返回复制的实体以遵循不可变性原则，避免修改已缓存或返回的实体对象
+        Comment resultComment = new Comment();
+        org.springframework.beans.BeanUtils.copyProperties(comment, resultComment);
+        resultComment.setStatus("PENDING");
+        resultComment.setUpdaterId(userId);
+        return resultComment;
     }
 
     @Override
@@ -256,96 +272,5 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         return s.length() <= maxLen ? s : s.substring(0, maxLen) + "…";
     }
 
-    private void processMentions(String content, Long documentId, Long authorId) {
-        if (content == null || content.trim().isEmpty()) {
-            return;
-        }
 
-        java.util.regex.Pattern MENTION_PATTERN = java.util.regex.Pattern.compile("\\B@([a-zA-Z0-9_-]{3,20})\\b");
-        java.util.regex.Matcher matcher = MENTION_PATTERN.matcher(content);
-        java.util.Set<String> usernames = new java.util.HashSet<>();
-        while (matcher.find()) {
-            usernames.add(matcher.group(1));
-        }
-
-        if (usernames.isEmpty()) {
-            return;
-        }
-
-        com.promanage.common.entity.User author = userService.getById(authorId);
-        String authorName = (author != null && author.getRealName() != null) ? author.getRealName() : "系统用户";
-
-        Document doc = documentMapper.selectById(documentId);
-        String docTitle = (doc != null) ? doc.getTitle() : "关联文档";
-
-        for (String username : usernames) {
-            try {
-                com.promanage.common.entity.User user = userService.getByUsername(username);
-                if (user == null || user.getId().equals(authorId)) {
-                    continue; // 忽略不存在的用户或作者本人的自提及
-                }
-
-                String title = String.format("来自 %s 的提及", authorName);
-                String notifyContent = String.format("在文档《%s》中提到了你: \"%s\"", docTitle, truncate(content, 50));
-                
-                // 1. 发送 WebSocket 实时通知
-                webSocketMessageService.sendNotificationToUser(user.getId(), title, notifyContent, documentId, "comment");
-
-                // 2. 发送异步邮件通知 (Async 委托)
-                if (user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
-                    String emailSubject = String.format("来自 %s 的提及 - ProManage", authorName);
-                    String emailBody = buildMentionEmailHtml(authorName, docTitle, content, documentId);
-                    emailService.sendHtmlEmail(user.getEmail(), emailSubject, emailBody);
-                }
-            } catch (Exception e) {
-                log.error("处理 @提及 通知失败, username={}, err={}", username, e.getMessage(), e);
-            }
-        }
-    }
-
-    private String buildMentionEmailHtml(String authorName, String docTitle, String commentContent, Long documentId) {
-        String redirectUrl = "http://localhost:5173/documents/" + documentId;
-        return """
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="UTF-8">
-                    <style>
-                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-                        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                        .header { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-                        .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e5e7eb; }
-                        .quote-box { background: white; border-left: 4px solid #4f46e5; padding: 15px; margin: 20px 0; border-radius: 0 4px 4px 0; font-style: italic; }
-                        .button { display: inline-block; background: #4f46e5; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold; }
-                        .footer { text-align: center; color: #888; margin-top: 30px; font-size: 12px; }
-                    </style>
-                </head>
-                <body>
-                    <div class="container">
-                        <div class="header">
-                            <h1>ProManage 协同通知</h1>
-                        </div>
-                        <div class="content">
-                            <p>您好，</p>
-                            <p>团队成员 <strong>${authorName}</strong> 在文档 <strong>《${docTitle}》</strong> 的讨论中提及了您：</p>
-                            <div class="quote-box">
-                                "${commentContent}"
-                            </div>
-                            <p>您可以点击下方按钮直接跳转到系统该文档的详情页进行协同回复：</p>
-                            <p style="text-align: center;">
-                                <a href="${redirectUrl}" class="button" style="color: white;">立即查看文档</a>
-                            </p>
-                        </div>
-                        <div class="footer">
-                            <p>此邮件由 ProManage 智能系统自动发送，请勿直接回复。</p>
-                        </div>
-                    </div>
-                </body>
-                </html>
-                """
-                .replace("${authorName}", authorName)
-                .replace("${docTitle}", docTitle)
-                .replace("${commentContent}", commentContent)
-                .replace("${redirectUrl}", redirectUrl);
-    }
 }

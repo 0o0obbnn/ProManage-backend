@@ -33,6 +33,15 @@ import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -41,6 +50,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.util.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -58,6 +69,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class DocumentActionController {
 
     private static final String DOCUMENT_ENTITY_TYPE = "DOCUMENT";
+
+    @Value("${promanage.upload.local-dir:./data/uploads}")
+    private String localUploadDir;
 
     private final IDocumentService documentService;
     private final IDocumentPreviewService documentPreviewService;
@@ -647,5 +661,57 @@ public class DocumentActionController {
         if (response.getRelations() == null) {
             response.setRelations(Collections.emptyList());
         }
+    }
+
+    /**
+     * Serve locally-stored document files (used when MinIO is disabled).
+     * Requires authentication — the frontend sends the JWT token in the Authorization header.
+     */
+    @GetMapping("/documents/files/{filename:.+}")
+    @Operation(summary = "获取文档文件", description = "流式传输本地存储的文档文件")
+    @PreAuthorize("isAuthenticated()")
+    public void serveLocalFile(@PathVariable String filename, HttpServletResponse response) throws IOException {
+        // Prevent path traversal
+        String sanitized = Paths.get(filename).getFileName().toString();
+        if (!StringUtils.hasText(sanitized)) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "无效的文件名");
+            return;
+        }
+
+        Path filePath = Paths.get(localUploadDir).resolve(sanitized).normalize();
+        Path uploadRoot = Paths.get(localUploadDir).normalize().toAbsolutePath();
+
+        // Security: ensure the resolved path is within the upload directory
+        if (!filePath.toAbsolutePath().startsWith(uploadRoot)) {
+            log.warn("路径遍历攻击尝试, filename={}", filename);
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "访问被拒绝");
+            return;
+        }
+
+        if (!Files.exists(filePath) || !Files.isReadable(filePath)) {
+            log.warn("请求的文件不存在或不可读, path={}", filePath);
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, "文件不存在");
+            return;
+        }
+
+        String contentType = Files.probeContentType(filePath);
+        if (contentType == null) {
+            contentType = "application/octet-stream";
+        }
+        response.setContentType(contentType);
+        response.setContentLengthLong(Files.size(filePath));
+        String encodedName = URLEncoder.encode(sanitized, StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encodedName);
+        response.setHeader("Cache-Control", "private, max-age=3600");
+
+        try (InputStream in = Files.newInputStream(filePath);
+             OutputStream out = response.getOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        }
+        log.debug("文件服务成功, filename={}", sanitized);
     }
 }

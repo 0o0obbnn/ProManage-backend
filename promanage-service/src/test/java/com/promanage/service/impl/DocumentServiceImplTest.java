@@ -87,6 +87,8 @@ class DocumentServiceImplTest {
         ReflectionTestUtils.setField(documentService, "documentVersionService", documentVersionService);
         // Inject DocumentAccessLogService mock (injected via @Autowired in service)
         ReflectionTestUtils.setField(documentService, "documentAccessLogService", documentAccessLogService);
+        // Inject localUploadDir to avoid NullPointerException
+        ReflectionTestUtils.setField(documentService, "localUploadDir", "./target/uploads");
     }
 
     @Test

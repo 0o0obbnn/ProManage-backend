@@ -7,6 +7,9 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentVersionService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IWebSocketMessageService;
+import com.promanage.service.IEmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +40,15 @@ class DocumentCommentServiceImplTest {
 
     @Mock
     private DocumentModifierService documentModifierService;
+
+    @Mock
+    private IUserService userService;
+
+    @Mock
+    private IWebSocketMessageService webSocketMessageService;
+
+    @Mock
+    private IEmailService emailService;
 
     @InjectMocks
     private DocumentCommentServiceImpl documentCommentService;
@@ -251,5 +263,48 @@ class DocumentCommentServiceImplTest {
         verify(documentModifierService, never()).applyAnnotationWithAnchor(any(Document.class), any(), any(), any());
         verify(documentMapper, never()).updateById(any(Document.class));
         verify(documentVersionService, never()).autoCreateVersion(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("发表评论时包含@username能成功匹配用户并发送多通道实时通知")
+    void shouldSendNotifications_whenCommentContainsMention() {
+        doNothing().when(documentPermissionService).validateDocumentAccess(DOCUMENT_ID, USER_ID);
+        
+        com.promanage.common.entity.User mentionedUser = new com.promanage.common.entity.User();
+        mentionedUser.setId(200L);
+        mentionedUser.setUsername("testuser");
+        mentionedUser.setEmail("testuser@promanage.com");
+        mentionedUser.setRealName("测试用户");
+
+        com.promanage.common.entity.User authorUser = new com.promanage.common.entity.User();
+        authorUser.setId(USER_ID);
+        authorUser.setRealName("系统管理员");
+
+        when(userService.getByUsername("testuser")).thenReturn(mentionedUser);
+        when(userService.getById(USER_ID)).thenReturn(authorUser);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        
+        // 设置文档名称
+        testDocument.setTitle("测试文档");
+
+        when(commentMapper.insert(any(Comment.class))).thenReturn(1);
+
+        Comment comment = documentCommentService.addComment(DOCUMENT_ID, "收到，请 @testuser 确认处理", USER_ID);
+
+        assertThat(comment).isNotNull();
+        // 验证调用了 WebSocket 通知
+        verify(webSocketMessageService).sendNotificationToUser(
+                eq(200L), 
+                eq("来自 系统管理员 的提及"), 
+                contains("在文档《测试文档》中提到了你"), 
+                eq(DOCUMENT_ID), 
+                eq("comment")
+        );
+        // 验证触发了邮件发送
+        verify(emailService).sendHtmlEmail(
+                eq("testuser@promanage.com"), 
+                contains("来自 系统管理员 的提及"), 
+                anyString()
+        );
     }
 }

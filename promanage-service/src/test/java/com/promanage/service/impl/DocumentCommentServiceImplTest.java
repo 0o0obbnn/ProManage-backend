@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Comment;
 import com.promanage.service.entity.Document;
@@ -158,6 +159,7 @@ class DocumentCommentServiceImplTest {
 
         verify(documentModifierService).applyAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
         verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
+        verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
         assertThat(annotationComment.getStatus()).isEqualTo("ACCEPTED");
     }
 
@@ -186,6 +188,68 @@ class DocumentCommentServiceImplTest {
 
         verify(documentModifierService).revertAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
         verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
+        verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
         assertThat(annotationComment.getStatus()).isEqualTo("PENDING");
+    }
+
+    @Test
+    @DisplayName("采纳Markdown文档批注时调用applyAnnotationWithAnchor且更新Content字段")
+    void shouldAcceptMarkdownAnnotationAndUpdateContent() {
+        testDocument.setFileUrl("demo.md");
+        Comment annotationComment = new Comment();
+        annotationComment.setId(COMMENT_ID);
+        annotationComment.setEntityType("DOCUMENT");
+        annotationComment.setEntityId(DOCUMENT_ID);
+        annotationComment.setCommentType("SUGGESTION");
+        annotationComment.setOriginalText("old text");
+        annotationComment.setSuggestedText("new text");
+        annotationComment.setAnnotationAnchor("anchor-1");
+        annotationComment.setStatus("PENDING");
+
+        when(commentMapper.selectById(COMMENT_ID)).thenReturn(annotationComment);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        when(documentPermissionService.hasProjectAdminPermission(PROJECT_ID, USER_ID)).thenReturn(true);
+        
+        when(documentModifierService.applyAnnotationWithAnchor(eq(testDocument), eq("old text"), eq("new text"), eq("anchor-1")))
+                .thenReturn("new document content");
+
+        documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
+
+        verify(documentModifierService).applyAnnotationWithAnchor(testDocument, "old text", "new text", "anchor-1");
+        verify(documentMapper).updateById(testDocument); // 验证更新了content字段
+        verify(documentVersionService).autoCreateVersion(eq(DOCUMENT_ID), anyString(), eq(USER_ID));
+        assertThat(annotationComment.getStatus()).isEqualTo("ACCEPTED");
+        assertThat(testDocument.getContent()).isEqualTo("new document content");
+    }
+
+    @Test
+    @DisplayName("非文档作者也非项目管理员采纳批注被拦截抛出FORBIDDEN异常")
+    void shouldThrowException_whenUserIsUnauthorizedToAccept() {
+        Long unauthorizedUserId = 999L;
+        // The creator is USER_ID, so unauthorizedUserId is not the creator
+        testDocument.setCreatorId(USER_ID); 
+        
+        Comment annotationComment = new Comment();
+        annotationComment.setId(COMMENT_ID);
+        annotationComment.setEntityType("DOCUMENT");
+        annotationComment.setEntityId(DOCUMENT_ID);
+        annotationComment.setCommentType("SUGGESTION");
+        annotationComment.setStatus("PENDING");
+
+        when(commentMapper.selectById(COMMENT_ID)).thenReturn(annotationComment);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        when(documentPermissionService.hasProjectAdminPermission(PROJECT_ID, unauthorizedUserId)).thenReturn(false);
+
+        assertThatThrownBy(() -> documentCommentService.acceptAnnotation(COMMENT_ID, unauthorizedUserId))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> {
+                    BusinessException be = (BusinessException) e;
+                    assertThat(be.getCode()).isEqualTo(ResultCode.FORBIDDEN.getCode());
+                })
+                .hasMessageContaining("无权采纳批注");
+
+        verify(documentModifierService, never()).applyAnnotationWithAnchor(any(Document.class), any(), any(), any());
+        verify(documentMapper, never()).updateById(any(Document.class));
+        verify(documentVersionService, never()).autoCreateVersion(any(), any(), any());
     }
 }

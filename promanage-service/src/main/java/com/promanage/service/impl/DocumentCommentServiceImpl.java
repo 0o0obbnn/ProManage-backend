@@ -113,9 +113,8 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         String newContent = documentModifierService.applyAnnotationWithAnchor(document,
                 comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
 
-        // 更新文档内容（排除了 .docx 和 .xlsx 的 binary 格式）
-        if (document.getFileUrl() == null || 
-                (!document.getFileUrl().toLowerCase().endsWith(".docx") && !document.getFileUrl().toLowerCase().endsWith(".xlsx"))) {
+        // 更新文档内容（排除了 binary 格式）
+        if (!isBinaryFormat(document)) {
             document.setContent(newContent);
             document.setUpdaterId(userId);
             documentMapper.updateById(document);
@@ -165,9 +164,8 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         String restoredContent = documentModifierService.revertAnnotationWithAnchor(document,
                 comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
 
-        // 更新文档内容（排除了 .docx 和 .xlsx 的 binary 格式）
-        if (document.getFileUrl() == null || 
-                (!document.getFileUrl().toLowerCase().endsWith(".docx") && !document.getFileUrl().toLowerCase().endsWith(".xlsx"))) {
+        // 更新文档内容（排除了 binary 格式）
+        if (!isBinaryFormat(document)) {
             document.setContent(restoredContent);
             document.setUpdaterId(userId);
             documentMapper.updateById(document);
@@ -234,6 +232,15 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     @Transactional(readOnly = true)
     public List<Comment> getCommentsByDocumentId(Long documentId) {
         return commentMapper.findByEntityTypeAndEntityId("DOCUMENT", documentId);
+    }
+
+    private boolean isBinaryFormat(Document document) {
+        String fileUrl = document.getFileUrl();
+        if (fileUrl == null) {
+            return false;
+        }
+        return fileUrl.toLowerCase(java.util.Locale.ROOT).endsWith(".docx") 
+            || fileUrl.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx");
     }
 
     private String truncate(String s, int maxLen) {

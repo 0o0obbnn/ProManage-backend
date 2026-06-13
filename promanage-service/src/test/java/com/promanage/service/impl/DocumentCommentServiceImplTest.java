@@ -5,6 +5,7 @@ import com.promanage.service.entity.Comment;
 import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.DocumentMapper;
+import com.promanage.service.IDocumentVersionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,12 @@ class DocumentCommentServiceImplTest {
 
     @Mock
     private DocumentMapper documentMapper;
+
+    @Mock
+    private IDocumentVersionService documentVersionService;
+
+    @Mock
+    private DocumentModifierService documentModifierService;
 
     @InjectMocks
     private DocumentCommentServiceImpl documentCommentService;
@@ -124,5 +131,61 @@ class DocumentCommentServiceImplTest {
                 .hasMessageContaining("无权删除此评论");
 
         verify(commentMapper, never()).deleteById(COMMENT_ID);
+    }
+
+    @Test
+    @DisplayName("采纳Excel文档批注时调用applyAnnotationWithAnchor且不更新Content字段")
+    void shouldAcceptExcelAnnotationWithoutUpdatingContent() {
+        testDocument.setFileUrl("demo.xlsx");
+        Comment annotationComment = new Comment();
+        annotationComment.setId(COMMENT_ID);
+        annotationComment.setEntityType("DOCUMENT");
+        annotationComment.setEntityId(DOCUMENT_ID);
+        annotationComment.setCommentType("SUGGESTION");
+        annotationComment.setOriginalText("10.0");
+        annotationComment.setSuggestedText("15.0");
+        annotationComment.setAnnotationAnchor("Sheet1!A1");
+        annotationComment.setStatus("PENDING");
+
+        when(commentMapper.selectById(COMMENT_ID)).thenReturn(annotationComment);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        when(documentPermissionService.hasProjectAdminPermission(PROJECT_ID, USER_ID)).thenReturn(true);
+        
+        when(documentModifierService.applyAnnotationWithAnchor(eq(testDocument), eq("10.0"), eq("15.0"), eq("Sheet1!A1")))
+                .thenReturn("demo.xlsx");
+
+        documentCommentService.acceptAnnotation(COMMENT_ID, USER_ID);
+
+        verify(documentModifierService).applyAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
+        verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
+        assertThat(annotationComment.getStatus()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    @DisplayName("撤销采纳Excel文档批注时调用revertAnnotationWithAnchor且不更新Content字段")
+    void shouldUndoAcceptExcelAnnotationWithoutUpdatingContent() {
+        testDocument.setFileUrl("demo.xlsx");
+        Comment annotationComment = new Comment();
+        annotationComment.setId(COMMENT_ID);
+        annotationComment.setEntityType("DOCUMENT");
+        annotationComment.setEntityId(DOCUMENT_ID);
+        annotationComment.setCommentType("SUGGESTION");
+        annotationComment.setOriginalText("10.0");
+        annotationComment.setSuggestedText("15.0");
+        annotationComment.setAnnotationAnchor("Sheet1!A1");
+        annotationComment.setStatus("ACCEPTED");
+
+        when(commentMapper.selectById(COMMENT_ID)).thenReturn(annotationComment);
+        when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
+        when(documentPermissionService.hasProjectAdminPermission(PROJECT_ID, USER_ID)).thenReturn(true);
+        
+        when(documentModifierService.revertAnnotationWithAnchor(eq(testDocument), eq("10.0"), eq("15.0"), eq("Sheet1!A1")))
+                .thenReturn("demo.xlsx");
+
+        documentCommentService.undoAcceptAnnotation(COMMENT_ID, USER_ID);
+
+        verify(documentModifierService).revertAnnotationWithAnchor(testDocument, "10.0", "15.0", "Sheet1!A1");
+        verify(documentMapper, never()).updateById(any(Document.class)); // 验证不更新content字段
+        assertThat(annotationComment.getStatus()).isEqualTo("PENDING");
     }
 }

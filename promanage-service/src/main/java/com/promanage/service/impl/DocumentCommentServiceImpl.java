@@ -7,6 +7,8 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.CommentMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IDocumentVersionService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,6 +22,8 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     private final CommentMapper commentMapper;
     private final DocumentPermissionService documentPermissionService;
     private final DocumentMapper documentMapper;
+    private final IDocumentVersionService documentVersionService;
+    private final DocumentModifierService documentModifierService;
 
     @Override
     @Transactional(readOnly = true)
@@ -45,9 +49,143 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         comment.setContentType("text/plain");
         comment.setIsInternal(false);
         comment.setAuthorId(userId);
+        comment.setCommentType("NORMAL");
+        comment.setStatus("PENDING");
         comment.setCreatorId(userId);
         comment.setUpdaterId(userId);
         commentMapper.insert(comment);
+        return comment;
+    }
+
+    @Override
+    @Transactional
+    public Comment addAnnotation(Long documentId, String content, Long userId,
+                                 String originalText, String suggestedText, String annotationAnchor) {
+        documentPermissionService.validateDocumentAccess(documentId, userId);
+
+        Comment comment = new Comment();
+        comment.setEntityType("DOCUMENT");
+        comment.setEntityId(documentId);
+        comment.setContent(content != null ? content : "");
+        comment.setContentType("text/plain");
+        comment.setIsInternal(false);
+        comment.setAuthorId(userId);
+        comment.setCommentType("SUGGESTION");
+        comment.setOriginalText(originalText);
+        comment.setSuggestedText(suggestedText);
+        comment.setAnnotationAnchor(annotationAnchor);
+        comment.setStatus("PENDING");
+        comment.setCreatorId(userId);
+        comment.setUpdaterId(userId);
+        commentMapper.insert(comment);
+        log.info("新增批注建议, documentId={}, commentId={}, anchor={}", documentId, comment.getId(), annotationAnchor);
+        return comment;
+    }
+
+    @Override
+    @Transactional
+    public Comment acceptAnnotation(Long commentId, Long userId) {
+        Comment comment = commentMapper.selectById(commentId);
+        if (comment == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "批注不存在");
+        }
+        if (!"SUGGESTION".equals(comment.getCommentType())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该评论不是批注建议类型");
+        }
+        if ("ACCEPTED".equals(comment.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该批注已被采纳");
+        }
+
+        Long documentId = comment.getEntityId();
+        Document document = documentMapper.selectById(documentId);
+        if (document == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
+        }
+
+        // 权限校验：项目管理员或文档作者方可采纳
+        boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
+        boolean isDocAuthor = userId.equals(document.getCreatorId());
+        if (!isProjectAdmin && !isDocAuthor) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权采纳批注，需为文档作者或项目管理员");
+        }
+
+        // 应用文本替换 (带 Anchor 支持)
+        String newContent = documentModifierService.applyAnnotationWithAnchor(document,
+                comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
+
+        // 更新文档内容（排除了 .docx 和 .xlsx 的 binary 格式）
+        if (document.getFileUrl() == null || 
+                (!document.getFileUrl().toLowerCase().endsWith(".docx") && !document.getFileUrl().toLowerCase().endsWith(".xlsx"))) {
+            document.setContent(newContent);
+            document.setUpdaterId(userId);
+            documentMapper.updateById(document);
+        }
+
+        // 自动创建版本记录
+        String changeLog = String.format("采纳批注 #%d：[%s] → [%s]",
+                commentId,
+                truncate(comment.getOriginalText(), 30),
+                truncate(comment.getSuggestedText(), 30));
+        documentVersionService.autoCreateVersion(documentId, changeLog, userId);
+
+        // 更新批注状态为 ACCEPTED
+        comment.setStatus("ACCEPTED");
+        comment.setUpdaterId(userId);
+        commentMapper.updateById(comment);
+
+        log.info("批注已采纳, commentId={}, documentId={}", commentId, documentId);
+        return comment;
+    }
+
+    @Override
+    @Transactional
+    public Comment undoAcceptAnnotation(Long commentId, Long userId) {
+        Comment comment = commentMapper.selectById(commentId);
+        if (comment == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "批注不存在");
+        }
+        if (!"ACCEPTED".equals(comment.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该批注尚未被采纳，无需撤销");
+        }
+
+        Long documentId = comment.getEntityId();
+        Document document = documentMapper.selectById(documentId);
+        if (document == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
+        }
+
+        // 权限校验
+        boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
+        boolean isDocAuthor = userId.equals(document.getCreatorId());
+        if (!isProjectAdmin && !isDocAuthor) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权撤销采纳，需为文档作者或项目管理员");
+        }
+
+        // 还原文本替换 (带 Anchor 支持)
+        String restoredContent = documentModifierService.revertAnnotationWithAnchor(document,
+                comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
+
+        // 更新文档内容（排除了 .docx 和 .xlsx 的 binary 格式）
+        if (document.getFileUrl() == null || 
+                (!document.getFileUrl().toLowerCase().endsWith(".docx") && !document.getFileUrl().toLowerCase().endsWith(".xlsx"))) {
+            document.setContent(restoredContent);
+            document.setUpdaterId(userId);
+            documentMapper.updateById(document);
+        }
+
+        // 自动创建回滚版本记录
+        String changeLog = String.format("撤销批注 #%d 采纳：[%s] ← [%s]",
+                commentId,
+                truncate(comment.getOriginalText(), 30),
+                truncate(comment.getSuggestedText(), 30));
+        documentVersionService.autoCreateVersion(documentId, changeLog, userId);
+
+        // 将批注状态回归 PENDING
+        comment.setStatus("PENDING");
+        comment.setUpdaterId(userId);
+        commentMapper.updateById(comment);
+
+        log.info("已撤销批注采纳, commentId={}, documentId={}", commentId, documentId);
         return comment;
     }
 
@@ -90,5 +228,16 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         }
 
         commentMapper.deleteById(commentId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Comment> getCommentsByDocumentId(Long documentId) {
+        return commentMapper.findByEntityTypeAndEntityId("DOCUMENT", documentId);
+    }
+
+    private String truncate(String s, int maxLen) {
+        if (s == null) return "";
+        return s.length() <= maxLen ? s : s.substring(0, maxLen) + "…";
     }
 }

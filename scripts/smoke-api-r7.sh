@@ -2,7 +2,7 @@
 set -euo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:8080}"
-USERNAME="${USERNAME:-admin}"
+EMAIL="${EMAIL:-admin@promanage.com}"
 PASSWORD="${PASSWORD:-admin123}"
 OUT_FILE="${1:-/Users/liuyibin/project/promanage-backend/docs/testing/evidence/api-smoke-r7-2026-05-25.txt}"
 
@@ -10,7 +10,7 @@ mkdir -p "$(dirname "$OUT_FILE")"
 
 login_resp="$(curl -sS -X POST "${BASE_URL}/api/v1/auth/login" \
   -H 'Content-Type: application/json' \
-  -d "{\"username\":\"${USERNAME}\",\"password\":\"${PASSWORD}\"}")"
+  -d "{\"email\":\"${EMAIL}\",\"password\":\"${PASSWORD}\"}")"
 
 token="$(printf '%s' "$login_resp" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
 if [[ -z "$token" ]]; then
@@ -50,7 +50,7 @@ request() {
   echo "SMOKE_API_R7"
   echo "TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S %z')"
   echo "BASE_URL=${BASE_URL}"
-  echo "USER=${USERNAME}"
+  echo "EMAIL=${EMAIL}"
   echo
   request "GET" "/actuator/health"
   request "GET" "/api/v1/auth/me"

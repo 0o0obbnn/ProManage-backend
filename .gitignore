@@ -107,6 +107,9 @@ application-local.properties
 *.sqlite
 *.sqlite3
 
+# Local runtime data (H2 dev DB files + uploaded test files) — never commit user/runtime data
+promanage-api/data/
+
 # Redis dump
 dump.rdb
 

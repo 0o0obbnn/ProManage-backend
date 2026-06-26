@@ -64,7 +64,7 @@ public class AuthController {
     /**
      * 用户登录
      * <p>
-     * 验证用户名和密码，成功后返回JWT令牌
+     * 验证邮箱和密码，成功后返回JWT令牌
      * </p>
      *
      * @param loginRequest 登录请求
@@ -72,7 +72,7 @@ public class AuthController {
      * @return 登录响应（包含JWT令牌和用户信息）
      */
     @PostMapping("/login")
-    @Operation(summary = "用户登录", description = "通过用户名和密码进行登录认证")
+    @Operation(summary = "用户登录", description = "通过邮箱和密码进行登录认证")
     public Result<LoginResponse> login(
             @Valid @RequestBody LoginRequest loginRequest,
             HttpServletRequest request,
@@ -83,10 +83,10 @@ public class AuthController {
         responseWrapper.setHeader("Pragma", "no-cache");
         responseWrapper.setHeader("Expires", "0");
 
-        log.info("用户登录请求, username={}", loginRequest.getUsername());
+        log.info("用户登录请求, email={}", loginRequest.getEmail());
 
         // 认证用户
-        User user = authService.authenticate(loginRequest.getUsername(), loginRequest.getPassword());
+        User user = authService.authenticate(loginRequest.getEmail(), loginRequest.getPassword());
 
         // 获取用户角色
         List<Role> roles = userService.getUserRoles(user.getId());
@@ -104,7 +104,8 @@ public class AuthController {
         String token = jwtTokenProvider.generateToken(
                 user.getUsername(),
                 user.getId(),
-                authoritiesStr
+                authoritiesStr,
+                user.getOrganizationId()
         );
 
         // 生成刷新令牌（如果勾选了"记住我"）
@@ -300,7 +301,8 @@ public class AuthController {
         String newToken = jwtTokenProvider.generateToken(
                 user.getUsername(),
                 user.getId(),
-                authoritiesStr
+                authoritiesStr,
+                user.getOrganizationId()
         );
 
         // 构建响应

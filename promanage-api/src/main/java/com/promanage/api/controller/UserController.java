@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/v1/users")
 @Tag(name = "用户管理", description = "用户信息的增删改查和角色管理")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class UserController {
 
     private final IUserService userService;

@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,7 +96,7 @@ class AuthControllerContractTest {
         when(jwtTokenProvider.getUsernameFromToken(eq("refresh-token-123"))).thenReturn("tester");
         when(userService.getByUsername("tester")).thenReturn(user);
         when(userService.getUserRoles(1L)).thenReturn(List.of(role));
-        when(jwtTokenProvider.generateToken(eq("tester"), eq(1L), eq("ROLE_USER"))).thenReturn("new-access-token");
+        when(jwtTokenProvider.generateToken(eq("tester"), eq(1L), eq("ROLE_USER"), nullable(Long.class))).thenReturn("new-access-token");
         when(jwtTokenProvider.getJwtExpirationMs()).thenReturn(3600000L);
 
         mockMvc.perform(post("/api/v1/auth/refresh")

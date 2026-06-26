@@ -323,7 +323,7 @@ class NotificationServiceImplTest {
         when(notificationMapper.markDigestDispatched(eq(100L), eq("TASK_CREATED"), any(LocalDateTime.class)))
                 .thenReturn(3);
 
-        notificationService.dispatchDigestNotifications();
+        notificationService.dispatchDigestNotificationsNow();
 
         verify(webSocketMessageService).sendNotificationToUser(
                 eq(100L), eq("通知摘要"), contains("3 条 TASK_CREATED"), isNull(), eq("DIGEST"));

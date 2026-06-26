@@ -26,14 +26,21 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
-    baseline-version: 1.0.25
+    baseline-version: 2.0.0
     validate-on-migrate: true
     out-of-order: false
     clean-disabled: true
+    ignore-migration-patterns: "*:missing"   # 容忍已归档的 1.0.26–1.1.9（线上 history 仍引用）
 
   mail:
     host: localhost
     port: 25
+    username: test@localhost
+    password: ""
+
+  task:
+    scheduling:
+      enabled: false
 
 mybatis-plus:
   configuration:
@@ -57,9 +64,18 @@ jwt:
   token-prefix: Bearer
 
 promanage:
+  metrics:
+    active:
+      enabled: false
+      startup-enabled: false
+  notification:
+    digest:
+      scheduled-enabled: false
   security:
     cors:
       allowed-origins: "*"
+    rate-limit:
+      enabled: false
   tenant:
     isolation-enabled: true
     default-tenant-id: 1
@@ -72,4 +88,6 @@ logging:
   level:
     root: WARN
     com.promanage: DEBUG
+    com.promanage.api.exception.GlobalExceptionHandler: INFO
+    com.promanage.service.impl.AuthServiceImpl: INFO
     org.springframework: WARN

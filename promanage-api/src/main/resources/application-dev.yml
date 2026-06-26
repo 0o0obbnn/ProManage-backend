@@ -19,14 +19,9 @@ spring:
     redis:
       enabled: false
 
-  # Flyway Database Migration Configuration
+  # Flyway 关闭：dev 用 H2，schema 由下方 spring.sql.init 的 dev-auth-bootstrap.sql 构建
   flyway:
-    enabled: true
-    locations: classpath:db/migration
-    baseline-on-migrate: true
-    baseline-version: 0
-    validate-on-migrate: false
-    out-of-order: false
+    enabled: false
 
   # Local H2 bootstrap for front-backend integration debugging.
   sql:
@@ -177,6 +172,10 @@ management:
 
 # ProManage Business Configuration overrides for development
 promanage:
+  metrics:
+    active:
+      enabled: false
+      startup-enabled: false
   security:
     rate-limit:
       enabled: false

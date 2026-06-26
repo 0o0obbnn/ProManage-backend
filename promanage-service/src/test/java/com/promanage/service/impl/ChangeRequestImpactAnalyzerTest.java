@@ -92,6 +92,7 @@ class ChangeRequestImpactAnalyzerTest {
         task1.setProjectId(PROJECT_ID);
         task1.setStatus(0);
         task1.setDeleted(false);
+        task1.setTags("authentication,oauth2");
 
         task2 = new Task();
         task2.setId(202L);
@@ -99,6 +100,7 @@ class ChangeRequestImpactAnalyzerTest {
         task2.setProjectId(PROJECT_ID);
         task2.setStatus(1);
         task2.setDeleted(false);
+        task2.setTags("login,session");
 
         doc1 = new Document();
         doc1.setId(301L);
@@ -189,6 +191,43 @@ class ChangeRequestImpactAnalyzerTest {
                     .thenReturn(Collections.emptyList());
             when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
                     .thenReturn(Collections.emptyList());
+
+            List<ChangeRequestImpact> impacts = analyzer.analyze(changeRequest);
+
+            assertThat(impacts).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should exclude unrelated project entities when no impact signals match")
+        void shouldExcludeUnrelatedEntities_whenNoImpactSignalsMatch() {
+            changeRequest.setTitle("Upgrade invoice export");
+            changeRequest.setDescription("Change CSV delimiter handling for accounting reports");
+            changeRequest.setTags("billing,csv");
+
+            Task unrelatedTask = new Task();
+            unrelatedTask.setId(250L);
+            unrelatedTask.setTitle("Polish avatar upload layout");
+            unrelatedTask.setProjectId(PROJECT_ID);
+            unrelatedTask.setDeleted(false);
+
+            Document unrelatedDocument = new Document();
+            unrelatedDocument.setId(350L);
+            unrelatedDocument.setTitle("Mobile onboarding copy guide");
+            unrelatedDocument.setSummary("Signup wording and welcome text");
+            unrelatedDocument.setProjectId(PROJECT_ID);
+            unrelatedDocument.setDeleted(false);
+
+            TestCase unrelatedTestCase = new TestCase();
+            unrelatedTestCase.setId(450L);
+            unrelatedTestCase.setTitle("Avatar upload accepts png file");
+            unrelatedTestCase.setProjectId(PROJECT_ID);
+
+            when(taskMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(unrelatedTask));
+            when(documentMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(unrelatedDocument));
+            when(testCaseMapper.selectList(any(LambdaQueryWrapper.class)))
+                    .thenReturn(List.of(unrelatedTestCase));
 
             List<ChangeRequestImpact> impacts = analyzer.analyze(changeRequest);
 

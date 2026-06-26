@@ -89,7 +89,7 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
             }
             return result;
         } catch (Exception e) {
-            log.warn("查找关联文档失败, documentId={}", documentId, e);
+            log.warn("查找关联文档失败, documentId={}, error={}", documentId, e.getMessage());
             return List.of();
         }
     }

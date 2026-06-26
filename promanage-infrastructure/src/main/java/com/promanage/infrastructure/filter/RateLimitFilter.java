@@ -16,6 +16,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.util.StringUtils;
 
 /**
  * Rate Limit Filter
@@ -37,9 +39,12 @@ import java.util.concurrent.TimeUnit;
  * @since 2026-05-09
  */
 @Slf4j
+
 @Component
 @RequiredArgsConstructor
 public class RateLimitFilter extends OncePerRequestFilter {
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+
 
     private final RedisTemplate<String, String> redisTemplate;
 
@@ -63,6 +68,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Value("${promanage.security.rate-limit.password-reset.window-hours:1}")
     private int passwordResetWindowHours;
+
+    /**
+     * 是否信任 X-Forwarded-For / X-Real-IP 头（安全修复 H9）。
+     * 默认 false：仅当部署在会"重写"这些头的可信代理之后才置 true，否则限流可被伪造头绕过。
+     */
+    @Value("${promanage.security.rate-limit.trust-forwarded-headers:false}")
+    private boolean trustForwardedHeaders;
 
     private static final String RATE_LIMIT_PREFIX = "rate_limit:";
     private static final String LOGIN_PREFIX = "login:";
@@ -168,34 +180,43 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @return Client IP address
      */
     private String getClientIP(HttpServletRequest request) {
-        String ip = request.getHeader(IP_HEADER);
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader(IP_HEADER_ALT);
+        // 安全修复(H9)：默认不信任可伪造的 X-Forwarded-For / X-Real-IP —— 否则攻击者每次轮换该头
+        // 即可获得全新限流桶，绕过登录/注册/改密的暴力破解防护。
+        // 仅当部署在会"重写"(而非透传)这些头的可信代理之后，才显式开启 trust-forwarded-headers。
+        if (trustForwardedHeaders) {
+            String ip = request.getHeader(IP_HEADER);
+            if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                ip = request.getHeader(IP_HEADER_ALT);
+            }
+            if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
+                // X-Forwarded-For 可能是 "client, proxy1, proxy2"，取第一个
+                if (ip.contains(",")) {
+                    ip = ip.split(",")[0].trim();
+                }
+                return ip;
+            }
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        // Handle multiple IPs in X-Forwarded-For (take first one)
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
+        return request.getRemoteAddr();
     }
 
     private boolean isLoginEndpoint(String uri) {
-        return uri.contains("/auth/login") || uri.contains("/auth/signin");
+        String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/login", path) || PATH_MATCHER.match("/**/auth/signin", path);
     }
 
     private boolean isRegistrationEndpoint(String uri) {
-        return uri.contains("/auth/register") || uri.contains("/auth/signup");
+        String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/register", path) || PATH_MATCHER.match("/**/auth/signup", path);
     }
 
     private boolean isPasswordResetEndpoint(String uri) {
-        return uri.contains("/auth/reset-password") || uri.contains("/auth/reset/password");
+        String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/reset-password", path) || PATH_MATCHER.match("/**/auth/reset/password", path);
     }
 
     private boolean isForgotPasswordEndpoint(String uri) {
-        return uri.contains("/auth/forgot-password") || uri.contains("/auth/forgot/password");
+        String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/forgot-password", path) || PATH_MATCHER.match("/**/auth/forgot/password", path);
     }
 
     @Override

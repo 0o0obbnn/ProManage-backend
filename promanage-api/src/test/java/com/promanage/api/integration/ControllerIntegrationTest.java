@@ -2,11 +2,15 @@ package com.promanage.api.integration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.api.dto.request.LoginRequest;
+import com.promanage.api.dto.request.RegisterRequest;
 import com.promanage.service.dto.request.CreatePermissionRequest;
 import com.promanage.api.dto.request.CreateTestCaseRequest;
 import com.promanage.api.dto.request.UserCreateRequest;
+import com.promanage.api.support.IntegrationTestDataSeeder;
 import com.promanage.common.domain.Result;
+import java.time.LocalDate;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -44,16 +48,30 @@ class ControllerIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private IntegrationTestDataSeeder testDataSeeder;
+
     private String authToken;
+    private IntegrationTestDataSeeder.SeededUsers seededUsers;
+
+    @BeforeEach
+    void setUp() {
+        seededUsers = testDataSeeder.seedUsers();
+    }
 
     @Test
     @DisplayName("完整API流程测试 - 用户登录到权限管理")
     void testCompleteApiFlow() throws Exception {
         // 1. 用户注册
-        UserCreateRequest registerRequest = new UserCreateRequest();
-        registerRequest.setUsername("testuser");
-        registerRequest.setPassword("password123");
-        registerRequest.setEmail("test@example.com");
+        String suffix = nextSuffix();
+        String username = "ituser_" + suffix;
+        String email = "ituser_" + suffix + "@promanage.local";
+
+        RegisterRequest registerRequest = new RegisterRequest();
+        registerRequest.setUsername(username);
+        registerRequest.setPassword(IntegrationTestDataSeeder.PASSWORD);
+        registerRequest.setConfirmPassword(IntegrationTestDataSeeder.PASSWORD);
+        registerRequest.setEmail(email);
         registerRequest.setRealName("测试用户");
 
         mockMvc.perform(post("/api/v1/auth/register")
@@ -61,12 +79,12 @@ class ControllerIntegrationTest {
                 .content(objectMapper.writeValueAsString(registerRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.username").value("testuser"));
+                .andExpect(jsonPath("$.data.username").value(username));
 
         // 2. 用户登录
         LoginRequest loginRequest = new LoginRequest();
-        loginRequest.setUsername("testuser");
-        loginRequest.setPassword("password123");
+        loginRequest.setEmail(email);
+        loginRequest.setPassword(IntegrationTestDataSeeder.PASSWORD);
 
         MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -83,9 +101,11 @@ class ControllerIntegrationTest {
         authToken = (String) dataMap.get("token");
 
         // 3. 创建权限
+        authToken = loginAndGetToken(seededUsers.adminEmail(), seededUsers.adminPassword());
+
         CreatePermissionRequest permissionRequest = new CreatePermissionRequest();
         permissionRequest.setPermissionName("文档管理");
-        permissionRequest.setPermissionCode("document:manage");
+        permissionRequest.setPermissionCode("document:manage:" + suffix);
         permissionRequest.setType("api");
         permissionRequest.setUrl("/api/documents");
         permissionRequest.setMethod("POST");
@@ -109,7 +129,7 @@ class ControllerIntegrationTest {
                 .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.username").value("testuser"));
+                .andExpect(jsonPath("$.data.username").value("codex_it_admin"));
 
         // 6. 用户登出
         mockMvc.perform(post("/api/v1/auth/logout")
@@ -122,19 +142,19 @@ class ControllerIntegrationTest {
     @DisplayName("测试用例管理API流程测试")
     void testTestCaseManagementApiFlow() throws Exception {
         // 1. 先登录获取令牌
-        authToken = loginAndGetToken("testcaseuser", "password123");
+        authToken = loginAndGetToken(seededUsers.adminEmail(), seededUsers.adminPassword());
+        Long projectId = createProjectAndGetId("TESTCASE");
 
         // 2. 创建测试用例
         CreateTestCaseRequest createRequest = new CreateTestCaseRequest();
+        createRequest.setProjectId(projectId);
         createRequest.setTitle("登录功能测试");
         createRequest.setDescription("验证用户登录功能");
         createRequest.setPreconditions("用户已注册");
-        createRequest.setSteps("1. 打开登录页面\n2. 输入用户名密码\n3. 点击登录按钮");
+        createRequest.setSteps("1. 打开登录页面\n2. 输入邮箱密码\n3. 点击登录按钮");
         createRequest.setExpectedResult("登录成功，跳转到主页");
-        createRequest.setType("功能测试");
+        createRequest.setType("FUNCTIONAL");
         createRequest.setPriority(1);
-        // 注释掉setProjectId方法调用，因为CreateTestCaseRequest可能没有这个方法
-        // createRequest.setProjectId(1L);
 
         MvcResult createResult = mockMvc.perform(post("/api/v1/test-cases")
                 .header("Authorization", "Bearer " + authToken)
@@ -160,25 +180,25 @@ class ControllerIntegrationTest {
         // 4. 获取项目测试用例列表
         mockMvc.perform(get("/api/v1/test-cases")
                 .header("Authorization", "Bearer " + authToken)
-                .param("projectId", "1")
+                .param("projectId", String.valueOf(projectId))
                 .param("page", "1")
                 .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.records").isArray());
+                .andExpect(jsonPath("$.data.list").isArray());
 
         // 5. 执行测试用例
         mockMvc.perform(post("/api/v1/test-cases/" + testCaseId + "/execute")
                 .header("Authorization", "Bearer " + authToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"actualResult\":\"登录成功\",\"status\":1,\"executionNotes\":\"测试通过\"}"))
+                .content("{\"result\":\"PASS\",\"actualResult\":\"登录成功\",\"notes\":\"测试通过\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
         // 6. 获取测试用例统计
         mockMvc.perform(get("/api/v1/test-cases/statistics")
                 .header("Authorization", "Bearer " + authToken)
-                .param("projectId", "1"))
+                .param("projectId", String.valueOf(projectId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.totalCount").exists());
@@ -188,13 +208,14 @@ class ControllerIntegrationTest {
     @DisplayName("用户管理API流程测试")
     void testUserManagementApiFlow() throws Exception {
         // 1. 使用管理员账户登录
-        authToken = loginAndGetToken("admin", "admin123");
+        authToken = loginAndGetToken(seededUsers.adminEmail(), seededUsers.adminPassword());
+        String suffix = nextSuffix();
 
         // 2. 创建新用户
         UserCreateRequest createUserRequest = new UserCreateRequest();
-        createUserRequest.setUsername("newuser");
-        createUserRequest.setPassword("password123");
-        createUserRequest.setEmail("newuser@example.com");
+        createUserRequest.setUsername("newuser_" + suffix);
+        createUserRequest.setPassword("UserIt@2026");
+        createUserRequest.setEmail("newuser_" + suffix + "@promanage.local");
         createUserRequest.setRealName("新用户");
         createUserRequest.setPosition("测试工程师");
 
@@ -217,7 +238,7 @@ class ControllerIntegrationTest {
                 .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.username").value("newuser"));
+                .andExpect(jsonPath("$.data.username").value("newuser_" + suffix));
 
         // 4. 获取用户列表
         mockMvc.perform(get("/api/v1/users")
@@ -226,7 +247,7 @@ class ControllerIntegrationTest {
                 .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.records").isArray());
+                .andExpect(jsonPath("$.data.list").isArray());
 
         // 5. 更新用户状态
         mockMvc.perform(put("/api/v1/users/" + userId + "/status")
@@ -237,10 +258,9 @@ class ControllerIntegrationTest {
                 .andExpect(jsonPath("$.code").value(200));
 
         // 6. 分配角色
-        mockMvc.perform(post("/api/v1/users/" + userId + "/roles")
+        mockMvc.perform(post("/api/v1/users/" + userId + "/roles/" + seededUsers.projectMemberRoleId())
                 .header("Authorization", "Bearer " + authToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"roleIds\":[1,2]}"))
+                .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -249,13 +269,21 @@ class ControllerIntegrationTest {
     @DisplayName("权限验证测试")
     void testPermissionValidation() throws Exception {
         // 1. 使用普通用户登录
-        authToken = loginAndGetToken("normaluser", "password123");
+        authToken = loginAndGetToken(seededUsers.normalEmail(), seededUsers.normalPassword());
+        String suffix = nextSuffix();
 
         // 2. 尝试访问管理员权限的API（应该失败）
         mockMvc.perform(post("/api/v1/users")
                 .header("Authorization", "Bearer " + authToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"test\",\"password\":\"test\"}"))
+                .content("""
+                        {
+                          "username": "blocked_%s",
+                          "password": "UserIt@2026",
+                          "email": "blocked_%s@promanage.local",
+                          "realName": "Blocked User"
+                        }
+                        """.formatted(suffix, suffix)))
                 .andExpect(status().isForbidden());
 
         // 3. 尝试访问无权限的API（应该失败）
@@ -273,9 +301,9 @@ class ControllerIntegrationTest {
     /**
      * 登录并获取认证令牌
      */
-    private String loginAndGetToken(String username, String password) throws Exception {
+    private String loginAndGetToken(String email, String password) throws Exception {
         LoginRequest loginRequest = new LoginRequest();
-        loginRequest.setUsername(username);
+        loginRequest.setEmail(email);
         loginRequest.setPassword(password);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
@@ -290,5 +318,47 @@ class ControllerIntegrationTest {
         Result<?> loginResult = objectMapper.readValue(responseContent, Result.class);
         Map<String, Object> tokenDataMap = objectMapper.convertValue(loginResult.getData(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
         return (String) tokenDataMap.get("token");
+    }
+
+    private Long createProjectAndGetId(String prefix) throws Exception {
+        Map<String, Object> request = Map.of(
+                "name", "Integration " + prefix + " Project",
+                "code", nextProjectCode(prefix),
+                "description", "Project created by integration test",
+                "startDate", LocalDate.now().toString(),
+                "type", "WEB",
+                "color", "#1890FF");
+
+        MvcResult result = mockMvc.perform(post("/api/v1/projects")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.id").exists())
+                .andReturn();
+
+        return extractDataId(result);
+    }
+
+    private Long extractDataId(MvcResult result) throws Exception {
+        String responseContent = result.getResponse().getContentAsString();
+        Result<?> response = objectMapper.readValue(responseContent, Result.class);
+        Map<String, Object> dataMap = objectMapper.convertValue(response.getData(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+        return ((Number) dataMap.get("id")).longValue();
+    }
+
+    private String nextProjectCode(String prefix) {
+        return ("IT_" + prefix + "_" + nextSuffix()).toUpperCase();
+    }
+
+    private String nextSuffix() {
+        long value = System.nanoTime();
+        StringBuilder suffix = new StringBuilder();
+        do {
+            suffix.append((char) ('a' + Long.remainderUnsigned(value, 26)));
+            value = Long.divideUnsigned(value, 26);
+        } while (value != 0 && suffix.length() < 12);
+        return suffix.toString();
     }
 }

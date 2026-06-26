@@ -200,6 +200,9 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         versionRecord.setContentHash(computeHash(document.getContent()));
         versionRecord.setIsCurrent(true);
         versionRecord.setCreatorId(creatorId);
+        // 清除旧版本的 is_current 标记
+        documentVersionMapper.clearCurrentFlag(documentId);
+
         documentVersionMapper.insert(versionRecord);
 
         document.setCurrentVersion(newVersion);

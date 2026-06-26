@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -244,6 +245,20 @@ public class OrganizationController {
         return Result.success();
     }
 
+    @PutMapping("/{id}/subscription")
+    @Operation(summary = "更新组织订阅计划", description = "更新指定组织的订阅计划和过期时间")
+    @PreAuthorize("hasAuthority('org:update')")
+    public Result<Void> updateSubscriptionPlan(
+            @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
+            @Parameter(description = "订阅计划") @Valid @RequestBody UpdateSubscriptionPlanRequest request) {
+
+        log.info("更新组织订阅计划, id={}, plan={}", id, request.plan());
+
+        Long currentUserId = requireCurrentUserId();
+        organizationService.updateSubscriptionPlan(id, request.plan(), request.expiresAt(), currentUserId);
+        return Result.success();
+    }
+
     /**
      * 获取组织设置
      *
@@ -289,5 +304,10 @@ public class OrganizationController {
     private Long requireCurrentUserId() {
         return SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
+    }
+
+    public record UpdateSubscriptionPlanRequest(
+            @NotBlank(message = "订阅计划不能为空") String plan,
+            @NotNull(message = "订阅过期时间不能为空") java.time.LocalDateTime expiresAt) {
     }
 }

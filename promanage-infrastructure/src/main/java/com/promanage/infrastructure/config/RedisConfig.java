@@ -3,7 +3,7 @@ package com.promanage.infrastructure.config;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -50,13 +50,7 @@ public class RedisConfig {
         template.setConnectionFactory(connectionFactory);
 
         // Create ObjectMapper with JavaTimeModule
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.activateDefaultTyping(
-            LaissezFaireSubTypeValidator.instance,
-            ObjectMapper.DefaultTyping.NON_FINAL
-        );
+        ObjectMapper objectMapper = secureObjectMapper();
 
         // Use GenericJackson2JsonRedisSerializer with custom ObjectMapper
         GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
@@ -90,13 +84,7 @@ public class RedisConfig {
         log.info("Initializing RedisCacheManager");
 
         // Create ObjectMapper with JavaTimeModule
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.activateDefaultTyping(
-            LaissezFaireSubTypeValidator.instance,
-            ObjectMapper.DefaultTyping.NON_FINAL
-        );
+        ObjectMapper objectMapper = secureObjectMapper();
 
         // Create GenericJackson2JsonRedisSerializer with custom ObjectMapper
         GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
@@ -125,5 +113,26 @@ public class RedisConfig {
 
         log.info("RedisCacheManager initialized successfully");
         return cacheManager;
+    }
+
+    /**
+     * 构建仅信任本项目与受信 JDK 类型的安全 ObjectMapper（安全修复 H8）。
+     * <p>
+     * 用 {@link BasicPolymorphicTypeValidator} 的包前缀白名单替换原先的
+     * {@code LaissezFaireSubTypeValidator}（接受任意子类型），关闭多态反序列化
+     * 实例化任意类的 RCE 风险面，同时保留对本项目 DTO 与常用 JDK 集合/时间类型的支持。
+     * </p>
+     */
+    private static ObjectMapper secureObjectMapper() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+        objectMapper.registerModule(new JavaTimeModule());
+        BasicPolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("com.promanage.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .build();
+        objectMapper.activateDefaultTyping(ptv, ObjectMapper.DefaultTyping.NON_FINAL);
+        return objectMapper;
     }
 }

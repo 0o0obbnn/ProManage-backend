@@ -30,7 +30,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param slug 组织标识符
      * @return Organization 组织实体，如果不存在返回null
      */
-    @Select("SELECT * FROM organizations WHERE slug = #{slug} AND deleted = FALSE")
+    @Select("SELECT * FROM organizations WHERE slug = #{slug} AND deleted_at IS NULL")
     Organization findBySlug(@Param("slug") String slug);
 
     /**
@@ -42,7 +42,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param slug 组织标识符
      * @return true表示存在，false表示不存在
      */
-    @Select("SELECT COUNT(1) FROM organizations WHERE slug = #{slug} AND deleted = FALSE")
+    @Select("SELECT COUNT(1) FROM organizations WHERE slug = #{slug} AND deleted_at IS NULL")
     boolean existsBySlug(@Param("slug") String slug);
 
     /**
@@ -54,7 +54,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param createdBy 创建者ID
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE created_by = #{createdBy} AND deleted = FALSE ORDER BY created_at DESC")
+    @Select("SELECT * FROM organizations WHERE created_by = #{createdBy} AND deleted_at IS NULL ORDER BY created_at DESC")
     List<Organization> findByCreatedBy(@Param("createdBy") Long createdBy);
 
     /**
@@ -66,7 +66,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param isActive 是否激活
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE is_active = #{isActive} AND deleted = FALSE ORDER BY created_at DESC")
+    @Select("SELECT * FROM organizations WHERE is_active = #{isActive} AND deleted_at IS NULL ORDER BY created_at DESC")
     List<Organization> findByActiveStatus(@Param("isActive") Boolean isActive);
 
     /**
@@ -78,7 +78,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param subscriptionPlan 订阅计划
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE subscription_plan = #{subscriptionPlan} AND deleted = FALSE ORDER BY created_at DESC")
+    @Select("SELECT * FROM organizations WHERE subscription_plan = #{subscriptionPlan} AND deleted_at IS NULL ORDER BY created_at DESC")
     List<Organization> findBySubscriptionPlan(@Param("subscriptionPlan") String subscriptionPlan);
 
     /**
@@ -89,7 +89,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      *
      * @return int 组织数量
      */
-    @Select("SELECT COUNT(1) FROM organizations WHERE deleted = FALSE")
+    @Select("SELECT COUNT(1) FROM organizations WHERE deleted_at IS NULL")
     int countAll();
 
     /**
@@ -101,7 +101,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param isActive 是否激活
      * @return int 组织数量
      */
-    @Select("SELECT COUNT(1) FROM organizations WHERE is_active = #{isActive} AND deleted = FALSE")
+    @Select("SELECT COUNT(1) FROM organizations WHERE is_active = #{isActive} AND deleted_at IS NULL")
     int countByActiveStatus(@Param("isActive") Boolean isActive);
 
     /**
@@ -113,7 +113,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param name 组织名称关键字
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE name LIKE CONCAT('%', #{name}, '%') AND deleted = FALSE ORDER BY created_at DESC")
+    @Select("SELECT * FROM organizations WHERE name LIKE CONCAT('%', #{name}, '%') AND deleted_at IS NULL ORDER BY created_at DESC")
     List<Organization> findByNameLike(@Param("name") String name);
 
     /**
@@ -125,7 +125,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      * @param subscriptionPlan 订阅计划
      * @return int 组织数量
      */
-    @Select("SELECT COUNT(1) FROM organizations WHERE subscription_plan = #{subscriptionPlan} AND deleted = FALSE")
+    @Select("SELECT COUNT(1) FROM organizations WHERE subscription_plan = #{subscriptionPlan} AND deleted_at IS NULL")
     int countBySubscriptionPlan(@Param("subscriptionPlan") String subscriptionPlan);
 
     /**
@@ -140,7 +140,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
     @Select("""
             SELECT *
             FROM organizations
-            WHERE deleted = FALSE
+            WHERE deleted_at IS NULL
               AND subscription_expires_at <= CURRENT_TIMESTAMP + (#{days} || ' days')::interval
               AND subscription_expires_at > CURRENT_TIMESTAMP
             """)
@@ -154,7 +154,7 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      *
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE subscription_expires_at <= CURRENT_TIMESTAMP AND deleted = FALSE")
+    @Select("SELECT * FROM organizations WHERE subscription_expires_at <= CURRENT_TIMESTAMP AND deleted_at IS NULL")
     List<Organization> findExpiredSubscriptions();
 
     /**
@@ -165,6 +165,6 @@ public interface OrganizationMapper extends BaseMapper<Organization> {
      *
      * @return List<Organization> 组织列表
      */
-    @Select("SELECT * FROM organizations WHERE deleted = FALSE AND (subscription_plan IS NULL OR subscription_plan = '')")
+    @Select("SELECT * FROM organizations WHERE deleted_at IS NULL AND (subscription_plan IS NULL OR subscription_plan = '')")
     List<Organization> findOrganizationsWithoutSubscription();
 }

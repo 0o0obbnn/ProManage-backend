@@ -1,6 +1,8 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.entity.Document;
@@ -36,6 +38,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -124,6 +127,30 @@ class DocumentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.message").value("操作成功"));
+    }
+
+    @Test
+    void getDocument_whenForbidden_shouldReturn403() throws Exception {
+        when(documentService.getById(eq(99L), eq(100L), eq(true)))
+                .thenThrow(new BusinessException(ResultCode.FORBIDDEN, "无权查看此文档"));
+
+        mockMvc.perform(get("/api/v1/documents/99")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403))
+                .andExpect(jsonPath("$.message").value("无权查看此文档"));
+    }
+
+    @Test
+    void getDocument_whenNotFound_shouldReturn404() throws Exception {
+        when(documentService.getById(eq(88L), eq(100L), eq(true)))
+                .thenThrow(new BusinessException(ResultCode.NOT_FOUND, "文档不存在"));
+
+        mockMvc.perform(get("/api/v1/documents/88")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404))
+                .andExpect(jsonPath("$.message").value("文档不存在"));
     }
 
     private RequestPostProcessor authenticatedUser(Long userId, String... authorities) {

@@ -1,4 +1,6 @@
 package com.promanage.api.controller;
+import com.promanage.api.dto.request.CreateFolderShareRequest;
+import jakarta.validation.Valid;
 
 import com.promanage.common.domain.Result;
 import com.promanage.infrastructure.security.SecurityUtils;
@@ -28,14 +30,12 @@ public class FolderShareController {
     @Operation(summary = "创建文件夹分享", description = "为指定文件夹创建内部用户分享")
     public Result<FolderShare> createShare(
             @PathVariable Long folderId,
-            @RequestBody Map<String, Object> body) {
+            @Valid @RequestBody CreateFolderShareRequest body) {
         Long currentUserId = currentUserId();
-        Long sharedWithUserId = Long.valueOf(body.get("sharedWithUserId").toString());
-        String permissionLevel = (String) body.getOrDefault("permissionLevel", "READ");
-        String expiresAt = (String) body.get("expiresAt");
+        String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
 
         FolderShare share = folderShareService.createShare(
-                folderId, currentUserId, sharedWithUserId, permissionLevel, expiresAt);
+                folderId, currentUserId, body.getSharedWithUserId(), permissionLevel, body.getExpiresAt());
         return Result.success(share);
     }
 
@@ -70,12 +70,14 @@ public class FolderShareController {
     }
 
     @GetMapping("/shares/{token}")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "通过令牌访问", description = "外部用户通过分享令牌验证访问权限")
     public Result<FolderShare> accessByToken(@PathVariable String token) {
         return Result.success(folderShareService.validateShareAccess(token));
     }
 
     @GetMapping("/shares/my")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "查询我收到的分享")
     public Result<List<FolderShare>> myShares() {
         Long userId = currentUserId();

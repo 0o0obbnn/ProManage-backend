@@ -46,6 +46,18 @@ public class SecurityScanTest {
                         events.add(SimpleConditionEvent.violated(method, 
                             String.format("Method %s.%s is an HTTP endpoint but is not annotated with @PreAuthorize", 
                                 method.getOwner().getName(), method.getName())));
+                    } else {
+                        // 强制校验 permitAll() 的滥用情况，实行严格的公开端点白名单过滤
+                        PreAuthorize methodAnnotation = method.reflect().getAnnotation(PreAuthorize.class);
+                        if (methodAnnotation != null && "permitAll()".equals(methodAnnotation.value())) {
+                            boolean isAllowed = method.getOwner().getSimpleName().equals("FolderShareController")
+                                    && method.getName().equals("accessByToken");
+                            if (!isAllowed) {
+                                events.add(SimpleConditionEvent.violated(method,
+                                    String.format("Method %s.%s uses permitAll() but is not in the public endpoint whitelist",
+                                        method.getOwner().getName(), method.getName())));
+                            }
+                        }
                     }
                 }
             });

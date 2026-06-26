@@ -17,14 +17,14 @@ public interface IAuthService {
     /**
      * 用户认证
      * <p>
-     * 验证用户名和密码，返回认证成功的用户信息
+     * 验证邮箱和密码，返回认证成功的用户信息
      * </p>
      *
-     * @param username 用户名
+     * @param email 登录邮箱
      * @param password 密码
      * @return 用户信息
      */
-    User authenticate(String username, String password);
+    User authenticate(String email, String password);
 
     /**
      * 更新最后登录信息

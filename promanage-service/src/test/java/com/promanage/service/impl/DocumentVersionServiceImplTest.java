@@ -66,7 +66,7 @@ class DocumentVersionServiceImplTest {
     @DisplayName("should list versions for document")
     void shouldListVersions_whenDocumentIdProvided() {
         when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        when(permissionService.isProjectMember(PROJECT_ID, USER_ID)).thenReturn(true);
+        when(permissionService.isProjectMember(USER_ID, PROJECT_ID)).thenReturn(true);
         when(documentVersionMapper.findByDocumentId(DOCUMENT_ID))
             .thenReturn(Arrays.asList(testVersion));
 
@@ -81,7 +81,7 @@ class DocumentVersionServiceImplTest {
     @DisplayName("should return empty list when no versions exist")
     void shouldReturnEmptyList_whenNoVersionsExist() {
         when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        when(permissionService.isProjectMember(PROJECT_ID, USER_ID)).thenReturn(true);
+        when(permissionService.isProjectMember(USER_ID, PROJECT_ID)).thenReturn(true);
         when(documentVersionMapper.findByDocumentId(DOCUMENT_ID))
             .thenReturn(Collections.emptyList());
 
@@ -94,7 +94,7 @@ class DocumentVersionServiceImplTest {
 
     private void setupPermissionMocks() {
         when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(testDocument);
-        when(permissionService.isProjectMember(PROJECT_ID, USER_ID)).thenReturn(true);
+        when(permissionService.isProjectMember(USER_ID, PROJECT_ID)).thenReturn(true);
     }
 
     private DocumentVersion makeVersion(Long id, String version, String content, String contentType) {
@@ -363,6 +363,7 @@ class DocumentVersionServiceImplTest {
             String version = documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID);
 
             assertThat(version).isEqualTo("1.0");
+            verify(documentVersionMapper, times(1)).clearCurrentFlag(DOCUMENT_ID);
             verify(documentVersionMapper, times(1)).insert(any(DocumentVersion.class));
         }
 
@@ -374,11 +375,12 @@ class DocumentVersionServiceImplTest {
             doc.setProjectId(PROJECT_ID);
             doc.setCreatorId(200L); // 别人创建的
             when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(doc);
-            when(permissionService.isProjectAdmin(PROJECT_ID, USER_ID)).thenReturn(true);
+            when(permissionService.isProjectAdmin(USER_ID, PROJECT_ID)).thenReturn(true);
 
             String version = documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID);
 
             assertThat(version).isEqualTo("1.0");
+            verify(documentVersionMapper, times(1)).clearCurrentFlag(DOCUMENT_ID);
             verify(documentVersionMapper, times(1)).insert(any(DocumentVersion.class));
         }
 
@@ -390,7 +392,7 @@ class DocumentVersionServiceImplTest {
             doc.setProjectId(PROJECT_ID);
             doc.setCreatorId(200L); // 别人创建的
             when(documentMapper.selectById(DOCUMENT_ID)).thenReturn(doc);
-            when(permissionService.isProjectAdmin(PROJECT_ID, USER_ID)).thenReturn(false);
+            when(permissionService.isProjectAdmin(USER_ID, PROJECT_ID)).thenReturn(false);
 
             assertThatThrownBy(() -> documentVersionService.autoCreateVersion(DOCUMENT_ID, "changelog", USER_ID))
                     .isInstanceOf(BusinessException.class)

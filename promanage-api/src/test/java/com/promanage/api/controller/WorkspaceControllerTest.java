@@ -41,7 +41,6 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -90,10 +89,7 @@ class WorkspaceControllerTest {
     @DisplayName("旧路径 /api/workspace/* 已废弃并返回 404")
     void oldWorkspacePathShouldReturn404() throws Exception {
         mockMvc.perform(get("/api/workspace/dashboard"))
-                .andExpect(result -> {
-                    int httpStatus = result.getResponse().getStatus();
-                    assertTrue(httpStatus != 200);
-                });
+                .andExpect(status().isNotFound());
     }
 
     // ========== dashboard tests ==========

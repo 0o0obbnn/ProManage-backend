@@ -11,6 +11,8 @@ spring:
     username: sa
     password: 
     type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      validation-query: SELECT 1
 
   # Redis Configuration (disabled for tests)
   data:
@@ -27,6 +29,10 @@ spring:
     port: 25
     username: test@example.com
     password: password
+
+  task:
+    scheduling:
+      enabled: false
 
 # MyBatis Plus Configuration
 mybatis-plus:
@@ -45,6 +51,8 @@ logging:
   level:
     root: INFO
     com.promanage: DEBUG
+    com.promanage.api.exception.GlobalExceptionHandler: INFO
+    com.promanage.service.impl.AuthServiceImpl: INFO
     org.springframework: WARN
 
 # JWT Configuration for test
@@ -58,6 +66,13 @@ jwt:
 
 # ProManage Security Configuration for test
 promanage:
+  metrics:
+    active:
+      enabled: false
+      startup-enabled: false
+  notification:
+    digest:
+      scheduled-enabled: false
   security:
     cors:
       allowed-origins: "*"

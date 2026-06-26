@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.promanage.service.mapper.DocumentFavoriteMapper">
+
+    <!-- 根据用户ID查询收藏的文档ID列表 -->
+    <select id="findDocumentIdsByUserId" resultType="long">
+        SELECT document_id FROM document_favorites
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 根据文档ID查询收藏的用户ID列表 -->
+    <select id="findUserIdsByDocumentId" resultType="long">
+        SELECT user_id FROM document_favorites
+        WHERE document_id = #{documentId}
+    </select>
+
+    <!-- 统计文档的收藏数量 -->
+    <select id="countByDocumentId" resultType="int">
+        SELECT COUNT(*) FROM document_favorites
+        WHERE document_id = #{documentId}
+    </select>
+
+    <!-- 检查用户是否已收藏文档 -->
+    <select id="countByDocumentIdAndUserId" resultType="int">
+        SELECT COUNT(*) FROM document_favorites
+        WHERE document_id = #{documentId}
+        AND user_id = #{userId}
+    </select>
+
+    <!-- 根据用户ID和文档ID查询收藏记录 -->
+    <select id="findByDocumentIdAndUserId" resultType="com.promanage.service.entity.DocumentFavorite">
+        SELECT * FROM document_favorites
+        WHERE document_id = #{documentId}
+        AND user_id = #{userId}
+    </select>
+
+    <!-- 删除用户对文档的收藏 -->
+    <delete id="deleteByDocumentIdAndUserId">
+        DELETE FROM document_favorites
+        WHERE document_id = #{documentId}
+        AND user_id = #{userId}
+    </delete>
+
+    <!-- 删除文档的所有收藏记录 -->
+    <delete id="deleteByDocumentId">
+        DELETE FROM document_favorites
+        WHERE document_id = #{documentId}
+    </delete>
+
+    <!-- 删除用户的所有收藏记录 -->
+    <delete id="deleteByUserId">
+        DELETE FROM document_favorites
+        WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

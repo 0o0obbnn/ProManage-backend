@@ -1,11 +1,12 @@
 package com.promanage.integration;
 
 import com.promanage.api.ProManageApplication;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
+import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.IOrganizationService;
@@ -17,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,12 +30,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
+import static com.promanage.integration.IntegrationTestSecuritySupport.authenticatedUser;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -69,9 +70,6 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
     @MockitoBean
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
-    @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
-
     private MockMvc mockMvc;
     private List<Organization> activeOrganizations;
     private List<Organization> expiredOrganizations;
@@ -81,7 +79,9 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
         
         // 创建测试用户
         testUser = new User();
@@ -165,7 +165,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(15))
@@ -180,14 +180,14 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         // 查询包含已过期订阅的组织
         PageResult<Organization> pageResult = PageResult.of(allOrganizations, 30L, 1, 30);
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(30), isNull(), eq(true)))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(30), isNull(), nullable(Boolean.class)))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "30")
                         .param("includeExpired", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(30))
@@ -201,14 +201,14 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         // 仅查询已过期订阅的组织
         PageResult<Organization> pageResult = PageResult.of(expiredOrganizations, 10L, 1, 20);
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), eq(false)))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), nullable(Boolean.class)))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("onlyExpired", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(10))
@@ -223,14 +223,14 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         // 查询即将过期（7天内）的组织
         PageResult<Organization> pageResult = PageResult.of(expiringSoonOrganizations, 5L, 1, 20);
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), eq(true)))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), nullable(Boolean.class)))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("expiringWithinDays", "7")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -252,7 +252,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(15))
@@ -277,7 +277,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("keyword", "有效")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -293,14 +293,14 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         List<Organization> proAndValid = activeOrganizations.subList(0, 10);
         PageResult<Organization> pageResult = PageResult.of(proAndValid, 10L, 1, 20);
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), eq(true)))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), nullable(Boolean.class)))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
                         .param("subscriptionPlan", "PRO")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(10))
@@ -313,10 +313,10 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
     void expiredSubscription_operations_shouldBeRestricted() throws Exception {
         // 尝试对已过期订阅的组织进行操作
         when(organizationService.getOrganizationById(eq(16L), eq(1L)))
-                .thenThrow(new RuntimeException("订阅已过期，无法访问"));
+                .thenThrow(new BusinessException(ResultCode.FORBIDDEN, "订阅已过期，无法访问"));
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 16L) // 已过期订阅的组织
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法访问"));
@@ -333,13 +333,13 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                 """;
 
         // 尝试更新已过期订阅的组织
-        when(organizationService.updateOrganization(any(Organization.class), eq(1L)))
-                .thenThrow(new RuntimeException("订阅已过期，无法操作"));
+        when(organizationService.getOrganizationById(eq(16L), eq(1L)))
+                .thenThrow(new BusinessException(ResultCode.FORBIDDEN, "订阅已过期，无法操作"));
 
         mockMvc.perform(put("/api/v1/organizations/{id}", 16L) // 已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
+                        .with(authenticatedUser(1L, "org:update")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法操作"));
@@ -361,12 +361,12 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
 
         // 尝试更新已过期订阅组织的设置
         when(organizationService.updateOrganizationSettings(eq(16L), any(), eq(1L)))
-                .thenThrow(new RuntimeException("订阅已过期，无法操作"));
+                .thenThrow(new BusinessException(ResultCode.FORBIDDEN, "订阅已过期，无法操作"));
 
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 16L) // 已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(settingsJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
+                        .with(authenticatedUser(1L, "org:update")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").value("订阅已过期，无法操作"));
@@ -388,7 +388,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 16L) // 续费已过期订阅的组织
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(renewalJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update")).password("password")))
+                        .with(authenticatedUser(1L, "org:update")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -399,7 +399,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
         // 查询即将过期的组织（用于提醒）
         PageResult<Organization> pageResult = PageResult.of(expiringSoonOrganizations, 5L, 1, 20);
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), eq(true)))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), nullable(Boolean.class)))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
@@ -407,7 +407,7 @@ class SubscriptionExpiryIntegrationTest extends PostgreSQLContainerBaseTest {
                         .param("pageSize", "20")
                         .param("expiringWithinDays", "7")
                         .param("forReminder", "true")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.total").value(5))

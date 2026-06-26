@@ -51,11 +51,12 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: false
-    baseline-version: 0
+    baseline-on-migrate: true
+    baseline-version: 2.0.0
     validate-on-migrate: true
     out-of-order: false
     clean-disabled: true
+    ignore-migration-patterns: "*:missing"
     table: flyway_schema_history
     encoding: UTF-8
     placeholder-replacement: true
@@ -157,6 +158,13 @@ management:
 # Server Configuration
 server:
   port: ${SERVER_PORT:8080}
+  # 安全修复(H11)：生产环境不向客户端回显异常 message / 绑定错误 / 堆栈，
+  # 防止绕过 GlobalExceptionHandler 的容器级(/error)错误泄漏内部细节（基础 application.yml 为便于开发设为 always）
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
   # Enable HTTPS in production
   # ssl:
   #   enabled: true

@@ -16,8 +16,10 @@ import com.promanage.service.dto.ProjectMemberDTO;
 import com.promanage.dto.ProjectStatsDTO;
 import com.promanage.dto.UpdateProjectRequestDTO;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.IProjectActivityService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.entity.Project;
+import com.promanage.service.entity.ProjectActivity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,6 +47,7 @@ import java.util.List;
 public class ProjectController {
 
     private final IProjectService projectService;
+    private final IProjectActivityService projectActivityService;
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
@@ -73,6 +76,8 @@ public class ProjectController {
         try {
             PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
             return Result.success(result);
+        } catch (BusinessException ex) {
+            throw ex;
         } catch (Exception ex) {
             log.warn("分页查询项目降级返回空列表, userId={}, organizationId={}, err={}", userId, effectiveOrganizationId, ex.getMessage());
             return Result.success(PageResult.of(List.of(), 0L, page, pageSize));
@@ -98,6 +103,8 @@ public class ProjectController {
         try {
             ProjectDTO dto = projectService.getProjectDTOById(projectId, userId);
             return Result.success(dto);
+        } catch (BusinessException ex) {
+            throw ex;
         } catch (Exception ex) {
             log.warn("获取项目详情降级返回兼容数据, projectId={}, userId={}, err={}", projectId, userId, ex.getMessage());
             ProjectDTO fallback = ProjectDTO.builder()
@@ -202,6 +209,19 @@ public class ProjectController {
             log.warn("获取项目成员降级为空列表, projectId={}, userId={}, err={}", projectId, userId, ex.getMessage());
             return Result.success(PageResult.of(List.of(), 0L, page, pageSize));
         }
+    }
+
+    @GetMapping("/{projectId}/activities")
+    @PreAuthorize("hasAnyAuthority('project:read','project:view')")
+    @Operation(summary = "分页获取项目动态", description = "返回指定项目的活动时间线")
+    public Result<PageResult<ProjectActivity>> listProjectActivities(
+            @PathVariable Long projectId,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+        projectService.getProjectDTOById(projectId, userId);
+        return Result.success(projectActivityService.getProjectActivities(projectId, page, pageSize));
     }
 
     @PostMapping("/{projectId}/members")

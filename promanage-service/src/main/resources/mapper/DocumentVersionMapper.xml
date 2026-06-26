@@ -41,4 +41,13 @@
         WHERE document_id = #{documentId}
     </delete>
 
+    <!-- 清除文档的所有当前版本标记 -->
+    <update id="clearCurrentFlag">
+        UPDATE tb_document_version
+        SET is_current = false
+        WHERE document_id = #{documentId}
+        AND is_current = true
+        AND deleted = false
+    </update>
+
 </mapper>

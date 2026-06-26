@@ -6,11 +6,14 @@ import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerIntercept
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 
-import com.promanage.infrastructure.tenant.PostgresRlsInterceptor;
 import com.promanage.infrastructure.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -29,6 +32,9 @@ import java.util.List;
 @EnableTransactionManagement
 public class MyBatisPlusConfig {
 
+    private static final String MISSING_TENANT_MESSAGE =
+            "Tenant context is required for authenticated tenant-scoped queries";
+
     private static final List<String> TENANT_TABLES = Arrays.asList(
             "tb_project", "tb_user", "tb_role", "tb_permission",
             "tb_role_permission", "tb_notification",
@@ -41,17 +47,20 @@ public class MyBatisPlusConfig {
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
 
-        // 1. Add Postgres RLS Interceptor (must be before SQL rewriting to set session variable)
-        interceptor.addInnerInterceptor(new PostgresRlsInterceptor());
-
-        // 2. Add MyBatis-Plus Tenant Interceptor (for SQL rewriting)
+        // 1. Add MyBatis-Plus Tenant Interceptor (for SQL rewriting)
         TenantLineInnerInterceptor tenantInterceptor = new TenantLineInnerInterceptor(
             new com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler() {
                 @Override
                 public Expression getTenantId() {
                     Long tenantId = TenantContext.getTenantId();
-                    // Return current tenant ID, or 0 if not set (which should trigger RLS denial)
-                    return new LongValue(tenantId != null ? tenantId : 0L);
+                    if (tenantId != null) {
+                        return new LongValue(tenantId);
+                    }
+                    if (isAuthenticatedPrincipal()) {
+                        log.warn(MISSING_TENANT_MESSAGE);
+                        throw new AccessDeniedException(MISSING_TENANT_MESSAGE);
+                    }
+                    return new LongValue(0L);
                 }
 
                 @Override
@@ -73,5 +82,12 @@ public class MyBatisPlusConfig {
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
 
         return interceptor;
+    }
+
+    private static boolean isAuthenticatedPrincipal() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
     }
 }

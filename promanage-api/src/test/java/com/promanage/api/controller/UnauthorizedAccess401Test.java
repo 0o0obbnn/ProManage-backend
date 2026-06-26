@@ -1,22 +1,26 @@
 package com.promanage.api.controller;
 
-import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.api.support.MyBatisMapperScanTestConfig;
+import com.promanage.infrastructure.security.SecurityConfig;
 import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.dto.mapper.OrganizationDtoMapper;
 import com.promanage.service.IOrganizationService;
+import com.promanage.service.mapper.AuditLogMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.mybatis.spring.mapper.MapperFactoryBean;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,9 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(
         value = OrganizationController.class,
+        excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
         properties = "spring.main.lazy-initialization=true"
 )
-@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
 @DisplayName("未登录401回归测试")
 class UnauthorizedAccess401Test {
 
@@ -53,10 +58,7 @@ class UnauthorizedAccess401Test {
     private TokenBlacklistService tokenBlacklistService;
 
     @MockitoBean
-    private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
-
-    @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    private AuditLogMapper auditLogMapper;
 
     @BeforeEach
     void setUp() {
@@ -76,7 +78,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").exists());
     }
 
@@ -85,7 +87,7 @@ class UnauthorizedAccess401Test {
     void getOrganization_unauthorized_shouldReturn401() throws Exception {
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -95,7 +97,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -113,7 +115,7 @@ class UnauthorizedAccess401Test {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orgJson))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -130,7 +132,7 @@ class UnauthorizedAccess401Test {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orgJson))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -138,7 +140,7 @@ class UnauthorizedAccess401Test {
     void deleteOrganization_unauthorized_shouldReturn401() throws Exception {
         mockMvc.perform(delete("/api/v1/organizations/{id}", 1L))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -146,7 +148,7 @@ class UnauthorizedAccess401Test {
     void getOrganizationSettings_unauthorized_shouldReturn401() throws Exception {
         mockMvc.perform(get("/api/v1/organizations/{id}/settings", 1L))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -180,40 +182,23 @@ class UnauthorizedAccess401Test {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(settingsJson))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
     @DisplayName("未登录激活组织应返回401")
     void activateOrganization_unauthorized_shouldReturn401() throws Exception {
-        mockMvc.perform(put("/api/v1/organizations/{id}/activate", 1L))
+        mockMvc.perform(post("/api/v1/organizations/{id}/activate", 1L))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
     @DisplayName("未登录停用组织应返回401")
     void deactivateOrganization_unauthorized_shouldReturn401() throws Exception {
-        mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 1L))
+        mockMvc.perform(post("/api/v1/organizations/{id}/deactivate", 1L))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
-    }
-
-    @Test
-    @DisplayName("未登录更新订阅计划应返回401")
-    void updateSubscriptionPlan_unauthorized_shouldReturn401() throws Exception {
-        String subscriptionJson = """
-                {
-                    "plan": "PRO",
-                    "expiresAt": "2025-12-31T23:59:59"
-                }
-                """;
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 1L)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(subscriptionJson))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -224,7 +209,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -235,7 +220,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -246,7 +231,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -256,7 +241,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -267,7 +252,7 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
@@ -278,6 +263,6 @@ class UnauthorizedAccess401Test {
                         .param("page", "1")
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(401));
+                .andExpect(jsonPath("$.status").value(401));
     }
 }

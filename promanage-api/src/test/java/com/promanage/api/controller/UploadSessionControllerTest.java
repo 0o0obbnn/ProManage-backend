@@ -190,6 +190,6 @@ class UploadSessionControllerTest {
                                     "chunkSize": 512
                                 }
                                 """))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isUnauthorized());
     }
 }

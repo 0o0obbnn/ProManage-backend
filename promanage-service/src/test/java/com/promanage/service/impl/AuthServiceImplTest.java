@@ -228,10 +228,10 @@ class AuthServiceImplTest {
     void shouldRejectLogin_whenStatusIsDisabled() {
         User disabledUser = createTestUser();
         disabledUser.setStatus(0);
-        when(userService.getByUsername("testuser")).thenReturn(disabledUser);
+        when(userService.getByEmail("testuser@example.com")).thenReturn(disabledUser);
         when(passwordEncoder.matches("password", "encoded")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.authenticate("testuser", "password"))
+        assertThatThrownBy(() -> authService.authenticate("testuser@example.com", "password"))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("禁用");
     }
@@ -241,10 +241,10 @@ class AuthServiceImplTest {
     void shouldAllowLogin_whenStatusIsEnabled() {
         User enabledUser = createTestUser();
         enabledUser.setStatus(1);
-        when(userService.getByUsername("testuser")).thenReturn(enabledUser);
+        when(userService.getByEmail("testuser@example.com")).thenReturn(enabledUser);
         when(passwordEncoder.matches("password", "encoded")).thenReturn(true);
 
-        User result = authService.authenticate("testuser", "password");
+        User result = authService.authenticate("testuser@example.com", "password");
         assertThat(result).isNotNull();
         assertThat(result.getUsername()).isEqualTo("testuser");
     }
@@ -254,10 +254,10 @@ class AuthServiceImplTest {
     void shouldRejectLogin_whenStatusIsLocked() {
         User lockedUser = createTestUser();
         lockedUser.setStatus(2);
-        when(userService.getByUsername("testuser")).thenReturn(lockedUser);
+        when(userService.getByEmail("testuser@example.com")).thenReturn(lockedUser);
         when(passwordEncoder.matches("password", "encoded")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.authenticate("testuser", "password"))
+        assertThatThrownBy(() -> authService.authenticate("testuser@example.com", "password"))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("锁定");
     }

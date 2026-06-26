@@ -91,7 +91,10 @@ public class SecurityConfig {
             "/favicon.ico",
 
             // Error page
-            "/error"
+            "/error",
+
+            // WebSocket handshake carries JWT in query/subprotocol and is validated by the handler.
+            "/ws/notifications"
     };
 
     /**

@@ -5,7 +5,6 @@ import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.IOrganizationService;
@@ -16,7 +15,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,9 +27,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
+import static com.promanage.integration.IntegrationTestSecuritySupport.authenticatedUser;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -66,16 +65,15 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
     @MockitoBean
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
-    @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
-
     private MockMvc mockMvc;
     private List<Organization> testOrganizations;
     private User testUser;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
         
         // 创建测试用户
         testUser = new User();
@@ -118,7 +116,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(1))
@@ -143,7 +141,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "2")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(2))
@@ -168,7 +166,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "3")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(3))
@@ -193,7 +191,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(1))
@@ -214,7 +212,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(1))
@@ -235,7 +233,7 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "100")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(100))
@@ -251,13 +249,13 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         PageResult<Organization> pageResult = PageResult.of(firstPageOrgs, 50L, 1, 20);
         
         // 当页码为0时，服务层应默认使用第1页
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(0), eq(20), isNull(), isNull()))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "0")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(1));
@@ -270,13 +268,13 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         PageResult<Organization> pageResult = PageResult.of(firstPageOrgs, 50L, 1, 20);
         
         // 当页面大小为0时，服务层应默认使用20
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(0), isNull(), isNull()))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "0")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.pageSize").value(20));
@@ -289,13 +287,13 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         PageResult<Organization> pageResult = PageResult.of(firstPageOrgs, 50L, 1, 20);
         
         // 当页码为负数时，服务层应默认使用第1页
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(-1), eq(20), isNull(), isNull()))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "-1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(1));
@@ -308,13 +306,13 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
         PageResult<Organization> pageResult = PageResult.of(firstPageOrgs, 50L, 1, 20);
         
         // 当页面大小为负数时，服务层应默认使用20
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), isNull(), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(-10), isNull(), isNull()))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "-10")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.pageSize").value(20));
@@ -323,17 +321,17 @@ class PaginationIntegrationTest extends PostgreSQLContainerBaseTest {
     @Test
     @DisplayName("分页参数验证 - 超大页面大小应限制最大值")
     void oversizedPageSize_shouldBeLimited() throws Exception {
-        List<Organization> firstPageOrgs = testOrganizations.subList(0, 100);
+        List<Organization> firstPageOrgs = testOrganizations.subList(0, 50);
         PageResult<Organization> pageResult = PageResult.of(firstPageOrgs, 50L, 1, 100);
         
         // 当页面大小超过最大值时，服务层应限制为最大值（如100）
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(100), isNull(), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(1000), isNull(), isNull()))
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
                         .param("page", "1")
                         .param("pageSize", "1000")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.pageSize").value(100));

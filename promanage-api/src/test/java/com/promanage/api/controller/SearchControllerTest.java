@@ -1,25 +1,34 @@
 package com.promanage.api.controller;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.api.support.MyBatisMapperScanTestConfig;
+import com.promanage.dto.ProjectDTO;
+import com.promanage.infrastructure.security.SecurityConfig;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.service.IDocumentService;
+import com.promanage.service.IChangeRequestService;
 import com.promanage.service.ISearchService;
 import com.promanage.service.ITaskService;
+import com.promanage.service.entity.Document;
+import com.promanage.service.entity.Project;
+import com.promanage.service.entity.Task;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.mybatis.spring.mapper.MapperFactoryBean;
+import com.promanage.service.mapper.AuditLogMapper;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -32,9 +41,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(
         value = SearchController.class,
+        excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
         properties = "spring.main.lazy-initialization=true"
 )
-@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
 @WithMockUser(authorities = "search:read")
 class SearchControllerTest {
 
@@ -54,6 +64,9 @@ class SearchControllerTest {
     private IDocumentService documentService;
 
     @MockitoBean
+    private IChangeRequestService changeRequestService;
+
+    @MockitoBean
     private ProjectDtoMapper projectDtoMapper;
 
     @MockitoBean
@@ -66,13 +79,10 @@ class SearchControllerTest {
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
     @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
-
-    @MockitoBean
     private RedisTemplate<String, String> redisTemplate;
 
     @MockitoBean
-    private SqlSessionTemplate sqlSessionTemplate;
+    private AuditLogMapper auditLogMapper;
 
     @Test
     void globalSearch_withValidParameters_shouldReturnResults() throws Exception {
@@ -96,7 +106,7 @@ class SearchControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("success"))
+                .andExpect(jsonPath("$.message").value("操作成功"))
                 .andExpect(jsonPath("$.data.list").isArray())
                 .andExpect(jsonPath("$.data.list.length()").value(2))
                 .andExpect(jsonPath("$.data.total").value(2));
@@ -113,6 +123,7 @@ class SearchControllerTest {
         );
         when(searchService.globalSearch(anyString(), anyString(), eq("1"), anyInt(), anyInt()))
                 .thenReturn(searchResult);
+        when(projectService.isProjectMember(eq(1L), anyLong())).thenReturn(true);
 
         // When & Then
         mockMvc.perform(get("/api/v1/search")
@@ -157,6 +168,7 @@ class SearchControllerTest {
         );
         when(searchService.searchDocuments(anyString(), any(), anyInt(), anyInt()))
                 .thenReturn(documentResult);
+        when(documentService.getById(eq(1L), anyLong(), eq(false))).thenReturn(createTestDocument());
 
         // When & Then
         mockMvc.perform(get("/api/v1/search/documents")
@@ -179,6 +191,8 @@ class SearchControllerTest {
         );
         when(searchService.searchDocuments(anyString(), eq(1L), anyInt(), anyInt()))
                 .thenReturn(documentResult);
+        when(projectService.isProjectMember(eq(1L), anyLong())).thenReturn(true);
+        when(documentService.getById(eq(1L), anyLong(), eq(false))).thenReturn(createTestDocument());
 
         // When & Then
         mockMvc.perform(get("/api/v1/search/documents")
@@ -201,6 +215,9 @@ class SearchControllerTest {
         );
         when(searchService.searchProjects(anyString(), anyInt(), anyInt()))
                 .thenReturn(projectResult);
+        Project project = createTestProject();
+        when(projectService.getById(eq(1L))).thenReturn(project);
+        when(projectDtoMapper.toDto(project)).thenReturn(createTestProjectDto());
 
         // When & Then
         mockMvc.perform(get("/api/v1/search/projects")
@@ -223,6 +240,7 @@ class SearchControllerTest {
         );
         when(searchService.searchTasks(anyString(), any(), anyInt(), anyInt()))
                 .thenReturn(taskResult);
+        when(taskService.getTaskById(eq(1L))).thenReturn(createTestTask());
 
         // When & Then
         mockMvc.perform(get("/api/v1/search/tasks")
@@ -245,6 +263,8 @@ class SearchControllerTest {
         );
         when(searchService.searchTasks(anyString(), eq(1L), anyInt(), anyInt()))
                 .thenReturn(taskResult);
+        when(projectService.isProjectMember(eq(1L), anyLong())).thenReturn(true);
+        when(taskService.getTaskById(eq(1L))).thenReturn(createTestTask());
 
         // When & Then
         mockMvc.perform(get("/api/v1/search/tasks")
@@ -287,6 +307,57 @@ class SearchControllerTest {
                 type, id, title, content, content, 
                 "testuser", "2025-10-07T10:00:00", "2025-10-07T10:00:00", 1L, "Test Project"
         );
+    }
+
+    private Document createTestDocument() {
+        Document document = new Document();
+        document.setId(1L);
+        document.setTitle("Test Document");
+        document.setSummary("Test content");
+        document.setType("PRD");
+        document.setStatus(2);
+        document.setProjectId(1L);
+        document.setFolderId(0L);
+        document.setCurrentVersion("1.0.0");
+        document.setIsTemplate(false);
+        return document;
+    }
+
+    private Project createTestProject() {
+        Project project = new Project();
+        project.setId(1L);
+        project.setName("Test Project");
+        project.setCode("TEST");
+        project.setDescription("Test description");
+        project.setStatus(1);
+        project.setOrganizationId(1L);
+        project.setOwnerId(1L);
+        project.setPriority(2);
+        project.setProgress(10);
+        return project;
+    }
+
+    private ProjectDTO createTestProjectDto() {
+        return ProjectDTO.builder()
+                .id(1L)
+                .name("Test Project")
+                .code("TEST")
+                .description("Test description")
+                .organizationId(1L)
+                .ownerId(1L)
+                .progress(10)
+                .build();
+    }
+
+    private Task createTestTask() {
+        Task task = new Task();
+        task.setId(1L);
+        task.setTitle("Test Task");
+        task.setDescription("Test task description");
+        task.setStatus(0);
+        task.setPriority(2);
+        task.setProjectId(1L);
+        return task;
     }
 
     

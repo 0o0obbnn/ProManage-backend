@@ -47,7 +47,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
             HttpServletResponse response,
             AuthenticationException authException) throws IOException {
 
-        log.error("Authentication error: {} from IP: {}",
+        log.warn("Unauthenticated request rejected: message={}, ip={}",
                 authException.getMessage(),
                 getClientIpAddress(request));
 

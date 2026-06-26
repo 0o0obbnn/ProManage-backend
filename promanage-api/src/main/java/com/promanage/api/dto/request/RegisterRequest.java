@@ -22,16 +22,15 @@ import lombok.Data;
 public class RegisterRequest {
 
     /**
-     * 用户名
+     * 用户名（内部句柄，可选）
      * <p>
-     * 必填项，长度限制为3-50个字符
-     * 用户名必须唯一，只能包含字母、数字和下划线
+     * 邮箱登录模式下不再由用户填写；留空时系统会按邮箱自动生成唯一用户名。
+     * 如提供，则长度3-50个字符，且只能包含字母、数字和下划线。
      * </p>
      */
-    @NotBlank(message = "用户名不能为空")
     @Size(min = 3, max = 50, message = "用户名长度必须在3-50个字符之间")
     @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "用户名只能包含字母、数字和下划线")
-    @Schema(description = "用户名", example = "john_doe", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "用户名（可选，留空自动生成）", example = "john_doe")
     private String username;
 
     /**

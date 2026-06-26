@@ -817,7 +817,8 @@ public class TaskServiceImpl implements ITaskService {
         try {
             searchIndexingService.indexTask(task);
         } catch (Exception e) {
-            log.error("Search indexing failed for task id={}", task.getId(), e);
+            log.warn("Search index update skipped for task id={}, error={}", task.getId(), e.getMessage());
+            log.debug("Search index update exception stack trace", e);
         }
     }
 
@@ -828,7 +829,8 @@ public class TaskServiceImpl implements ITaskService {
         try {
             searchIndexingService.deleteTask(taskId);
         } catch (Exception e) {
-            log.error("Search delete-index failed for task id={}", taskId, e);
+            log.warn("Search index delete skipped for task id={}, error={}", taskId, e.getMessage());
+            log.debug("Search index delete exception stack trace", e);
         }
     }
 }

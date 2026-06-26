@@ -18,7 +18,6 @@ import com.promanage.service.notification.NotificationDeliveryChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
@@ -193,17 +192,11 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                             channel.getChannelName(), userId, deliveryResult.message());
                 }
             } catch (Exception e) {
-                log.error("External delivery threw unexpected exception: channel={}, userId={}, error={}",
-                        channel.getChannelName(), userId, e.getMessage(), e);
+                log.warn("External delivery skipped after channel exception: channel={}, userId={}, error={}",
+                        channel.getChannelName(), userId, e.getMessage());
+                log.debug("External delivery exception stack trace", e);
             }
         }
-    }
-
-    @Scheduled(fixedDelayString = "${promanage.notification.digest.dispatch-interval-ms:60000}",
-            initialDelayString = "${promanage.notification.digest.initial-delay-ms:60000}")
-    @Transactional
-    public void dispatchDigestNotifications() {
-        dispatchDigestNotificationsInternal();
     }
 
     @Override

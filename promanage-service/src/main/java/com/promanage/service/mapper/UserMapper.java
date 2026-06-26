@@ -1,6 +1,7 @@
 package com.promanage.service.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.promanage.common.entity.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -28,7 +29,9 @@ public interface UserMapper extends BaseMapper<User> {
      * @param username 用户名
      * @return User 用户信息
      */
-    @Select("SELECT * FROM tb_user WHERE username = #{username} AND deleted = false")
+    // 安全修复(C1 多租户)：登录/身份查找发生在租户上下文建立之前，必须跨租户按全局唯一身份检索，
+    // 否则租户拦截器会注入 organization_id=0 过滤，导致非 0 组织用户无法登录。
+    @InterceptorIgnore(tenantLine = "true")
     User findByUsername(@Param("username") String username);
 
     /**
@@ -40,7 +43,7 @@ public interface UserMapper extends BaseMapper<User> {
      * @param email 邮箱地址
      * @return User 用户信息
      */
-    @Select("SELECT * FROM tb_user WHERE email = #{email} AND deleted = false")
+    @InterceptorIgnore(tenantLine = "true")
     User findByEmail(@Param("email") String email);
 
     /**
@@ -52,6 +55,7 @@ public interface UserMapper extends BaseMapper<User> {
      * @param phone 手机号
      * @return User 用户信息
      */
+    @InterceptorIgnore(tenantLine = "true")
     @Select("SELECT * FROM tb_user WHERE phone = #{phone} AND deleted = false")
     User findByPhone(@Param("phone") String phone);
 
@@ -64,7 +68,6 @@ public interface UserMapper extends BaseMapper<User> {
      * @param username 用户名
      * @return int 存在返回1，不存在返回0
      */
-    @Select("SELECT COUNT(1) FROM tb_user WHERE username = #{username} AND deleted = false")
     int existsByUsername(@Param("username") String username);
 
     /**
@@ -76,6 +79,5 @@ public interface UserMapper extends BaseMapper<User> {
      * @param email 邮箱地址
      * @return int 存在返回1，不存在返回0
      */
-    @Select("SELECT COUNT(1) FROM tb_user WHERE email = #{email} AND deleted = false")
     int existsByEmail(@Param("email") String email);
 }

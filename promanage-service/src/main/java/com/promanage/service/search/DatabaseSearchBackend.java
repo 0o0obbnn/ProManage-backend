@@ -39,17 +39,19 @@ public class DatabaseSearchBackend implements SearchBackend {
     Set<String> selectedTypes = parseTypes(types);
     List<ISearchService.SearchResult> allResults = new ArrayList<>();
     long totalCount = 0;
+    int startIndex = (page - 1) * pageSize;
+    int mergedFetchLimit = startIndex + pageSize;
 
     if (selectedTypes.contains("document")) {
       if (projectIds == null || projectIds.isEmpty()) {
         PageResult<ISearchService.SearchResult> docResults =
-            searchDocuments(keyword, null, page, pageSize);
+            searchDocuments(keyword, null, 1, mergedFetchLimit);
         allResults.addAll(docResults.getList());
         totalCount += docResults.getTotal();
       } else {
         for (Long projectId : projectIds) {
           PageResult<ISearchService.SearchResult> docResults =
-              searchDocuments(keyword, projectId, page, pageSize);
+              searchDocuments(keyword, projectId, 1, mergedFetchLimit);
           allResults.addAll(docResults.getList());
           totalCount += docResults.getTotal();
         }
@@ -58,7 +60,7 @@ public class DatabaseSearchBackend implements SearchBackend {
 
     if (selectedTypes.contains("project")) {
       PageResult<ISearchService.SearchResult> projResults =
-          searchProjects(keyword, page, pageSize);
+          searchProjects(keyword, 1, mergedFetchLimit);
       allResults.addAll(projResults.getList());
       totalCount += projResults.getTotal();
     }
@@ -66,20 +68,19 @@ public class DatabaseSearchBackend implements SearchBackend {
     if (selectedTypes.contains("task")) {
       if (projectIds == null || projectIds.isEmpty()) {
         PageResult<ISearchService.SearchResult> taskResults =
-            searchTasks(keyword, null, page, pageSize);
+            searchTasks(keyword, null, 1, mergedFetchLimit);
         allResults.addAll(taskResults.getList());
         totalCount += taskResults.getTotal();
       } else {
         for (Long projectId : projectIds) {
           PageResult<ISearchService.SearchResult> taskResults =
-              searchTasks(keyword, projectId, page, pageSize);
+              searchTasks(keyword, projectId, 1, mergedFetchLimit);
           allResults.addAll(taskResults.getList());
           totalCount += taskResults.getTotal();
         }
       }
     }
 
-    int startIndex = (page - 1) * pageSize;
     int endIndex = Math.min(startIndex + pageSize, allResults.size());
 
     List<ISearchService.SearchResult> pageResults = new ArrayList<>();

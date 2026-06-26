@@ -46,6 +46,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TestCaseController {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final ITestCaseService testCaseService;
     private final IUserService userService;
 
@@ -182,7 +184,7 @@ public class TestCaseController {
      * @param testCaseId 测试用例ID
      * @return 测试用例详情
      */
-    @GetMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
+    @GetMapping({"/test-cases/{testCaseId:\\d+}", "/test/cases/{testCaseId:\\d+}"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例详情", description = "获取测试用例的详细信息")
     public Result<TestCaseDetailResponse> getTestCase(@PathVariable Long testCaseId) {
@@ -214,7 +216,7 @@ public class TestCaseController {
      * @param request 更新测试用例请求
      * @return 更新后的测试用例信息
      */
-    @PutMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
+    @PutMapping({"/test-cases/{testCaseId:\\d+}", "/test/cases/{testCaseId:\\d+}"})
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更新测试用例", description = "更新测试用例信息")
     public Result<TestCaseDetailResponse> updateTestCase(
@@ -319,7 +321,7 @@ public class TestCaseController {
      * @param testCaseId 测试用例ID
      * @return 操作结果
      */
-    @DeleteMapping({"/test-cases/{testCaseId}", "/test/cases/{testCaseId}"})
+    @DeleteMapping({"/test-cases/{testCaseId:\\d+}", "/test/cases/{testCaseId:\\d+}"})
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试用例", description = "删除测试用例")
     public Result<Void> deleteTestCase(@PathVariable Long testCaseId) {
@@ -346,7 +348,7 @@ public class TestCaseController {
      * @param request 执行测试用例请求
      * @return 执行结果
      */
-    @PostMapping({"/test-cases/{testCaseId}/execute", "/test/cases/{testCaseId}/execute"})
+    @PostMapping({"/test-cases/{testCaseId:\\d+}/execute", "/test/cases/{testCaseId:\\d+}/execute"})
     @PreAuthorize("hasAuthority('testcase:execute')")
     @Operation(summary = "执行测试用例", description = "执行测试用例并记录结果")
     public Result<TestCaseDetailResponse> executeTestCase(
@@ -389,7 +391,7 @@ public class TestCaseController {
      * @param assigneeId 指派人ID
      * @return 操作结果
      */
-    @PostMapping({"/test-cases/{testCaseId}/assign", "/test/cases/{testCaseId}/assign"})
+    @PostMapping({"/test-cases/{testCaseId:\\d+}/assign", "/test/cases/{testCaseId:\\d+}/assign"})
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "分配测试用例", description = "将测试用例分配给指定人员")
     public Result<TestCaseResponse> assignTestCase(
@@ -422,7 +424,7 @@ public class TestCaseController {
      * @param newTitle 新测试用例标题
      * @return 新测试用例信息
      */
-    @PostMapping({"/test-cases/{testCaseId}/copy", "/test/cases/{testCaseId}/copy"})
+    @PostMapping({"/test-cases/{testCaseId:\\d+}/copy", "/test/cases/{testCaseId:\\d+}/copy"})
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "复制测试用例", description = "复制现有测试用例创建新测试用例")
     public Result<TestCaseDetailResponse> copyTestCase(
@@ -461,7 +463,7 @@ public class TestCaseController {
      * @param size 每页大小
      * @return 执行历史列表
      */
-    @GetMapping({"/test-cases/{testCaseId}/executions", "/test/cases/{testCaseId}/executions"})
+    @GetMapping({"/test-cases/{testCaseId:\\d+}/executions", "/test/cases/{testCaseId:\\d+}/executions"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例执行历史", description = "获取测试用例的执行历史记录")
     public Result<PageResult<ITestCaseService.TestCaseExecutionHistory>> getTestCaseExecutions(
@@ -493,7 +495,7 @@ public class TestCaseController {
      * @param queryProjectId 项目ID（可选请求参数）
      * @return 统计信息
      */
-    @GetMapping({"/projects/{projectId}/test-cases/statistics", "/test/statistics"})
+    @GetMapping({"/projects/{projectId}/test-cases/statistics", "/test-cases/statistics", "/test/statistics"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取项目测试用例统计", description = "获取项目的测试用例统计信息")
     public Result<ITestCaseService.TestCaseStatistics> getProjectTestCaseStatistics(
@@ -613,6 +615,7 @@ public class TestCaseController {
         private String notes;
         private Integer duration;
         private String environment;
+        private String[] attachments;
     }
 
     @lombok.Data
@@ -627,6 +630,7 @@ public class TestCaseController {
         private String environment;
         private ExecutorInfo executor;
         private String executedAt;
+        private List<String> attachments;
 
         @lombok.Data
         public static class ExecutorInfo {
@@ -726,7 +730,7 @@ public class TestCaseController {
                 request.getDuration() != null ? request.getDuration() : 1,
                 request.getEnvironment() != null ? request.getEnvironment() : "Default",
                 request.getNotes(),
-                null,
+                request.getAttachments(),
                 userId
         );
 
@@ -743,6 +747,7 @@ public class TestCaseController {
         response.setDuration(request.getDuration());
         response.setEnvironment(request.getEnvironment());
         response.setExecutedAt(java.time.LocalDateTime.now().toString());
+        response.setAttachments(request.getAttachments() != null ? java.util.Arrays.asList(request.getAttachments()) : java.util.Collections.emptyList());
 
         if (executor != null) {
             CompatibleTestExecutionResponse.ExecutorInfo execInfo = new CompatibleTestExecutionResponse.ExecutorInfo();
@@ -761,10 +766,10 @@ public class TestCaseController {
     // 辅助方法
 
     private TestCaseResponse convertToTestCaseResponse(TestCase testCase) {
-        User creator = userService.getById(testCase.getCreatorId());
-        User assignee = userService.getById(testCase.getAssigneeId());
-        User reviewer = userService.getById(testCase.getReviewerId());
-        User lastExecutedBy = userService.getById(testCase.getLastExecutedById());
+        User creator = testCase.getCreatorId() != null ? userService.getById(testCase.getCreatorId()) : null;
+        User assignee = testCase.getAssigneeId() != null ? userService.getById(testCase.getAssigneeId()) : null;
+        User reviewer = testCase.getReviewerId() != null ? userService.getById(testCase.getReviewerId()) : null;
+        User lastExecutedBy = testCase.getLastExecutedById() != null ? userService.getById(testCase.getLastExecutedById()) : null;
 
         return TestCaseResponse.builder()
                 .id(testCase.getId())
@@ -882,6 +887,16 @@ public class TestCaseController {
             ITestCaseService.TestCaseExecutionHistory history) {
         User executor = userService.getById(history.getExecutorId());
         
+        List<String> attachmentUrls = new java.util.ArrayList<>();
+        if (history.getAttachments() != null && !history.getAttachments().isEmpty()) {
+            try {
+                String[] arr = OBJECT_MAPPER.readValue(history.getAttachments(), String[].class);
+                attachmentUrls = java.util.Arrays.asList(arr);
+            } catch (Exception e) {
+                log.error("Failed to deserialize attachments in convertToExecutionHistoryResponse", e);
+            }
+        }
+        
         return TestCaseDetailResponse.TestCaseExecutionHistoryResponse.builder()
                 .id(history.getId())
                 .testCaseId(history.getTestCaseId())
@@ -895,6 +910,7 @@ public class TestCaseController {
                 .executorName(executor != null ? executor.getRealName() : "未知")
                 .executorAvatar(executor != null ? executor.getAvatar() : null)
                 .executedAt(history.getExecutedAt())
+                .attachments(attachmentUrls)
                 .build();
     }
 }

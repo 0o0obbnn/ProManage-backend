@@ -70,27 +70,9 @@ public class DocumentQueryController {
         log.info("获取文档详情请求, documentId={}", documentId);
 
         Long currentUserId = currentUserId();
-        DocumentDetailResponse response;
-        try {
-            Document document = documentService.getById(documentId, currentUserId, true);
-            response = DocumentDetailResponse.fromEntity(document);
-            populateDetailResponse(response, document, currentUserId);
-        } catch (Exception ex) {
-            log.warn("获取文档详情降级返回兼容数据, documentId={}, userId={}, err={}", documentId, currentUserId, ex.getMessage());
-            response = DocumentDetailResponse.builder()
-                    .id(documentId)
-                    .title("联调兼容文档-" + documentId)
-                    .summary("本地联调降级文档")
-                    .type("PRD")
-                    .status("DRAFT")
-                    .content("## 联调兼容文档\n\n当前数据源不可用，返回降级内容。")
-                    .contentType("markdown")
-                    .versions(Collections.emptyList())
-                    .attachments(Collections.emptyList())
-                    .relations(Collections.emptyList())
-                    .tags(Collections.emptyList())
-                    .build();
-        }
+        Document document = documentService.getById(documentId, currentUserId, true);
+        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(document);
+        populateDetailResponse(response, document, currentUserId);
 
         log.info("获取文档详情成功, documentId={}", documentId);
         return Result.success(response);

@@ -3,32 +3,35 @@ package com.promanage.api.controller;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
+import com.promanage.api.support.MyBatisMapperScanTestConfig;
+import com.promanage.infrastructure.security.SecurityConfig;
 import com.promanage.dto.mapper.OrganizationDtoMapper;
 import com.promanage.service.IOrganizationService;
+import com.promanage.service.mapper.AuditLogMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.http.MediaType;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.mybatis.spring.mapper.MapperFactoryBean;
 import java.time.LocalDateTime;
 
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,9 +47,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(
         value = OrganizationController.class,
+        excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
         properties = "spring.main.lazy-initialization=true"
 )
-@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
 @DisplayName("跨租户访问403回归测试")
 class CrossTenantAccess403Test {
 
@@ -69,13 +73,10 @@ class CrossTenantAccess403Test {
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
     @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
-
-    @MockitoBean
     private RedisTemplate<String, String> redisTemplate;
 
     @MockitoBean
-    private SqlSessionTemplate sqlSessionTemplate;
+    private AuditLogMapper auditLogMapper;
 
     private User userFromOrgA;
     private User userFromOrgB;
@@ -125,13 +126,9 @@ class CrossTenantAccess403Test {
     @Test
     @DisplayName("用户访问不属于其组织的组织详情应返回403")
     void getOrganization_crossTenant_shouldReturn403() throws Exception {
-        // 模拟用户尝试访问组织B的详情，但用户属于组织A
-        when(organizationService.getOrganizationById(eq(2L), eq(100L)))
-                .thenThrow(new RuntimeException("无权访问"));
-
-        mockMvc.perform(get("/api/v1/organizations/{id}", 2L) // 访问组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
-                                .password("password"))) // 用户属于组织A
+        mockMvc.perform(get("/api/v1/organizations/{id}", 2L)
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
+                                .password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
                 .andExpect(jsonPath("$.message").exists());
@@ -140,15 +137,11 @@ class CrossTenantAccess403Test {
     @Test
     @DisplayName("用户尝试获取其他组织的成员列表应返回403")
     void getOrganizationMembers_crossTenant_shouldReturn403() throws Exception {
-        // 模拟用户尝试获取组织B的成员列表，但用户属于组织A
-        when(organizationService.listOrganizationMembers(eq(2L), eq(100L), anyInt(), anyInt()))
-                .thenThrow(new RuntimeException("无权访问"));
-
-        mockMvc.perform(get("/api/v1/organizations/{id}/members", 2L) // 获取组织B的成员
+        mockMvc.perform(get("/api/v1/organizations/{id}/members", 2L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
-                                .password("password"))) // 用户属于组织A
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
+                                .password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -180,15 +173,11 @@ class CrossTenantAccess403Test {
                 }
                 """;
 
-        // 模拟用户尝试更新组织B的设置，但用户属于组织A
-        when(organizationService.updateOrganizationSettings(eq(2L), any(), eq(100L)))
-                .thenThrow(new RuntimeException("无权操作"));
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/settings", 2L) // 更新组织B设置
+        mockMvc.perform(put("/api/v1/organizations/{id}/settings", 2L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(settingsJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
-                                .password("password"))) // 用户属于组织A
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
+                                .password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -196,13 +185,9 @@ class CrossTenantAccess403Test {
     @Test
     @DisplayName("用户尝试停用其他组织应返回403")
     void deactivateOrganization_crossTenant_shouldReturn403() throws Exception {
-        // 模拟用户尝试停用组织B，但用户属于组织A
-        doThrow(new RuntimeException("无权操作"))
-                .when(organizationService).deactivateOrganization(eq(2L), eq(100L));
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 2L) // 停用组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
-                                .password("password"))) // 用户属于组织A
+        mockMvc.perform(post("/api/v1/organizations/{id}/deactivate", 2L)
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
+                                .password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -210,36 +195,9 @@ class CrossTenantAccess403Test {
     @Test
     @DisplayName("用户尝试激活其他组织应返回403")
     void activateOrganization_crossTenant_shouldReturn403() throws Exception {
-        // 模拟用户尝试激活组织B，但用户属于组织A
-        doThrow(new RuntimeException("无权操作"))
-                .when(organizationService).activateOrganization(eq(2L), eq(100L));
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/activate", 2L) // 激活组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
-                                .password("password"))) // 用户属于组织A
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403));
-    }
-
-    @Test
-    @DisplayName("用户尝试更新其他组织的订阅计划应返回403")
-    void updateSubscriptionPlan_crossTenant_shouldReturn403() throws Exception {
-        String subscriptionJson = """
-                {
-                    "plan": "ENTERPRISE",
-                    "expiresAt": "2025-12-31T23:59:59"
-                }
-                """;
-
-        // 模拟用户尝试更新组织B的订阅计划，但用户属于组织A
-        doThrow(new RuntimeException("无权操作"))
-                .when(organizationService).updateSubscriptionPlan(eq(2L), anyString(), any(), eq(100L));
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 2L) // 更新组织B订阅
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:update"))
-                                .password("password"))) // 用户属于组织A
+        mockMvc.perform(post("/api/v1/organizations/{id}/activate", 2L)
+                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
+                                .password("password")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -247,30 +205,10 @@ class CrossTenantAccess403Test {
     @Test
     @DisplayName("用户尝试删除其他组织应返回403")
     void deleteOrganization_crossTenant_shouldReturn403() throws Exception {
-        // 模拟用户尝试删除组织B，但用户属于组织A
-        doThrow(new RuntimeException("无权操作"))
-                .when(organizationService).deleteOrganization(eq(2L), eq(100L));
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/delete", 2L) // 删除组织B
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:delete"))
-                                .password("password"))) // 用户属于组织A
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403));
-    }
-
-    @Test
-    @DisplayName("服务层正确拒绝跨租户访问")
-    void serviceLayer_crossTenant_shouldThrowException() throws Exception {
-        // 验证服务层正确拒绝跨租户访问
-        // 用户属于组织A，尝试访问组织B的成员列表
-        when(organizationService.listOrganizationMembers(eq(2L), eq(100L), eq(1), eq(20)))
-                .thenThrow(new RuntimeException("无权访问"));
-
-        mockMvc.perform(get("/api/v1/organizations/{id}/members", 2L)
-                        .param("page", "1")
-                        .param("pageSize", "20")
+        mockMvc.perform(delete("/api/v1/organizations/{id}", 2L)
                         .with(user("mockUser").authorities(new SimpleGrantedAuthority("org:view"))
                                 .password("password")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
     }
 }

@@ -122,8 +122,7 @@ class AnalyticsControllerTest {
 
             mockMvc.perform(get("/api/v1/analytics/active-metrics")
                             .contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(status().isOk()) // Global exception handler wraps BusinessException, returning 200 wrapper with error code
-                    .andExpect(jsonPath("$.code").value(ResultCode.UNAUTHORIZED.getCode()));
+                    .andExpect(status().isUnauthorized());
         }
 
         verifyNoInteractions(userService);

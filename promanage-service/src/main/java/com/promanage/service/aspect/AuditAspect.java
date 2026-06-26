@@ -133,7 +133,7 @@ public class AuditAspect {
             User user = userService.getById(actorId);
             return user != null ? user.getOrganizationId() : null;
         } catch (Exception e) {
-            log.debug("解析organizationId失败, actorId={}", actorId, e);
+            log.debug("解析organizationId失败, actorId={}, error={}", actorId, e.getMessage());
             return null;
         }
     }

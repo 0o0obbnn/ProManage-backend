@@ -421,6 +421,7 @@ public class TestCaseServiceImpl implements ITestCaseService {
         log.info("Getting test case statistics for project: {}", projectId);
 
         Map<String, Object> statsMap = testExecutionMapper.getProjectStatistics(projectId);
+        log.info("Project statistics map for projectId {}: {}", projectId, statsMap);
 
         ITestCaseService.TestCaseStatistics stats = new ITestCaseService.TestCaseStatistics();
         stats.setTotalCount(getIntValue(statsMap, "totalcount"));
@@ -443,7 +444,7 @@ public class TestCaseServiceImpl implements ITestCaseService {
         }
 
         // Get last execution time
-        Object lastExecutionTimeObj = statsMap.get("lastexecutiontime");
+        Object lastExecutionTimeObj = getValueIgnoreCase(statsMap, "lastexecutiontime");
         if (lastExecutionTimeObj != null) {
             if (lastExecutionTimeObj instanceof java.sql.Timestamp) {
                 stats.setLastExecutionTime(((java.sql.Timestamp) lastExecutionTimeObj).toLocalDateTime());
@@ -502,10 +503,28 @@ public class TestCaseServiceImpl implements ITestCaseService {
     }
 
     /**
+     * Safely get value from map ignoring key case
+     */
+    private Object getValueIgnoreCase(Map<String, Object> map, String key) {
+        if (map == null) {
+            return null;
+        }
+        if (map.containsKey(key)) {
+            return map.get(key);
+        }
+        for (Map.Entry<String, Object> entry : map.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(key)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
      * Helper method to safely extract integer value from map
      */
     private Integer getIntValue(Map<String, Object> map, String key) {
-        Object value = map.get(key);
+        Object value = getValueIgnoreCase(map, key);
         if (value == null) {
             return 0;
         }

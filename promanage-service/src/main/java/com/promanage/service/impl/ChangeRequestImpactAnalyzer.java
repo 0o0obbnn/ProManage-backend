@@ -160,12 +160,12 @@ public class ChangeRequestImpactAnalyzer {
 
     private double computeTaskConfidence(Task task, ChangeRequest cr, Set<String> crKeywords,
                                           List<String> matchedSignals) {
-        double score = 0.3;
+        double score = 0.0;
 
         Set<String> taskKeywords = extractTargetKeywords(task);
         double overlap = keywordOverlapScore(crKeywords, taskKeywords);
         if (overlap > 0) {
-            score += 0.25 * Math.min(overlap * 2, 1.0);
+            score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, taskKeywords)
                     .forEach(k -> matchedSignals.add("keyword_overlap:" + k));
         }
@@ -179,7 +179,7 @@ public class ChangeRequestImpactAnalyzer {
                 new LambdaQueryWrapper<TaskDependency>()
                         .eq(TaskDependency::getDependentTaskId, task.getId()));
         if (!deps.isEmpty()) {
-            score += Math.min(0.15, 0.05 * deps.size());
+            score += Math.min(0.3, 0.15 * deps.size());
             matchedSignals.add("has_dependents:count=" + deps.size());
         }
 
@@ -190,7 +190,7 @@ public class ChangeRequestImpactAnalyzer {
             extractTokens(task.getTitle(), Set.of(), taskTitleTokens);
             double titleOverlap = keywordOverlapScore(crTitleTokens, taskTitleTokens);
             if (titleOverlap > 0.2) {
-                score += 0.1;
+                score += 0.15;
                 findOverlappingKeywords(crTitleTokens, taskTitleTokens)
                         .forEach(k -> matchedSignals.add("title_overlap:" + k));
             }
@@ -201,7 +201,7 @@ public class ChangeRequestImpactAnalyzer {
 
     private double computeDocumentConfidence(Document doc, ChangeRequest cr, Set<String> crKeywords,
                                               List<String> matchedSignals) {
-        double score = 0.3;
+        double score = 0.0;
 
         List<DocumentTag> docTags = documentTagMapper.selectList(
                 new LambdaQueryWrapper<DocumentTag>()
@@ -210,7 +210,7 @@ public class ChangeRequestImpactAnalyzer {
 
         double overlap = keywordOverlapScore(crKeywords, docKeywords);
         if (overlap > 0) {
-            score += 0.25 * Math.min(overlap * 2, 1.0);
+            score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, docKeywords)
                     .forEach(k -> matchedSignals.add("keyword_overlap:" + k));
         }
@@ -219,17 +219,12 @@ public class ChangeRequestImpactAnalyzer {
             matchedSignals.add("has_document_tags:count=" + docTags.size());
         }
 
-        if (cr.getProjectId() != null && cr.getProjectId().equals(doc.getProjectId())) {
-            score += 0.1;
-            matchedSignals.add("same_project:" + cr.getProjectId());
-        }
-
         return Math.min(Math.round(score * 100.0) / 100.0, 1.0);
     }
 
     private double computeTestCaseConfidence(TestCase tc, ChangeRequest cr, Set<String> crKeywords,
                                               List<String> matchedSignals) {
-        double score = 0.2;
+        double score = 0.0;
 
         if (tc.getRequirementId() != null) {
             score += 0.2;
@@ -239,7 +234,7 @@ public class ChangeRequestImpactAnalyzer {
         if (tc.getTaskId() != null && cr.getProjectId() != null) {
             Task task = taskMapper.selectById(tc.getTaskId());
             if (task != null && task.getProjectId().equals(cr.getProjectId())) {
-                score += 0.15;
+                score += 0.2;
                 matchedSignals.add("linked_task_in_project:" + tc.getTaskId());
             }
         }
@@ -247,7 +242,7 @@ public class ChangeRequestImpactAnalyzer {
         Set<String> tcKeywords = extractTargetKeywords(tc);
         double overlap = keywordOverlapScore(crKeywords, tcKeywords);
         if (overlap > 0) {
-            score += 0.2 * Math.min(overlap * 2, 1.0);
+            score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, tcKeywords)
                     .forEach(k -> matchedSignals.add("keyword_overlap:" + k));
         }

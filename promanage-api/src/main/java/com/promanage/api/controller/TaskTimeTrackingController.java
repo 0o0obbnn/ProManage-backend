@@ -74,9 +74,13 @@ public class TaskTimeTrackingController {
         log.info("获取时间追踪记录列表, currentUserId={}, taskId={}, userId={}, projectId={}, status={}, startDate={}, endDate={}, page={}, size={}", 
                 currentUserId, taskId, userId, projectId, status, startDate, endDate, page, size);
 
-        // 如果没有指定userId，则默认查询当前用户的记录
+        // 安全修复（越权 IDOR）：未指定 userId 时默认查当前用户；显式指定他人 userId 一律拒绝，
+        // 与 /user/{userId}、/total-hours/user 的归属校验保持一致。
+        // （若后续需要管理员/项目负责人跨用户查询，应另开带 @PreAuthorize 的特权端点，而非放开此处。）
         if (userId == null) {
             userId = currentUserId;
+        } else if (!userId.equals(currentUserId)) {
+            throw new BusinessException("没有权限查询其他用户的记录");
         }
 
         PageResult<TaskTimeTrackingDTO> result = timeTrackingService.listTimeTracking(
@@ -94,6 +98,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/task/{taskId}")
     @Operation(summary = "根据任务ID获取时间追踪记录", description = "获取指定任务的所有时间追踪记录")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     public Result<List<TaskTimeTrackingDTO>> getTimeTrackingByTaskId(
             @Parameter(description = "任务ID") @PathVariable Long taskId) {
 
@@ -375,6 +380,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/total-hours/task/{taskId}")
     @Operation(summary = "获取任务总工时", description = "获取指定任务的总工时")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     public Result<Double> getTotalHoursByTask(@Parameter(description = "任务ID") @PathVariable Long taskId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
@@ -429,6 +435,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/total-hours/project/{projectId}")
     @Operation(summary = "获取项目总工时", description = "获取指定项目的总工时")
+    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
     public Result<Double> getTotalHoursByProject(@Parameter(description = "项目ID") @PathVariable Long projectId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));

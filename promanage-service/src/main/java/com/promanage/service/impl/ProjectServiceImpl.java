@@ -1,6 +1,7 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -314,11 +315,17 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         ensureProjectWritable(projectId, operatorId);
-        Project project = loadActiveProject(projectId);
-        project.setDeleted(true);
-        project.setDeletedBy(operatorId);
-        project.setUpdaterId(operatorId);
-        projectMapper.updateById(project);
+        loadActiveProject(projectId);
+        int updated = projectMapper.update(null, new LambdaUpdateWrapper<Project>()
+                .eq(Project::getId, projectId)
+                .eq(Project::getDeleted, false)
+                .set(Project::getDeleted, true)
+                .set(Project::getDeletedBy, operatorId)
+                .set(Project::getUpdaterId, operatorId)
+                .set(Project::getUpdateTime, LocalDateTime.now()));
+        if (updated <= 0) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "项目不存在");
+        }
         projectActivityService.recordActivity(projectId, operatorId, "PROJECT_DELETED", "删除项目");
     }
 
@@ -398,11 +405,17 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             throw new BusinessException(ResultCode.FORBIDDEN, "用户不属于该项目所在组织");
         }
 
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ProjectMember::getProjectId, projectId)
-               .eq(ProjectMember::getUserId, userId);
-        if (projectMemberMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "用户已经是项目成员");
+        ProjectMember existingMember = projectMemberMapper.selectWithDeleted(projectId, userId);
+        if (existingMember != null) {
+            if (!existingMember.getDeleted()) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "用户已经是项目成员");
+            }
+            LocalDateTime now = LocalDateTime.now();
+            projectMemberMapper.restoreMember(existingMember.getId(), roleId, now, actorId, now);
+            
+            ProjectMember restored = projectMemberMapper.selectById(existingMember.getId());
+            projectActivityService.recordActivity(projectId, actorId, "MEMBER_ADDED", "添加项目成员");
+            return toMemberDto(restored);
         }
 
         ProjectMember member = new ProjectMember();
@@ -475,10 +488,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         if (Objects.equals(member.getUserId(), loadActiveProject(projectId).getOwnerId())) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "不能移除项目负责人");
         }
-        member.setDeleted(true);
-        member.setUpdaterId(actorId);
-        member.setStatus(0);
-        projectMemberMapper.updateById(member);
+        projectMemberMapper.deleteById(member.getId());
         projectActivityService.recordActivity(projectId, actorId, "MEMBER_REMOVED", "移除项目成员");
     }
 

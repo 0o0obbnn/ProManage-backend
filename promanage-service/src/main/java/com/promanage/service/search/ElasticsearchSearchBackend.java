@@ -102,7 +102,8 @@ public class ElasticsearchSearchBackend implements SearchBackend {
       esClient.index(request);
       log.debug("Indexed document: {}:{}", document.getType(), document.getId());
     } catch (IOException e) {
-      log.error("Failed to index document {}:{}", document.getType(), document.getId(), e);
+      log.warn("Search index update failed for {}:{}, error={}", document.getType(), document.getId(), e.getMessage());
+      log.debug("Search index update exception stack trace", e);
     }
   }
 
@@ -119,7 +120,8 @@ public class ElasticsearchSearchBackend implements SearchBackend {
       esClient.delete(request);
       log.debug("Deleted document from index: {}:{}", type, id);
     } catch (IOException e) {
-      log.error("Failed to delete document {}:{} from index", type, id, e);
+      log.warn("Search index delete failed for {}:{}, error={}", type, id, e.getMessage());
+      log.debug("Search index delete exception stack trace", e);
     }
   }
 

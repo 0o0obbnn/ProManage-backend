@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -74,16 +75,16 @@ class AuthControllerTest {
         Role role = new Role();
         role.setRoleCode("USER");
 
-        when(authService.authenticate("tester", "Test@123456")).thenReturn(user);
+        when(authService.authenticate("tester@example.com", "Test@123456")).thenReturn(user);
         when(userService.getUserRoles(1L)).thenReturn(List.of(role));
-        when(jwtTokenProvider.generateToken(eq("tester"), eq(1L), eq("ROLE_USER"))).thenReturn("access-token");
+        when(jwtTokenProvider.generateToken(eq("tester"), eq(1L), eq("ROLE_USER"), nullable(Long.class))).thenReturn("access-token");
         when(jwtTokenProvider.getJwtExpirationMs()).thenReturn(3600000L);
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "username": "tester",
+                                  "email": "tester@example.com",
                                   "password": "Test@123456",
                                   "rememberMe": false
                                 }

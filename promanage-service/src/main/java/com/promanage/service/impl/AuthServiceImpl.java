@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -56,25 +57,25 @@ public class AuthServiceImpl implements IAuthService {
     }
 
     @Override
-    public User authenticate(String username, String password) {
-        log.info("用户认证, username={}", username);
+    public User authenticate(String email, String password) {
+        log.info("用户认证, email={}", email);
 
-        // 查询用户
-        User user = userService.getByUsername(username);
+        // 按邮箱查询用户
+        User user = userService.getByEmail(email);
         if (user == null || user.getDeleted()) {
-            log.warn("用户不存在, username={}", username);
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
+            log.warn("用户不存在, email={}", email);
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
         }
 
         // 验证密码
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            log.warn("密码错误, username={}", username);
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
+            log.warn("密码错误, email={}", email);
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
         }
 
         // 检查用户状态 (1=启用, 0=禁用, 2=锁定)
         if (user.getStatus() == null || user.getStatus() != 1) {
-            log.warn("用户状态异常, username={}, status={}", username, user.getStatus());
+            log.warn("用户状态异常, email={}, status={}", email, user.getStatus());
             String message = "账户已被禁用";
             if (user.getStatus() != null && user.getStatus() == 2) {
                 message = "账户已被锁定";
@@ -82,7 +83,7 @@ public class AuthServiceImpl implements IAuthService {
             throw new BusinessException(ResultCode.FORBIDDEN, message);
         }
 
-        log.info("用户认证成功, username={}, userId={}", username, user.getId());
+        log.info("用户认证成功, email={}, userId={}", email, user.getId());
         return user;
     }
 
@@ -108,6 +109,10 @@ public class AuthServiceImpl implements IAuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public User register(String username, String password, String email, String phone, String realName) {
+        // 邮箱登录模式：用户名为可选的内部句柄，缺省时按邮箱自动生成唯一值
+        if (username == null || username.isBlank()) {
+            username = generateUniqueUsername(email);
+        }
         log.info("用户注册, username={}, email={}", username, email);
 
         // 使用Redis分布式锁防止并发注册
@@ -179,7 +184,8 @@ public class AuthServiceImpl implements IAuthService {
                     emailService.sendWelcomeEmail(email, username);
                     log.info("欢迎邮件已发送, email={}", email);
                 } catch (Exception e) {
-                    log.error("发送欢迎邮件失败, email={}", email, e);
+                    log.warn("欢迎邮件发送跳过, email={}, error={}", email, e.getMessage());
+                    log.debug("欢迎邮件发送异常堆栈", e);
                     // 邮件发送失败不影响注册
                 }
 
@@ -194,6 +200,36 @@ public class AuthServiceImpl implements IAuthService {
             // 释放用户名锁
             if (isRedisAvailable()) redisTemplate.delete(usernameLockKey);
         }
+    }
+
+    /**
+     * 邮箱登录模式下，为新用户生成唯一的内部用户名句柄。
+     * <p>
+     * 以邮箱本地部分为基底（仅保留字母、数字、下划线），追加随机短后缀，
+     * 并校验唯一性，确保符合用户名格式约束 {@code ^[a-zA-Z0-9_]+$}。
+     * </p>
+     *
+     * @param email 用户邮箱
+     * @return 唯一用户名
+     */
+    private String generateUniqueUsername(String email) {
+        String base = "user";
+        if (email != null && email.contains("@")) {
+            String local = email.substring(0, email.indexOf('@'))
+                    .toLowerCase()
+                    .replaceAll("[^a-z0-9_]", "");
+            if (!local.isBlank()) {
+                base = local.length() > 16 ? local.substring(0, 16) : local;
+            }
+        }
+        for (int i = 0; i < 8; i++) {
+            String candidate = base + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+            if (!userService.existsByUsername(candidate)) {
+                return candidate;
+            }
+        }
+        // 极小概率持续冲突时，回退到完整 UUID 后缀
+        return base + "_" + UUID.randomUUID().toString().replace("-", "");
     }
 
     @Override

@@ -32,7 +32,8 @@ public class SearchIndexingService {
             SearchIndexDocument indexDoc = mapDocumentToIndex(document);
             backend.indexDocument(indexDoc);
           } catch (Exception e) {
-            log.error("Failed to index document id={}", document.getId(), e);
+            log.warn("Search index update skipped for document id={}, error={}", document.getId(), e.getMessage());
+            log.debug("Search index update exception stack trace", e);
           }
         });
   }
@@ -46,7 +47,8 @@ public class SearchIndexingService {
           try {
             backend.deleteDocument("document", documentId);
           } catch (Exception e) {
-            log.error("Failed to delete document from index id={}", documentId, e);
+            log.warn("Search index delete skipped for document id={}, error={}", documentId, e.getMessage());
+            log.debug("Search index delete exception stack trace", e);
           }
         });
   }
@@ -61,7 +63,8 @@ public class SearchIndexingService {
             SearchIndexDocument indexDoc = mapTaskToIndex(task);
             backend.indexDocument(indexDoc);
           } catch (Exception e) {
-            log.error("Failed to index task id={}", task.getId(), e);
+            log.warn("Search index update skipped for task id={}, error={}", task.getId(), e.getMessage());
+            log.debug("Search index update exception stack trace", e);
           }
         });
   }
@@ -75,7 +78,8 @@ public class SearchIndexingService {
           try {
             backend.deleteDocument("task", taskId);
           } catch (Exception e) {
-            log.error("Failed to delete task from index id={}", taskId, e);
+            log.warn("Search index delete skipped for task id={}, error={}", taskId, e.getMessage());
+            log.debug("Search index delete exception stack trace", e);
           }
         });
   }

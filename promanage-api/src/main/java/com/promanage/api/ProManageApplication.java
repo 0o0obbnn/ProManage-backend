@@ -61,7 +61,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
                 "com.promanage.dto"
         },
         exclude = {
-                org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration.class,
+                // FlywayAutoConfiguration removed: flyway.enabled=false in base/dev/test profiles already prevents
+                // Flyway from running; integration/prod profiles enable it explicitly.
                 org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchRestClientAutoConfiguration.class,
                 org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchDataAutoConfiguration.class,
                 org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchRepositoriesAutoConfiguration.class

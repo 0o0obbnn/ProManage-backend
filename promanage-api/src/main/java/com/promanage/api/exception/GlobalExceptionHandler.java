@@ -11,9 +11,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -34,21 +36,23 @@ import java.util.Set;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private void logExceptionDetails(Exception e, HttpServletRequest request) {
+    private String requestSummary(HttpServletRequest request) {
         String clientIp = request != null ? IpUtils.getClientIpAddress(request) : "unknown";
         String userAgent = request != null ? request.getHeader("User-Agent") : "unknown";
         String requestUrl = request != null ? request.getRequestURL().toString() : "unknown";
         String method = request != null ? request.getMethod() : "unknown";
+        return String.format("url=%s, method=%s, ip=%s, userAgent=%s", requestUrl, method, clientIp, userAgent);
+    }
 
-        log.error("Exception Details: ", e);
-        log.error("Request Info - URL: {}, Method: {}, IP: {}, UserAgent: {}",
-                requestUrl, method, clientIp, userAgent);
+    private void logClientException(String label, Exception e, HttpServletRequest request) {
+        log.warn("{}: {}, request={}", label, e.getMessage(), requestSummary(request));
+        log.debug("{} detail: type={}, message={}, request={}",
+                label, e.getClass().getName(), e.getMessage(), requestSummary(request));
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Result<Void>> handleBusinessException(BusinessException e, HttpServletRequest request) {
-        log.warn("业务异常: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("业务异常", e, request);
 
         HttpStatus status = HttpStatus.resolve(e.getCode());
         if (status == null || status.is1xxInformational() || status.is2xxSuccessful() || status.is3xxRedirection()) {
@@ -63,8 +67,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Result<Map<String, String>> handleMethodArgumentNotValidException(MethodArgumentNotValidException e,
                                                                             HttpServletRequest request) {
-        log.warn("参数验证异常: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("参数验证异常", e, request);
 
         Map<String, String> errors = new HashMap<>();
         e.getBindingResult().getAllErrors().forEach(error -> {
@@ -81,8 +84,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Result<Map<String, String>> handleBindException(BindException e, HttpServletRequest request) {
-        log.warn("参数绑定异常: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("参数绑定异常", e, request);
 
         Map<String, String> errors = new HashMap<>();
         e.getBindingResult().getAllErrors().forEach(error -> {
@@ -100,8 +102,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Result<Map<String, String>> handleConstraintViolationException(ConstraintViolationException e,
                                                                           HttpServletRequest request) {
-        log.warn("约束违反异常: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("约束违反异常", e, request);
 
         Map<String, String> errors = new HashMap<>();
         Set<ConstraintViolation<?>> violations = e.getConstraintViolations();
@@ -123,40 +124,52 @@ public class GlobalExceptionHandler {
         String message = String.format("参数类型错误: %s 应为 %s 类型",
                 e.getName(),
                 e.getRequiredType() != null ? e.getRequiredType().getSimpleName() : "未知");
-        log.warn("参数类型错误: {}", message);
-        logExceptionDetails(e, request);
+        log.warn("参数类型错误: {}, request={}", message, requestSummary(request));
+        log.debug("参数类型错误 detail: type={}, message={}, request={}",
+                e.getClass().getName(), e.getMessage(), requestSummary(request));
         return Result.error(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Result<Void> handleIllegalArgumentException(IllegalArgumentException e, HttpServletRequest request) {
-        log.warn("非法参数: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("非法参数", e, request);
         return Result.error(ResultCode.BAD_REQUEST.getCode(), e.getMessage());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public Result<Void> handleAccessDeniedException(AccessDeniedException e, HttpServletRequest request) {
-        log.warn("访问拒绝: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("访问拒绝", e, request);
         return Result.error(ResultCode.FORBIDDEN);
+    }
+
+    @ExceptionHandler(AuthenticationCredentialsNotFoundException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public Result<Void> handleAuthenticationCredentialsNotFoundException(
+            AuthenticationCredentialsNotFoundException e, HttpServletRequest request) {
+        logClientException("未认证访问", e, request);
+        return Result.error(ResultCode.UNAUTHORIZED.getCode(), e.getMessage());
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Result<Void> handleBadCredentialsException(BadCredentialsException e, HttpServletRequest request) {
-        log.warn("认证失败: {}", e.getMessage());
-        logExceptionDetails(e, request);
+        logClientException("认证失败", e, request);
         return Result.error(ResultCode.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(NoHandlerFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
+        logClientException("接口不存在", e, request);
+        return Result.error(ResultCode.NOT_FOUND.getCode(), e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> handleException(Exception e, HttpServletRequest request) {
-        log.error("系统异常: ", e);
-        logExceptionDetails(e, request);
+        log.error("系统异常: {}, request={}", e.getMessage(), requestSummary(request), e);
         return Result.error(ResultCode.INTERNAL_SERVER_ERROR);
     }
 }

@@ -239,5 +239,5 @@ CREATE DATABASE promanage;
 
 For issues or questions, refer to:
 - `db/migration/README.md` - Comprehensive guide
-- `DATABASE_MIGRATIONS_SUMMARY.md` - Detailed implementation report
+- `数据库迁移指南.md` - 当前迁移执行与验证规则
 - Flyway Documentation: https://flywaydb.org/documentation/

@@ -28,7 +28,7 @@ updated: 2025-10-14
    - 部署后监控
    - 回滚计划
 
-4. **[数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md)** 💾
+4. **[数据库迁移指南](../../03-数据库/数据库迁移指南.md)** 💾
    - 迁移前检查
    - 数据备份
    - 迁移执行
@@ -37,7 +37,7 @@ updated: 2025-10-14
    - 故障排查
 
 #### 问题分析
-5. **[问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)** 🔍
+5. **[问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)** 🔍
    - 8个关键问题详细分析
    - 代码位置和问题代码
    - 优先级矩阵
@@ -62,26 +62,26 @@ updated: 2025-10-14
 ### 场景1: 我是部署负责人,第一次部署
 **推荐阅读顺序**:
 1. [部署包总结](./DEPLOYMENT_PACKAGE_SUMMARY.md) - 了解全貌
-2. [问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 理解为什么要重构
+2. [问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 理解为什么要重构
 3. [部署检查清单](./DEPLOYMENT_CHECKLIST.md) - 详细执行步骤
-4. [数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md) - 数据库操作细节
+4. [数据库迁移指南](../../03-数据库/数据库迁移指南.md) - 数据库操作细节
 
 ### 场景2: 我是DBA,负责数据库迁移
 **推荐阅读顺序**:
-1. [数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md) - 完整迁移流程
+1. [数据库迁移指南](../../03-数据库/数据库迁移指南.md) - 完整迁移流程
 2. [快速参考手册](./DEPLOYMENT_QUICK_REFERENCE.md) - 常用SQL命令
 3. 迁移脚本 - 审查SQL语句
 
 ### 场景3: 我是开发人员,需要了解变更
 **推荐阅读顺序**:
-1. [问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 代码问题分析
+1. [问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 代码问题分析
 2. [部署包总结](./DEPLOYMENT_PACKAGE_SUMMARY.md) - 功能变更
 3. `application.yml` - 新增配置项
 
 ### 场景4: 部署出现问题,需要快速处理
 **推荐阅读**:
 1. [快速参考手册](./DEPLOYMENT_QUICK_REFERENCE.md) - 故障处理命令
-2. [数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md) - 故障排查章节
+2. [数据库迁移指南](../../03-数据库/数据库迁移指南.md) - 故障排查章节
 3. [部署检查清单](./DEPLOYMENT_CHECKLIST.md) - 回滚计划
 
 ### 场景5: 部署前演练

@@ -1,6 +1,6 @@
 ---
 kind: 参考
-status: 当前
+status: 已废弃
 updated: 2026-05-25
 ---
 

@@ -6,8 +6,8 @@ updated: 2026-05-26
 
 # ProManage API 版本管理与开放 API 策略
 
-> 编写依据：`docs/01-requirements/新增功能清单_2026-05.md` F-105  
-> 关联：`docs/04-api/openapi.yaml`、`docs/02-architecture/开放平台与集成中心.md`
+> 编写依据：`docs/01-需求/PRD-智能项目管理系统.md` 的开放平台与兼容性要求
+> 关联：`docs/04-接口/openapi.yaml`、`docs/02-架构/开放平台与集成中心.md`
 
 ---
 
@@ -63,7 +63,7 @@ updated: 2026-05-26
 ## 四、契约测试
 
 - 使用 `springdoc-openapi` 自动生成 `openapi.json`
-- CI 步骤：将新生成的 spec 与 `docs/04-api/openapi-v1.yaml` 对比
+- CI 步骤：将新生成的 spec 与 `docs/04-接口/openapi-v1.yaml` 对比
 - 检测破坏性变更：`openapi-diff` 工具，发现 BREAKING 时阻止合并
 - 公开端点必须 100% 有契约测试（Pact / Spring Cloud Contract）
 
@@ -120,9 +120,9 @@ updated: 2026-05-26
 ---
 
 ## 九、与其他文档的关系
-- 现状评估 → `docs/00-product/项目现状评估_2026-05.md`
-- F-105 → `docs/01-requirements/新增功能清单_2026-05.md`
-- 开放平台 → `docs/02-architecture/开放平台与集成中心.md`
-- 既有 OpenAPI → `docs/04-api/openapi.yaml`
-- 错误码 → `docs/04-api/错误码规范.md`
-- 接口权限 → `docs/04-api/接口权限说明.md`
+- 现状评估 → `docs/00-产品/产品定义与现状.md`
+- 产品需求 → `docs/01-需求/PRD-智能项目管理系统.md`
+- 开放平台 → `docs/02-架构/开放平台与集成中心.md`
+- 既有 OpenAPI → `docs/04-接口/openapi.yaml`
+- 错误码 → `docs/04-接口/错误码规范.md`
+- 接口权限 → `docs/04-接口/接口权限说明.md`

@@ -243,16 +243,16 @@ LIMIT 20;
    - [快速参考手册](./DEPLOYMENT_QUICK_REFERENCE.md)
 
 2. **数据库**
-   - [迁移执行指南](./DATABASE_MIGRATION_GUIDE.md)
-   - [迁移脚本](./promanage-api/src/main/resources/db/migration/)
+   - [迁移执行指南](../../03-数据库/数据库迁移指南.md)
+   - [迁移脚本](../../../promanage-api/src/main/resources/db/migration/)
 
 3. **问题分析**
-   - [问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)
-   - [重构计划](./ORGANIZATION_MODULE_REFACTOR_PLAN.md)
+   - [问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)
+   - [重构计划](../../archive/计划/INTEGRATION_REALIGNMENT_PLAN_2026-05-26.md)
 
 4. **配置文件**
-   - [应用配置](./promanage-api/src/main/resources/application.yml)
-   - [Flyway配置](./flyway-prod.conf)
+   - [应用配置](../../../promanage-api/src/main/resources/application.yml)
+   - [Flyway配置](../../03-数据库/数据库迁移指南.md)
 
 ---
 

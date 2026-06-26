@@ -1,6 +1,6 @@
 ---
 kind: 参考
-status: 当前
+status: 已废弃
 updated: 2025-10-14
 ---
 
@@ -865,4 +865,3 @@ public void assignRoles(Long userId, List<Long> roleIds) {
 **文档维护**: 请在每次改进后更新此文档
 **最后更新**: 2025-10-04 (第三批改进完成 - 所有高优先级改进已完成)
 **更新人**: ProManage Team
-

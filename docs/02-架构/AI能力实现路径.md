@@ -1,20 +1,22 @@
 ---
 kind: 参考
 status: 当前
-updated: 2026-05-26
+updated: 2026-06-18
+role: canonical
+authority: backend
 ---
 
 # ProManage AI 能力实现路径
 
-> 编写依据：`docs/00-product/项目现状评估_2026-05.md` 第二节 A 表  
-> 关联：`docs/02-architecture/AI-Agent架构.md`（既有规划文档，本文档为其落地拆解）  
-> 关联功能：`docs/01-requirements/新增功能清单_2026-05.md` F-201 / F-202
+> 编写依据：`docs/00-产品/产品定义与现状.md` 第二节 A 表
+> 历史来源：`docs/archive/合并来源/2026-06-18-架构/`
+> 需求来源：`docs/01-需求/PRD-智能项目管理系统.md`
 
 ---
 
 ## 一、为什么需要本文档
 
-`AI-Agent架构.md` 描述了 5 个 Agent（变更影响 / 搜索推荐 / 通知优化 / 文档摘要 / 智能推荐），并给出了 `OpenAI API` 配置示例。但代码层无任何 LLM 引入：
+历史 LLM 路线图描述了 5 个 Agent（变更影响 / 搜索推荐 / 通知优化 / 文档摘要 / 智能推荐），并给出了 `OpenAI API` 配置示例。但代码层无任何 LLM 引入：
 
 - `pom.xml` 未引入 `spring-ai`、`langchain4j`、`openai-java`
 - 全代码库无 `OpenAI`、`Anthropic`、`embedding`、`@AiService` 关键词
@@ -55,6 +57,15 @@ updated: 2026-05-26
 
 ## 三、Track A 当前落地详情
 
+当前影响分析采用确定性启发式规则，而不是语义 LLM：
+
+1. 从变更标题、描述和关联资源提取关键词。
+2. 在任务、文档、测试用例等资源中进行字段匹配。
+3. 根据命中字段、关联强度和资源类型计算置信度。
+4. 向用户展示命中依据、置信度和来源资源，由用户确认、编辑或忽略。
+
+置信度仅表示规则匹配强弱，不能表述为模型推理概率。当前实现必须保留可解释依据，也不得自动执行高风险业务动作。
+
 | 能力 | 实现位置 | 算法 |
 |---|---|---|
 | 变更影响分析 | `ChangeRequestImpactAnalyzer` | 关键词提取 → ES 关联查询 → 任务受影响判定 |
@@ -78,6 +89,8 @@ updated: 2026-05-26
 - 统一 API：`PromptService.chat(prompt)` / `EmbeddingService.embed(text)`
 
 ### Step 2：嵌入向量索引（1-2 周）
+
+推荐使用可替换的 embedding provider 和向量存储适配层。首期先验证数据权限过滤、增量索引、删除同步和成本，再选择 pgvector 或独立向量数据库。
 - DB：PostgreSQL `pgvector` 扩展（生产）/ H2 stub（开发）
 - 文档分片：500-800 字符 chunk，重叠 100 字符
 - 表：`tb_document_chunk(chunk_id, document_id, content, embedding vector(1536), updated_at)`
@@ -85,6 +98,8 @@ updated: 2026-05-26
 - 写入：文档保存后异步生成 embedding（消息队列）
 
 ### Step 3：能力上线（按 ROI 排序）
+
+优先上线检索增强候选召回、变更摘要和可编辑建议草稿。交互式 Copilot 必须等待真实端点、人工确认和审计边界成熟后再启用。任何 LLM 输出都必须经过租户和项目权限过滤。
 
 | 能力 | 触发方式 | 模型选择 | 预期成本 |
 |---|---|---|---|
@@ -152,7 +167,7 @@ updated: 2026-05-26
 ---
 
 ## 九、关联文档
-- 现有 AI 规划 → `docs/02-architecture/AI-Agent架构.md`
-- 新增功能 F-201 / F-202 → `docs/01-requirements/新增功能清单_2026-05.md`
-- 可观测性（LLM 调用监控） → `docs/02-architecture/可观测性架构.md`
-- 安全合规（数据出境） → `docs/02-architecture/安全合规设计.md`
+- 历史 AI 分卷 → `docs/archive/合并来源/2026-06-18-架构/`
+- 产品需求 → `docs/01-需求/PRD-智能项目管理系统.md`
+- 可观测性（LLM 调用监控） → `docs/02-架构/可观测性架构.md`
+- 安全合规（数据出境） → `docs/02-架构/安全合规设计.md`

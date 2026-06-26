@@ -1,6 +1,6 @@
 ---
 kind: 参考
-status: 当前
+status: 已废弃
 updated: 2025-10-14
 ---
 
@@ -277,4 +277,3 @@ public void assignRoles(Long userId, List<Long> roleIds) {
 **报告生成时间**: 2025-10-04  
 **改进负责人**: ProManage Team  
 **审核状态**: ✅ 已完成所有高优先级改进
-

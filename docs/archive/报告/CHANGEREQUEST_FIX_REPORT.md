@@ -1,6 +1,6 @@
 ---
 kind: 参考
-status: 当前
+status: 已废弃
 updated: 2025-10-14
 ---
 
@@ -556,4 +556,3 @@ CREATE INDEX idx_parent_comment_id ON tb_comment(parent_comment_id);
 **修复人员**: Augment Agent  
 **审核状态**: 待审核  
 **文档版本**: 1.0
-

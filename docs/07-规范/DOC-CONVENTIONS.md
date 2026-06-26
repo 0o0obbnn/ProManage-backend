@@ -2,6 +2,8 @@
 kind: 参考
 status: 当前
 updated: 2026-06-04
+role: canonical
+authority: backend
 ---
 
 # 📐 ProManage 文档约定
@@ -17,8 +19,24 @@ kind: 工作            # 必填  工作=工作项 | 参考=参考文档
 status: <见下>         # 必填
 type: 功能             # 可选（仅工作项）功能|缺陷|重构|杂务|文档
 updated: 2026-06-04   # 可选  YYYY-MM-DD，用于陈旧巡检
+role: canonical       # 可选（参考文档）见下方角色词表
+authority: backend    # 可选  backend|frontend-vue|frontend-react|workspace|shared
+source: <path>        # 可选（derived）上游事实源
+superseded_by: <path> # 可选（已废弃）替代文档
 ---
 ```
+
+## 参考文档角色词表
+
+| role | 含义 |
+|---|---|
+| `canonical` | 某一明确主题的当前事实源 |
+| `entrypoint` | 目录入口、消费顺序和权威路由 |
+| `derived` | 从上游事实源提炼的执行切片 |
+| `appendix` | ER、SQL、ADR、用例等独立工件 |
+| `history` | 历史证据，不参与当前决策 |
+
+`canonical` 按主题唯一，不按目录唯一。`README.md` 通常是 `entrypoint`，不能仅靠索引替代同主题内容合并。
 
 ## 状态词表
 

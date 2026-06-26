@@ -1,6 +1,6 @@
 ---
 kind: 参考
-status: 当前
+status: 已废弃
 updated: 2025-10-14
 ---
 
@@ -294,4 +294,3 @@ Unsatisfied dependency expressed through field 'userService'
 **报告生成时间**: 2025-10-04 15:10:00  
 **测试执行人**: ProManage Team  
 **验证状态**: ✅ 通过（核心功能）⚠️ 需改进（测试配置）
-

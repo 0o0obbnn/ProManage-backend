@@ -153,11 +153,11 @@ curl http://api.promanage.com/actuator/health
 ### 推荐阅读顺序
 1. [文档索引](./DEPLOYMENT_INDEX.md) - 了解文档结构
 2. [部署包总结](./DEPLOYMENT_PACKAGE_SUMMARY.md) - 了解全貌
-3. [问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 理解背景
+3. [问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md) - 理解背景
 4. [部署检查清单](./DEPLOYMENT_CHECKLIST.md) - 执行部署
 
 ### 技术细节
-- [数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md) - 数据库操作详解
+- [数据库迁移指南](../../03-数据库/数据库迁移指南.md) - 数据库操作详解
 - [快速参考手册](./DEPLOYMENT_QUICK_REFERENCE.md) - 命令速查
 
 ## 🔄 版本信息
@@ -171,10 +171,10 @@ curl http://api.promanage.com/actuator/health
 
 ## 📚 相关文档
 
-- [ProManage PRD](../docs/ProManage_PRD.md)
-- [系统架构](../docs/System_Architecture.md)
-- [API规范](../docs/ProManage_API_Specification.yaml)
-- [工程规范](../docs/Engineering_Spec.md)
+- [ProManage PRD](../../01-需求/PRD-智能项目管理系统.md)
+- [系统架构](../../02-架构/总体技术架构.md)
+- [API规范](../../04-接口/openapi.yaml)
+- [工程规范](../开发规范.md)
 
 ## 🎉 致谢
 

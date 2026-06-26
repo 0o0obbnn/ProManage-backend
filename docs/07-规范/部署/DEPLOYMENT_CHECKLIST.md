@@ -383,7 +383,7 @@ kubectl scale deployment/promanage-api --replicas=3
 
 ## 📚 相关文档
 
-- [组织模块重构计划](./ORGANIZATION_MODULE_REFACTOR_PLAN.md)
-- [问题验证报告](./ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)
-- [API变更文档](./API_CHANGES_v1.1.0.md)
-- [数据库迁移指南](./DATABASE_MIGRATION_GUIDE.md)
+- [组织模块重构计划](../../archive/计划/INTEGRATION_REALIGNMENT_PLAN_2026-05-26.md)
+- [问题验证报告](../../archive/报告/ORGANIZATION_MODULE_ISSUES_VERIFICATION.md)
+- [API变更文档](../../04-接口/API版本管理与开放API.md)
+- [数据库迁移指南](../../03-数据库/数据库迁移指南.md)

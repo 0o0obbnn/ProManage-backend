@@ -199,3 +199,17 @@ code-review/
 .gitnexus
 # Added by code-review-graph
 .code-review-graph/
+.codegraph
+# Other agent/tooling artifacts (do not commit)
+.mimo/
+.mimo-code.json
+.omo/
+.remember/
+.serena/
+.opencode.json
+.superpowers/
+# Sample test files
+sample.docx
+sample.xlsx
+# Empty placeholder AGENTS.md (root-level workspace AGENTS.md is the source of truth)
+AGENTS.md

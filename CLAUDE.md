@@ -103,6 +103,52 @@ MinIO 可选，通过 `minio.enabled` 配置开关。禁用时回退到占位符
 
 迁移文件放在 `promanage-service/src/main/resources/db/migration/`，命名格式 `V1.0.{N}__{description}.sql`。当前最新版本号通过 `ls` 该目录确认。开发环境 H2 兼容大部分 PostgreSQL 语法，但需注意 `ON UPDATE CURRENT_TIMESTAMP` 等 MySQL 特有语法不适用。
 
+## 治理版承重墙规范（ADR 0003-0008，必须遵守）
+
+> 本项目处于「治理版」开发期。以下 6 条架构决策为强制规范，**写任何新代码前必须遵守**，违反即返工。
+> 完整文档：`docs/current/02-architecture/治理版架构设计.md` 与 `docs/current/02-architecture/adr/0003`~`0008`。
+> 完成度定义：真实数据持久化 + 前后端契约打通 + 操作级权限管控，三者缺一不算完成。禁止返回 mock/硬编码数据。
+
+### ADR 0003 — 领域模块化单体（Spring Modulith）
+- 后端按 bounded context 分模块：`iam / project / task / document / change / test / notification / search / platform`。
+- 跨模块**只能**通过应用服务接口或领域事件通信，**禁止**跨模块直接访问对方 entity/mapper。
+- `ApplicationModules.verify()` 架构测试是 CI 门禁，改动不得破坏模块边界。
+
+### ADR 0004 — API 契约（RFC 9457 + 标准分页 + 幂等键）
+- 错误响应用 `application/problem+json`（RFC 9457）+ 正确 HTTP 状态码，**不再**用 `Result<T>` 包错误。
+- 成功响应数据直返；分页统一 `{items,page,size,total}`。
+- 非幂等写操作支持 `Idempotency-Key` 头。
+- 枚举：DB 存 Integer，**API 层一律 String**（UPPER_SNAKE），禁止暴露整数码。详见 `docs/current/04-api/ENUM_REGISTRY.md`。
+
+### ADR 0005 — 事件驱动 + Transactional Outbox
+- 领域状态变更发布领域事件，与业务**同事务**写 `tb_event_outbox`。
+- 通知/审计/活动时间线等副作用走事件消费者，**不**在业务 service 里直接调用。
+- 消费者必须幂等。
+
+### ADR 0006 — 异步作业框架
+- 长任务（批量/导入导出/未来测试执行、AI）走作业模式：`202 Accepted + /api/v1/jobs/{id}`，状态机 `PENDING→RUNNING→SUCCEEDED|FAILED|CANCELLED`。
+- 禁止用同步 HTTP 承载长任务。
+
+### ADR 0007 — 多租户隔离
+- 所有租户级表必须含 `organization_id`，查询/写入强制租户过滤。
+- 跨租户隔离测试是 CI 强制用例。默认拒绝跨租户访问（仅 SUPER_ADMIN 特定场景例外）。
+
+### ADR 0008 — 可插拔执行引擎 SPI（治理版仅预留）
+- 测试域表预留字段：`engine_type / source / review_status / result_json / artifact_ref`。
+- 治理版只定义 `TestExecutionEngine` 接口，不接引擎。
+
+### 权限落地（P0-4）
+- 受保护端点用 `@PreAuthorize("hasAuthority('resource:action')")`，权限码取自 `docs/current/04-api/权限码注册表.md`。
+- 涉及具体资源的端点叠加 `permissionService` 的 ABAC 归属校验。
+- 新端点必须先在权限码注册表登记，再写代码。
+
+### Agent 工作流（每个任务）
+1. 先读对应任务卡（`docs/current/08-progress/任务卡-*.md`）+ 相关 module-spec + 本节规范。
+2. 改动遵守上述 6 条承重墙。
+3. 写真测试（有断言、能因行为变化失败），不写只调用不断言的假测试。
+4. 自验：跑任务卡指定的验证命令（编译/测试/grep/架构测试）。
+5. 完成度按「真数据+契约通+权限」三条自检，不达标不算完成。
+
 ## 工作准则
 
 ### 先想再写

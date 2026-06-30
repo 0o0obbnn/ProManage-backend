@@ -133,10 +133,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
         IPage<TestCase> result = testCaseMapper.selectPage(pageParam, wrapper);
 
         return PageResult.<TestCase>builder()
-                .list(result.getRecords())
+                .items(result.getRecords())
                 .total(result.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
     }
 
@@ -159,10 +159,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
         IPage<TestCase> result = testCaseMapper.selectPage(pageParam, wrapper);
 
         return PageResult.<TestCase>builder()
-                .list(result.getRecords())
+                .items(result.getRecords())
                 .total(result.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
     }
 
@@ -185,10 +185,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
         IPage<TestCase> result = testCaseMapper.selectPage(pageParam, wrapper);
 
         return PageResult.<TestCase>builder()
-                .list(result.getRecords())
+                .items(result.getRecords())
                 .total(result.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
     }
 
@@ -395,10 +395,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
         }
 
         return PageResult.<ITestCaseService.TestCaseExecutionHistory>builder()
-                .list(historyList)
+                .items(historyList)
                 .total(result.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
     }
 

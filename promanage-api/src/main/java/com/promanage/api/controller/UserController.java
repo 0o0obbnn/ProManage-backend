@@ -81,10 +81,10 @@ public class UserController {
                 .collect(Collectors.toList());
         
         PageResult<UserResponse> response = PageResult.<UserResponse>builder()
-                .list(userResponses)
+                .items(userResponses)
                 .total(pageResult.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
         
         return Result.success(response);

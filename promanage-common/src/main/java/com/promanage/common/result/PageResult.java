@@ -1,5 +1,6 @@
 package com.promanage.common.result;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -12,9 +13,9 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 分页结果封装类
+ * 统一分页响应类型（ADR 0004 §4）
  * <p>
- * 用于封装分页查询的分页数据，保持与API的统一结构。
+ * 字段契约：items / page(从1起) / size / total
  * </p>
  *
  * @param <T> 数据类型
@@ -34,16 +35,10 @@ public class PageResult<T> implements Serializable {
      * 数据列表
      */
     @Schema(description = "数据列表")
-    private List<T> list;
+    private List<T> items;
 
     /**
-     * 总记录数
-     */
-    @Schema(description = "总记录数", example = "100")
-    private Long total;
-
-    /**
-     * 当前页码
+     * 当前页码（从 1 起）
      */
     @Schema(description = "当前页码", example = "1")
     private Integer page;
@@ -52,47 +47,46 @@ public class PageResult<T> implements Serializable {
      * 每页记录数
      */
     @Schema(description = "每页记录数", example = "20")
-    private Integer pageSize;
+    private Integer size;
 
     /**
-     * 总页数
+     * 总记录数
      */
-    @Schema(description = "总页数", example = "5")
-    private Integer totalPages;
+    @Schema(description = "总记录数", example = "100")
+    private Long total;
 
     /**
-     * 是否有下一页
-     */
-    @Schema(description = "是否有下一页", example = "true")
-    private Boolean hasNext;
-
-    /**
-     * 是否有上一页
-     */
-    @Schema(description = "是否有上一页", example = "false")
-    private Boolean hasPrevious;
-
-    /**
-     * 构建分页结果
+     * 从 MyBatis-Plus IPage 转换（page 从 1 起）
      *
-     * @param list     数据列表
-     * @param total    总记录数
-     * @param page     当前页码
-     * @param pageSize 每页记录数
-     * @param <T>      数据类型
+     * @param iPage MyBatis-Plus 分页结果
+     * @param <T>   数据类型
      * @return PageResult
      */
-    public static <T> PageResult<T> of(List<T> list, Long total, Integer page, Integer pageSize) {
-        int totalPages = pageSize == 0 ? 0 : (int) Math.ceil((double) total / pageSize);
-
+    public static <T> PageResult<T> of(IPage<T> iPage) {
         return PageResult.<T>builder()
-                .list(list)
-                .total(total)
+                .items(iPage.getRecords())
+                .page((int) iPage.getCurrent())
+                .size((int) iPage.getSize())
+                .total(iPage.getTotal())
+                .build();
+    }
+
+    /**
+     * 从列表和分页参数构建
+     *
+     * @param items  数据列表
+     * @param total  总记录数
+     * @param page   当前页码（从 1 起）
+     * @param size   每页记录数
+     * @param <T>    数据类型
+     * @return PageResult
+     */
+    public static <T> PageResult<T> of(List<T> items, long total, int page, int size) {
+        return PageResult.<T>builder()
+                .items(items)
                 .page(page)
-                .pageSize(pageSize)
-                .totalPages(totalPages)
-                .hasNext(page < totalPages)
-                .hasPrevious(page > 1)
+                .size(size)
+                .total(total)
                 .build();
     }
 
@@ -104,13 +98,39 @@ public class PageResult<T> implements Serializable {
      */
     public static <T> PageResult<T> empty() {
         return PageResult.<T>builder()
-                .list(List.of())
-                .total(0L)
+                .items(List.of())
                 .page(1)
-                .pageSize(20)
-                .totalPages(0)
-                .hasNext(false)
-                .hasPrevious(false)
+                .size(20)
+                .total(0L)
                 .build();
+    }
+
+    // ========== 向后兼容方法（M2-08 迁移后删除） ==========
+
+    /** @deprecated 使用 {@link #getItems()} */
+    @Deprecated
+    public List<T> getList() { return items; }
+
+    /** @deprecated 使用 {@link #getSize()} */
+    @Deprecated
+    public Integer getPageSize() { return size; }
+
+    /** @deprecated 不属于契约字段，移除 */
+    @Deprecated
+    public Integer getTotalPages() {
+        return (size == null || size == 0 || total == null) ? 0 : (int) Math.ceil((double) total / size);
+    }
+
+    /** @deprecated 不属于契约字段，移除 */
+    @Deprecated
+    public Boolean getHasNext() {
+        int tp = getTotalPages();
+        return page != null && page < tp;
+    }
+
+    /** @deprecated 不属于契约字段，移除 */
+    @Deprecated
+    public Boolean getHasPrevious() {
+        return page != null && page > 1;
     }
 }

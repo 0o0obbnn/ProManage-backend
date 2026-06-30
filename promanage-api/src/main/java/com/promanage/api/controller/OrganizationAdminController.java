@@ -84,13 +84,10 @@ public class OrganizationAdminController {
                 .collect(Collectors.toList());
 
         PageResult<OrganizationMemberCompatDTO> result = PageResult.<OrganizationMemberCompatDTO>builder()
-                .list(compatList)
+                .items(compatList)
                 .total(members.getTotal())
                 .page(members.getPage())
-                .pageSize(members.getPageSize())
-                .totalPages(members.getTotalPages())
-                .hasNext(members.getHasNext())
-                .hasPrevious(members.getHasPrevious())
+                .size(members.getSize())
                 .build();
 
         return Result.success(result);

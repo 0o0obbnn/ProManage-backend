@@ -1,1 +1,0 @@
-Wrote smoke report: /Users/liuyibin/project/promanage-backend/docs/testing/evidence/api-smoke-r7-2026-05-25.txt

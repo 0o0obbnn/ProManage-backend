@@ -79,13 +79,10 @@ public class OrganizationController {
                 .collect(Collectors.toList());
 
         PageResult<OrganizationDTO> dtoResult = PageResult.<OrganizationDTO>builder()
-                .list(dtoList)
+                .items(dtoList)
                 .total(result.getTotal())
                 .page(result.getPage())
-                .pageSize(result.getPageSize())
-                .totalPages(result.getTotalPages())
-                .hasNext(Boolean.TRUE.equals(result.getHasNext()))
-                .hasPrevious(Boolean.TRUE.equals(result.getHasPrevious()))
+                .size(result.getSize())
                 .build();
 
         return Result.success(dtoResult);

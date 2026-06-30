@@ -1,36 +1,44 @@
 package com.promanage.api.exception;
 
-import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.common.exception.ProblemDetailFactory;
 import com.promanage.common.util.IpUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 全局异常处理器
+ * 全局异常处理器（ADR 0004 / RFC 9457）
  * <p>
- * 统一处理应用中的各种异常，返回标准化的错误响应
+ * 统一处理应用中的各种异常，返回标准化 {@code application/problem+json}
+ * 响应体（{@link ProblemDetail}）+ 正确 HTTP 状态码。
  * </p>
+ * <p>
+ * 成功响应仍走 {@code Result<T>}（由 ApiResponseWrapper 包装），本处理器只负责错误路径。
+ * </p>
+ *
+ * @author ProManage Team
  */
 @Slf4j
 @RestControllerAdvice
@@ -50,126 +58,134 @@ public class GlobalExceptionHandler {
                 label, e.getClass().getName(), e.getMessage(), requestSummary(request));
     }
 
-    @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<Result<Void>> handleBusinessException(BusinessException e, HttpServletRequest request) {
-        logClientException("业务异常", e, request);
+    // ============================== 业务异常 ==============================
 
-        HttpStatus status = HttpStatus.resolve(e.getCode());
-        if (status == null || status.is1xxInformational() || status.is2xxSuccessful() || status.is3xxRedirection()) {
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ProblemDetail> handleBusinessException(BusinessException e, HttpServletRequest request) {
+        logClientException("业务异常", e, request);
+        ProblemDetail problem = ProblemDetailFactory.of(e);
+        // of(BusinessException) 内部已按 code 推断 HttpStatus，这里对齐响应状态
+        HttpStatus status = HttpStatus.resolve(problem.getStatus());
+        if (status == null) {
             status = HttpStatus.BAD_REQUEST;
         }
-
-        Result<Void> body = Result.error(e.getCode(), e.getMessage());
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).body(problem);
     }
 
+    // ============================== 参数校验异常 ==============================
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Map<String, String>> handleMethodArgumentNotValidException(MethodArgumentNotValidException e,
-                                                                            HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleMethodArgumentNotValidException(MethodArgumentNotValidException e,
+                                                                               HttpServletRequest request) {
         logClientException("参数验证异常", e, request);
-
-        Map<String, String> errors = new HashMap<>();
-        e.getBindingResult().getAllErrors().forEach(error -> {
-            String fieldName = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
-            String errorMessage = error.getDefaultMessage();
-            errors.put(fieldName, errorMessage);
-        });
-
-        Result<Map<String, String>> result = Result.error(ResultCode.PARAM_ERROR.getCode(), "参数验证失败");
-        result.setData(errors);
-        return result;
+        List<Map<String, String>> errors = toFieldErrors(e.getBindingResult().getAllErrors().stream()
+                .map(err -> err instanceof FieldError fe ? fe : new FieldError(err.getObjectName(),
+                        err.getObjectName(), err.getDefaultMessage()))
+                .toList());
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.PARAM_ERROR, "参数验证失败", errors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
     @ExceptionHandler(BindException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Map<String, String>> handleBindException(BindException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleBindException(BindException e, HttpServletRequest request) {
         logClientException("参数绑定异常", e, request);
-
-        Map<String, String> errors = new HashMap<>();
-        e.getBindingResult().getAllErrors().forEach(error -> {
-            String fieldName = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
-            String errorMessage = error.getDefaultMessage();
-            errors.put(fieldName, errorMessage);
-        });
-
-        Result<Map<String, String>> result = Result.error(ResultCode.PARAM_ERROR.getCode(), "参数绑定失败");
-        result.setData(errors);
-        return result;
+        List<Map<String, String>> errors = toFieldErrors(e.getBindingResult().getAllErrors().stream()
+                .map(err -> err instanceof FieldError fe ? fe : new FieldError(err.getObjectName(),
+                        err.getObjectName(), err.getDefaultMessage()))
+                .toList());
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.PARAM_ERROR, "参数绑定失败", errors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Map<String, String>> handleConstraintViolationException(ConstraintViolationException e,
-                                                                          HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleConstraintViolationException(ConstraintViolationException e,
+                                                                           HttpServletRequest request) {
         logClientException("约束违反异常", e, request);
-
-        Map<String, String> errors = new HashMap<>();
+        List<Map<String, String>> errors = new ArrayList<>();
         Set<ConstraintViolation<?>> violations = e.getConstraintViolations();
         for (ConstraintViolation<?> violation : violations) {
-            String fieldName = violation.getPropertyPath().toString();
-            String errorMessage = violation.getMessage();
-            errors.put(fieldName, errorMessage);
+            Map<String, String> error = new HashMap<>();
+            error.put("field", violation.getPropertyPath().toString());
+            error.put("message", violation.getMessage());
+            errors.add(error);
         }
-
-        Result<Map<String, String>> result = Result.error(ResultCode.PARAM_ERROR.getCode(), "参数约束验证失败");
-        result.setData(errors);
-        return result;
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.PARAM_ERROR, "参数约束验证失败", errors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Void> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e,
-                                                                  HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e,
+                                                                                  HttpServletRequest request) {
         String message = String.format("参数类型错误: %s 应为 %s 类型",
                 e.getName(),
                 e.getRequiredType() != null ? e.getRequiredType().getSimpleName() : "未知");
         log.warn("参数类型错误: {}, request={}", message, requestSummary(request));
-        log.debug("参数类型错误 detail: type={}, message={}, request={}",
-                e.getClass().getName(), e.getMessage(), requestSummary(request));
-        return Result.error(ResultCode.BAD_REQUEST.getCode(), message);
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.BAD_REQUEST, message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Void> handleIllegalArgumentException(IllegalArgumentException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleIllegalArgumentException(IllegalArgumentException e, HttpServletRequest request) {
         logClientException("非法参数", e, request);
-        return Result.error(ResultCode.BAD_REQUEST.getCode(), e.getMessage());
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.BAD_REQUEST, e.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
+    // ============================== 认证/权限异常 ==============================
+
     @ExceptionHandler(AccessDeniedException.class)
-    @ResponseStatus(HttpStatus.FORBIDDEN)
-    public Result<Void> handleAccessDeniedException(AccessDeniedException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleAccessDeniedException(AccessDeniedException e, HttpServletRequest request) {
         logClientException("访问拒绝", e, request);
-        return Result.error(ResultCode.FORBIDDEN);
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.FORBIDDEN, e.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
     }
 
     @ExceptionHandler(AuthenticationCredentialsNotFoundException.class)
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public Result<Void> handleAuthenticationCredentialsNotFoundException(
+    public ResponseEntity<ProblemDetail> handleAuthenticationCredentialsNotFoundException(
             AuthenticationCredentialsNotFoundException e, HttpServletRequest request) {
         logClientException("未认证访问", e, request);
-        return Result.error(ResultCode.UNAUTHORIZED.getCode(), e.getMessage());
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.UNAUTHORIZED, e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public Result<Void> handleBadCredentialsException(BadCredentialsException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleBadCredentialsException(BadCredentialsException e, HttpServletRequest request) {
         logClientException("认证失败", e, request);
-        return Result.error(ResultCode.UNAUTHORIZED);
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.INVALID_CREDENTIALS, e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
     }
 
+    // ============================== 路由/未知异常 ==============================
+
     @ExceptionHandler(NoHandlerFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public Result<Void> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
         logClientException("接口不存在", e, request);
-        return Result.error(ResultCode.NOT_FOUND.getCode(), e.getMessage());
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.NOT_FOUND, e.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public Result<Void> handleException(Exception e, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleException(Exception e, HttpServletRequest request) {
         log.error("系统异常: {}, request={}", e.getMessage(), requestSummary(request), e);
-        return Result.error(ResultCode.INTERNAL_SERVER_ERROR);
+        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.INTERNAL_SERVER_ERROR, "服务器内部错误");
+        // 严禁泄露堆栈；ProblemDetail 默认不含堆栈，这里显式保证 detail 不暴露内部细节
+        problem.setDetail("服务器内部错误");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
+    }
+
+    // ============================== 工具方法 ==============================
+
+    /**
+     * 将 Spring 校验错误转为 {field, message} 列表（对齐 errors[] 契约）。
+     */
+    private List<Map<String, String>> toFieldErrors(List<FieldError> fieldErrors) {
+        List<Map<String, String>> errors = new ArrayList<>();
+        for (FieldError error : fieldErrors) {
+            Map<String, String> entry = new HashMap<>();
+            entry.put("field", error.getField());
+            entry.put("message", error.getDefaultMessage());
+            errors.add(entry);
+        }
+        return errors;
     }
 }

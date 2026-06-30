@@ -160,7 +160,8 @@ public final class ProblemDetailFactory {
                 || rc == ResultCode.EMAIL_EXISTS
                 || rc == ResultCode.DOCUMENT_EXISTS
                 || rc == ResultCode.PROJECT_NAME_EXISTS
-                || rc == ResultCode.PERMISSION_CODE_ALREADY_EXISTS) {
+                || rc == ResultCode.PERMISSION_CODE_ALREADY_EXISTS
+                || rc == ResultCode.TEST_CASE_ALREADY_EXISTS) {
             return HttpStatus.CONFLICT;
         }
         // 认证类 → 401

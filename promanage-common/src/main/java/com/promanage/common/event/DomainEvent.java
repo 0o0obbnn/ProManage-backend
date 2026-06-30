@@ -1,0 +1,72 @@
+package com.promanage.common.event;
+
+import lombok.Getter;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * 领域事件基类（ADR0005）
+ * <p>
+ * 业务状态变更发布领域事件，事件与业务数据同事务写入 tb_event_outbox，
+ * 由独立投递器异步分发给消费者（通知/审计/时间线…）。
+ * </p>
+ * <p>
+ * 子类只需携带业务载荷（聚合ID、变更内容），元数据（eventId/eventType/occurredAt）
+ * 由本基类自动生成。{@code aggregateType}/{@code aggregateId} 描述事件所属聚合。
+ * </p>
+ *
+ * @author ProManage Team
+ */
+@Getter
+public abstract class DomainEvent implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 全局唯一事件ID（UUID）
+     */
+    private final String eventId;
+
+    /**
+     * 聚合类型（如 ChangeRequest / Task / Document）
+     */
+    private final String aggregateType;
+
+    /**
+     * 聚合ID
+     */
+    private final Long aggregateId;
+
+    /**
+     * 事件类型（如 change.approved / task.created）
+     */
+    private final String eventType;
+
+    /**
+     * 事件发生时间
+     */
+    private final LocalDateTime occurredAt;
+
+    /**
+     * 租户ID（组织），可选；由发布方按上下文填充
+     */
+    private Long organizationId;
+
+    protected DomainEvent(String aggregateType, Long aggregateId, String eventType) {
+        this.eventId = UUID.randomUUID().toString();
+        this.aggregateType = aggregateType;
+        this.aggregateId = aggregateId;
+        this.eventType = eventType;
+        this.occurredAt = LocalDateTime.now();
+    }
+
+    /**
+     * 设置租户ID（链式）。
+     */
+    public DomainEvent withOrganizationId(Long organizationId) {
+        this.organizationId = organizationId;
+        return this;
+    }
+}

@@ -40,7 +40,13 @@ public class MyBatisPlusConfig {
             "tb_role_permission", "tb_notification",
             "tb_notification_rules", "tb_audit_log", "tb_license",
             "tb_usage_snapshot", "tb_user_event",
-            "tb_security_policy"
+            "tb_security_policy",
+            // M1 新增租户级表（文档域 + 测试域）
+            "tb_document_folder", "tb_document_relation", "tb_document_anchor",
+            "tb_document_edit_session", "tb_document_upload_session",
+            "tb_test_plan", "tb_bug", "tb_bug_activity"
+            // TODO M2+：遗留表 tb_document/tb_task/tb_test_case/tb_test_execution/tb_comment
+            // 有 organization_id 但未纳入（纳入会改变现有查询行为，需评估回归后分批加入）
     );
 
     @Bean

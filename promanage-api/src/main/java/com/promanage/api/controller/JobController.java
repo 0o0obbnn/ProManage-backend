@@ -1,0 +1,80 @@
+package com.promanage.api.controller;
+
+import com.promanage.common.domain.Result;
+import com.promanage.common.enums.JobStatus;
+import com.promanage.service.entity.Job;
+import com.promanage.service.job.JobService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.time.LocalDateTime;
+
+/**
+ * 作业 API（ADR0006）
+ * <p>
+ * 治理版作业查询/取消端点。提交端点由各业务资源自带（POST /resource/action → 202+jobId）。
+ * </p>
+ *
+ * @author ProManage Team
+ */
+@Tag(name = "作业", description = "异步作业查询/取消（ADR0006）")
+@RestController
+@RequestMapping("/api/v1/jobs")
+@RequiredArgsConstructor
+public class JobController {
+
+    private final JobService jobService;
+
+    @Operation(summary = "查询作业状态")
+    @GetMapping("/{jobId}")
+    @PreAuthorize("isAuthenticated()")
+    public Result<JobResponse> getJob(@PathVariable String jobId) {
+        Job job = jobService.getJob(jobId);
+        return Result.success(JobResponse.of(job));
+    }
+
+    @Operation(summary = "取消作业")
+    @PostMapping("/{jobId}/cancel")
+    @PreAuthorize("isAuthenticated()")
+    public Result<JobResponse> cancel(@PathVariable String jobId) {
+        Job job = jobService.cancel(jobId);
+        return Result.success(JobResponse.of(job));
+    }
+
+    /** 作业响应 DTO（对齐 ADR0006 §6 查询契约） */
+    @Data
+    public static class JobResponse {
+        private String jobId;
+        private String type;
+        private String status;
+        private java.math.BigDecimal progress;
+        private String resultRef;
+        private String error;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+
+        static JobResponse of(Job job) {
+            JobResponse r = new JobResponse();
+            r.jobId = job.getJobId();
+            r.type = job.getType();
+            JobStatus status = JobStatus.getByCode(job.getStatus());
+            r.status = status != null ? status.getApiValue() : null;
+            r.progress = job.getProgress();
+            r.resultRef = job.getResultRef();
+            r.error = job.getError();
+            r.createdAt = job.getCreatedAt();
+            r.updatedAt = job.getUpdatedAt();
+            return r;
+        }
+    }
+}

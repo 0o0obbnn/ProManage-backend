@@ -1,6 +1,6 @@
 package com.promanage.integration;
 
-import com.promanage.api.ProManageApplication;
+import com.promanage.ProManageApplication;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.common.result.PageResult;

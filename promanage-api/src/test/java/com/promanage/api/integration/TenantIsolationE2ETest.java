@@ -2,7 +2,7 @@ package com.promanage.api.integration;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.promanage.api.ProManageApplication;
+import com.promanage.ProManageApplication;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.service.impl.ActiveMetricsScheduler;
 import org.junit.jupiter.api.BeforeEach;

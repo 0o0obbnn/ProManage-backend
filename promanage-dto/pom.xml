@@ -18,6 +18,13 @@
     <description>Data Transfer Objects for ProManage API</description>
 
     <dependencies>
+        <!-- Spring Modulith annotations (ADR0003 模块声明) -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- Spring Boot Validation -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

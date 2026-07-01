@@ -402,7 +402,7 @@
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <version>${spring-boot.version}</version>
                     <configuration>
-                        <mainClass>com.promanage.api.ProManageApplication</mainClass>
+                        <mainClass>com.promanage.ProManageApplication</mainClass>
                         <excludes>
                             <exclude>
                                 <groupId>org.projectlombok</groupId>

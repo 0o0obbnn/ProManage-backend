@@ -1,4 +1,4 @@
-package com.promanage.api;
+package com.promanage;
 
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
@@ -10,47 +10,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 /**
- * ProManage 项目管理系统主应用类
+ * ProManage 项目管理系统主应用类（应用根包 {@code com.promanage}）。
  * <p>
- * 这是Spring Boot应用程序的入口点，负责启动整个ProManage系统。
- * 该系统提供了完整的项目管理和文档管理功能，支持多用户协作、
- * 权限控制、版本管理等企业级特性。
+ * 主类置于根包，使 Spring Modulith（ADR0003）以 {@code com.promanage} 为模块命名空间根，
+ * 其直接子包（api / service / common / infrastructure / dto）被识别为应用模块。
+ * 技术分层现状下的跨层依赖通过各模块 package-info 的 {@code allowedDependencies} 显式声明，
+ * 严格 verify 的完整启用绑定业务包重组（ADR0003 step2，M1+）。
  * </p>
- * <p>
- * 主要功能模块：
- * <ul>
- *   <li>用户认证与授权 - 基于JWT的安全认证机制</li>
- *   <li>项目管理 - 项目创建、更新、成员管理</li>
- *   <li>文档管理 - 文档CRUD、版本控制、全文搜索</li>
- *   <li>角色权限管理 - 灵活的RBAC权限模型</li>
- *   <li>文件存储 - 支持MinIO/S3对象存储</li>
- *   <li>缓存管理 - Redis缓存提升性能</li>
- *   <li>全文搜索 - Elasticsearch文档搜索</li>
- * </ul>
- * </p>
- * <p>
- * 配置说明：
- * <ul>
- *   <li>@SpringBootApplication - 启用Spring Boot自动配置</li>
- *   <li>@MapperScan - 扫描MyBatis Mapper接口</li>
- *   <li>@EnableCaching - 启用Spring Cache抽象</li>
- *   <li>@EnableAsync - 启用异步方法执行支持</li>
- *   <li>@EnableTransactionManagement - 启用声明式事务管理</li>
- * </ul>
- * </p>
- * <p>
- * 扫描包范围：com.promanage
- * <ul>
- *   <li>com.promanage.api - API控制器和DTO</li>
- *   <li>com.promanage.service - 业务逻辑层</li>
- *   <li>com.promanage.infrastructure - 基础设施配置</li>
- *   <li>com.promanage.common - 公共工具和常量</li>
- * </ul>
- * </p>
- *
- * @author ProManage Team
- * @version 1.0
- * @since 2025-09-30
  */
 @SpringBootApplication(
         scanBasePackages = {
@@ -61,8 +27,6 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
                 "com.promanage.dto"
         },
         exclude = {
-                // FlywayAutoConfiguration removed: flyway.enabled=false in base/dev/test profiles already prevents
-                // Flyway from running; integration/prod profiles enable it explicitly.
                 org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchRestClientAutoConfiguration.class,
                 org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchDataAutoConfiguration.class,
                 org.springframework.boot.autoconfigure.data.elasticsearch.ElasticsearchRepositoriesAutoConfiguration.class
@@ -76,32 +40,12 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableConfigurationProperties(com.promanage.service.infrastructure.minio.MinioProperties.class)
 public class ProManageApplication {
 
-    /**
-     * 应用程序主入口方法
-     * <p>
-     * 启动Spring Boot应用程序，初始化所有必要的Bean和配置
-     * </p>
-     *
-     * @param args 命令行参数，可用于传递启动配置
-     *             例如：--spring.profiles.active=prod
-     */
     public static void main(String[] args) {
-        // 打印启动Banner
         printStartupBanner();
-
-        // 启动Spring Boot应用
         SpringApplication.run(ProManageApplication.class, args);
-
-        // 打印启动成功信息
         printStartupSuccess();
     }
 
-    /**
-     * 打印启动Banner
-     * <p>
-     * 在应用启动时打印欢迎信息
-     * </p>
-     */
     private static void printStartupBanner() {
         System.out.println("\n" +
                 "================================================\n" +
@@ -112,19 +56,13 @@ public class ProManageApplication {
                 "  | |   | | | (_) | |  | | (_| | | | | (_| | (_| |  __/\n" +
                 "  |_|   |_|  \\___/|_|  |_|\\__,_|_| |_|\\__,_|\\__, |\\___|\n" +
                 "                                             __/ |     \n" +
-                "                                            |___/      \n" +
+                "                                            |___|      \n" +
                 "   Project & Document Management System\n" +
                 "   Version: 1.0.0-SNAPSHOT\n" +
                 "   Spring Boot: 3.5.6\n" +
                 "================================================\n");
     }
 
-    /**
-     * 打印启动成功信息
-     * <p>
-     * 在应用成功启动后打印访问地址
-     * </p>
-     */
     private static void printStartupSuccess() {
         System.out.println("\n" +
                 "================================================\n" +

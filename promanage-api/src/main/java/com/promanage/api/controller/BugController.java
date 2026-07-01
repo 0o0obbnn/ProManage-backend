@@ -1,30 +1,61 @@
 package com.promanage.api.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.Result;
-import com.promanage.common.result.PageResult;
+import com.promanage.common.enums.BugStatus;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.entity.Bug;
+import com.promanage.service.entity.BugActivity;
+import com.promanage.service.mapper.BugActivityMapper;
+import com.promanage.service.mapper.BugMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
+/**
+ * 缺陷管理（M1-08：已接真实持久化，去除内存 mock）。
+ * <p>
+ * 保留 {@link BugCompat} / {@link BugCommentCompat} DTO 契约以兼容前端
+ *（String 严重度/优先级/状态字符串），内部 entity 用 Integer，由 toCompat 做转换。
+ * 状态流转通过 {@link BugStatus#requireTransitionTo(BugStatus)} 强校验。
+ * 评论与状态历史持久化到 {@code tb_bug_activity}（action=COMMENT / STATUS_CHANGE）。
+ * </p>
+ */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/test/bugs")
-@Tag(name = "缺陷管理", description = "缺陷管理接口(内存态兼容端点)")
+@RequiredArgsConstructor
+@Tag(name = "缺陷管理", description = "缺陷管理接口")
 public class BugController {
+
+    private final BugMapper bugMapper;
+    private final BugActivityMapper bugActivityMapper;
+
+    /** 严重程度映射：String(前端契约) ↔ Integer(entity)。BLOCKER/CRITICAL 均归 4。 */
+    private static final Map<String, Integer> SEVERITY_TO_CODE = Map.of(
+            "BLOCKER", 4, "CRITICAL", 4, "MAJOR", 3, "MINOR", 2, "TRIVIAL", 1);
+    private static final Map<Integer, String> CODE_TO_SEVERITY = Map.of(
+            4, "CRITICAL", 3, "MAJOR", 2, "MINOR", 1, "TRIVIAL");
+
+    /** 优先级映射：String(前端契约) ↔ Integer(entity)。 */
+    private static final Map<String, Integer> PRIORITY_TO_CODE = Map.of(
+            "URGENT", 4, "HIGH", 3, "MEDIUM", 2, "LOW", 1);
+    private static final Map<Integer, String> CODE_TO_PRIORITY = Map.of(
+            4, "URGENT", 3, "HIGH", 2, "MEDIUM", 1, "LOW");
 
     @Data
     public static class BugCompat {
@@ -105,82 +136,6 @@ public class BugController {
         private List<Long> ids;
     }
 
-    private static final Map<Long, BugCompat> BUGS = new ConcurrentHashMap<>();
-    private static final Map<Long, List<BugCommentCompat>> COMMENTS = new ConcurrentHashMap<>();
-    private static final AtomicLong BUG_ID_GEN = new AtomicLong(100);
-    private static final AtomicLong COMMENT_ID_GEN = new AtomicLong(500);
-
-    static {
-        // Prepopulate a mock bug
-        BugCompat bug = new BugCompat();
-        bug.setId(1L);
-        bug.setTitle("联调测试登录状态缓存未清理");
-        bug.setDescription("当用户在后台修改密码后，Redis中的User缓存没有被主动逐出，导致用户在旧会话中依然可以使用旧密码生成的Token或缓存的身份进行操作。");
-        bug.setSeverity("CRITICAL");
-        bug.setPriority("HIGH");
-        bug.setStatus("OPEN");
-        bug.setProjectId(1L);
-        bug.setProjectName("ProManage 核心系统");
-        bug.setModuleId(2L);
-        bug.setModuleName("权限与认证模块");
-        bug.setEnvironment("Staging / H2 Database");
-        
-        List<String> steps = new ArrayList<>();
-        steps.add("1. 使用用户账号登录系统获取Token");
-        steps.add("2. 在另一个设备上调用更改密码接口更改密码成功");
-        steps.add("3. 使用原Token请求当前用户接口");
-        bug.setStepsToReproduce(steps);
-        
-        bug.setExpectedBehavior("后台密码更改后，旧缓存被逐出，旧Token失效，当前用户接口返回401或提示重新登录。");
-        bug.setActualBehavior("当前用户接口依然正常返回，返回旧的缓存信息。");
-        bug.setAttachments(new ArrayList<>());
-        
-        BugCompat.UserInfo reporter = new BugCompat.UserInfo();
-        reporter.setId(1L);
-        reporter.setName("管理员");
-        bug.setReporter(reporter);
-
-        BugCompat.UserInfo assignee = new BugCompat.UserInfo();
-        assignee.setId(2L);
-        assignee.setName("开发人员");
-        bug.setAssignee(assignee);
-
-        List<Long> tcIds = new ArrayList<>();
-        tcIds.add(1L);
-        bug.setLinkedTestCases(tcIds);
-
-        List<String> tags = new ArrayList<>();
-        tags.add("Cache");
-        tags.add("Security");
-        bug.setTags(tags);
-
-        bug.setCreatedAt("2026-05-26T08:00:00");
-        bug.setUpdatedAt("2026-05-26T08:00:00");
-
-        List<BugCompat.StatusHistoryInfo> history = new ArrayList<>();
-        BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
-        hist.setStatus("OPEN");
-        hist.setChangedBy("管理员");
-        hist.setChangedAt("2026-05-26T08:00:00");
-        hist.setComment("初始创建缺陷");
-        history.add(hist);
-        bug.setStatusHistory(history);
-
-        BUGS.put(bug.getId(), bug);
-
-        // Prepopulate comments
-        List<BugCommentCompat> bugComments = new ArrayList<>();
-        BugCommentCompat comment = new BugCommentCompat();
-        comment.setId(1L);
-        comment.setBugId(1L);
-        comment.setContent("正在排查UserServiceImpl中的缓存更新切面，可能是evictCacheSpEL表达式解析问题，建议改用编程式注入手动驱逐。");
-        comment.setAuthor(reporter);
-        comment.setCreatedAt("2026-05-26T08:15:00");
-        comment.setUpdatedAt("2026-05-26T08:15:00");
-        bugComments.add(comment);
-        COMMENTS.put(bug.getId(), bugComments);
-    }
-
     @GetMapping
     @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
     @Operation(summary = "获取缺陷列表")
@@ -197,14 +152,20 @@ public class BugController {
 
         log.info("获取缺陷列表: projectId={}, status={}, page={}, pageSize={}", projectId, status, page, pageSize);
 
-        List<BugCompat> filtered = BUGS.values().stream()
-                .filter(b -> projectId == null || b.getProjectId().equals(projectId))
-                .filter(b -> moduleId == null || b.getModuleId().equals(moduleId))
-                .filter(b -> severity == null || b.getSeverity().equalsIgnoreCase(severity))
-                .filter(b -> priority == null || b.getPriority().equalsIgnoreCase(priority))
-                .filter(b -> status == null || b.getStatus().equalsIgnoreCase(status))
-                .filter(b -> keyword == null || b.getTitle().contains(keyword) || b.getDescription().contains(keyword))
-                .collect(Collectors.toList());
+        LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
+                .eq(projectId != null, Bug::getProjectId, projectId)
+                .eq(status != null, Bug::getStatus, toStatusCode(status))
+                .eq(severity != null, Bug::getSeverity, toSeverityCode(severity))
+                .eq(priority != null, Bug::getPriority, toPriorityCode(priority))
+                .eq(assigneeId != null, Bug::getAssigneeId, assigneeId);
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword;
+            wrapper.and(w -> w.like(Bug::getTitle, kw).or().like(Bug::getDescription, kw));
+        }
+        wrapper.orderByDesc(Bug::getId);
+
+        List<Bug> bugs = bugMapper.selectList(wrapper);
+        List<BugCompat> filtered = bugs.stream().map(this::toCompat).collect(Collectors.toList());
 
         int total = filtered.size();
         int fromIndex = Math.min((page - 1) * pageSize, total);
@@ -220,13 +181,12 @@ public class BugController {
     @Operation(summary = "获取缺陷详情")
     public Result<BugCompat> getBug(@PathVariable Long id) {
         log.info("获取缺陷详情: id={}", id);
-        BugCompat bug = BUGS.get(id);
+        Bug bug = bugMapper.selectById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
-        // Fill comments
-        bug.setComments(COMMENTS.getOrDefault(id, new ArrayList<>()));
-        return Result.success(bug);
+        List<BugActivity> activities = listActivities(id);
+        return Result.success(toCompat(bug, activities));
     }
 
     @PostMapping
@@ -236,50 +196,38 @@ public class BugController {
         log.info("创建缺陷: title={}", request.getTitle());
         Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
 
-        BugCompat bug = new BugCompat();
-        bug.setId(BUG_ID_GEN.getAndIncrement());
+        Bug bug = new Bug();
         bug.setTitle(request.getTitle());
         bug.setDescription(request.getDescription());
-        bug.setSeverity(request.getSeverity() != null ? request.getSeverity() : "MAJOR");
-        bug.setPriority(request.getPriority() != null ? request.getPriority() : "MEDIUM");
-        bug.setStatus("OPEN");
+        bug.setSeverity(toSeverityCode(request.getSeverity() != null ? request.getSeverity() : "MAJOR"));
+        bug.setPriority(toPriorityCode(request.getPriority() != null ? request.getPriority() : "MEDIUM"));
+        bug.setStatus(BugStatus.OPEN.getCode());
         bug.setProjectId(request.getProjectId() != null ? request.getProjectId() : 1L);
-        bug.setProjectName(request.getProjectName() != null ? request.getProjectName() : "ProManage 核心系统");
-        bug.setModuleId(request.getModuleId());
-        bug.setModuleName(request.getModuleName() != null ? request.getModuleName() : "默认模块");
-        bug.setEnvironment(request.getEnvironment());
-        bug.setStepsToReproduce(request.getStepsToReproduce() != null ? request.getStepsToReproduce() : new ArrayList<>());
-        bug.setExpectedBehavior(request.getExpectedBehavior());
-        bug.setActualBehavior(request.getActualBehavior());
-        bug.setAttachments(request.getAttachments() != null ? request.getAttachments() : new ArrayList<>());
-        
-        BugCompat.UserInfo reporter = new BugCompat.UserInfo();
-        reporter.setId(currentUserId);
-        reporter.setName("当前用户");
-        bug.setReporter(reporter);
-
-        if (request.getAssignee() != null) {
-            bug.setAssignee(request.getAssignee());
+        bug.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
+        bug.setExpectedResult(request.getExpectedBehavior());
+        bug.setActualResult(request.getActualBehavior());
+        bug.setReporterId(currentUserId);
+        if (request.getAssignee() != null && request.getAssignee().getId() != null) {
+            bug.setAssigneeId(request.getAssignee().getId());
         } else {
-            bug.setAssignee(reporter);
+            bug.setAssigneeId(currentUserId);
         }
+        bug.setOrganizationId(1L);
 
-        bug.setLinkedTestCases(request.getLinkedTestCases() != null ? request.getLinkedTestCases() : new ArrayList<>());
-        bug.setTags(request.getTags() != null ? request.getTags() : new ArrayList<>());
-        bug.setCreatedAt(LocalDateTime.now().toString());
-        bug.setUpdatedAt(LocalDateTime.now().toString());
+        bugMapper.insert(bug);
 
-        List<BugCompat.StatusHistoryInfo> history = new ArrayList<>();
-        BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
-        hist.setStatus("OPEN");
-        hist.setChangedBy("当前用户");
-        hist.setChangedAt(LocalDateTime.now().toString());
-        hist.setComment("创建缺陷");
-        history.add(hist);
-        bug.setStatusHistory(history);
+        // 记录初始状态变更（OPEN）
+        BugActivity created = new BugActivity();
+        created.setBugId(bug.getId());
+        created.setAction("STATUS_CHANGE");
+        created.setToValue(BugStatus.OPEN.getApiValue());
+        created.setComment("创建缺陷");
+        created.setActorId(currentUserId);
+        created.setOrganizationId(1L);
+        created.setCreatedAt(LocalDateTime.now());
+        bugActivityMapper.insert(created);
 
-        BUGS.put(bug.getId(), bug);
-        return Result.success(bug);
+        return Result.success(toCompat(bug, List.of(created)));
     }
 
     @PutMapping("/{id}")
@@ -287,28 +235,24 @@ public class BugController {
     @Operation(summary = "更新缺陷")
     public Result<BugCompat> updateBug(@PathVariable Long id, @RequestBody BugCompat request) {
         log.info("更新缺陷: id={}", id);
-        BugCompat bug = BUGS.get(id);
+        Bug bug = bugMapper.selectById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
 
         if (request.getTitle() != null) bug.setTitle(request.getTitle());
         if (request.getDescription() != null) bug.setDescription(request.getDescription());
-        if (request.getSeverity() != null) bug.setSeverity(request.getSeverity());
-        if (request.getPriority() != null) bug.setPriority(request.getPriority());
-        if (request.getModuleId() != null) bug.setModuleId(request.getModuleId());
-        if (request.getModuleName() != null) bug.setModuleName(request.getModuleName());
-        if (request.getEnvironment() != null) bug.setEnvironment(request.getEnvironment());
-        if (request.getStepsToReproduce() != null) bug.setStepsToReproduce(request.getStepsToReproduce());
-        if (request.getExpectedBehavior() != null) bug.setExpectedBehavior(request.getExpectedBehavior());
-        if (request.getActualBehavior() != null) bug.setActualBehavior(request.getActualBehavior());
-        if (request.getAssignee() != null) bug.setAssignee(request.getAssignee());
-        if (request.getLinkedTestCases() != null) bug.setLinkedTestCases(request.getLinkedTestCases());
-        if (request.getTags() != null) bug.setTags(request.getTags());
+        if (request.getSeverity() != null) bug.setSeverity(toSeverityCode(request.getSeverity()));
+        if (request.getPriority() != null) bug.setPriority(toPriorityCode(request.getPriority()));
+        if (request.getStepsToReproduce() != null) bug.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
+        if (request.getExpectedBehavior() != null) bug.setExpectedResult(request.getExpectedBehavior());
+        if (request.getActualBehavior() != null) bug.setActualResult(request.getActualBehavior());
+        if (request.getAssignee() != null && request.getAssignee().getId() != null) {
+            bug.setAssigneeId(request.getAssignee().getId());
+        }
 
-        bug.setUpdatedAt(LocalDateTime.now().toString());
-        BUGS.put(id, bug);
-        return Result.success(bug);
+        bugMapper.updateById(bug);
+        return Result.success(toCompat(bug));
     }
 
     @PutMapping("/{id}/status")
@@ -316,35 +260,37 @@ public class BugController {
     @Operation(summary = "更改缺陷状态")
     public Result<BugCompat> updateBugStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest request) {
         log.info("更改缺陷状态: id={}, targetStatus={}", id, request.getStatus());
-        BugCompat bug = BUGS.get(id);
+        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
+
+        Bug bug = bugMapper.selectById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
 
-        bug.setStatus(request.getStatus());
-        bug.setUpdatedAt(LocalDateTime.now().toString());
-
-        if ("RESOLVED".equalsIgnoreCase(request.getStatus())) {
-            bug.setResolvedAt(LocalDateTime.now().toString());
-        } else if ("CLOSED".equalsIgnoreCase(request.getStatus())) {
-            bug.setClosedAt(LocalDateTime.now().toString());
+        // 状态机校验：非法转移抛 BusinessException
+        BugStatus current = BugStatus.fromCode(bug.getStatus());
+        if (current == null) {
+            throw new BusinessException("当前缺陷状态异常: " + bug.getStatus());
         }
+        BugStatus target = BugStatus.fromApiValue(request.getStatus());
+        current.requireTransitionTo(target); // throws on illegal transition
 
-        // Add history
-        List<BugCompat.StatusHistoryInfo> history = bug.getStatusHistory();
-        if (history == null) {
-            history = new ArrayList<>();
-        }
-        BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
-        hist.setStatus(request.getStatus());
-        hist.setChangedBy("当前用户");
-        hist.setChangedAt(LocalDateTime.now().toString());
-        hist.setComment(request.getComment() != null ? request.getComment() : "修改状态");
-        history.add(hist);
-        bug.setStatusHistory(history);
+        bug.setStatus(target.getCode());
+        bugMapper.updateById(bug);
 
-        BUGS.put(id, bug);
-        return Result.success(bug);
+        // 记录状态变更历史
+        BugActivity change = new BugActivity();
+        change.setBugId(bug.getId());
+        change.setAction("STATUS_CHANGE");
+        change.setFromValue(current.getApiValue());
+        change.setToValue(target.getApiValue());
+        change.setComment(request.getComment() != null ? request.getComment() : "修改状态");
+        change.setActorId(currentUserId);
+        change.setOrganizationId(1L);
+        change.setCreatedAt(LocalDateTime.now());
+        bugActivityMapper.insert(change);
+
+        return Result.success(toCompat(bug, listActivities(bug.getId())));
     }
 
     @DeleteMapping("/{id}")
@@ -352,8 +298,7 @@ public class BugController {
     @Operation(summary = "删除缺陷")
     public Result<Void> deleteBug(@PathVariable Long id) {
         log.info("删除缺陷: id={}", id);
-        BUGS.remove(id);
-        COMMENTS.remove(id);
+        bugMapper.deleteById(id);
         return Result.success();
     }
 
@@ -364,22 +309,25 @@ public class BugController {
         log.info("批量删除缺陷");
         if (request.getIds() != null) {
             for (Long id : request.getIds()) {
-                BUGS.remove(id);
-                COMMENTS.remove(id);
+                bugMapper.deleteById(id);
             }
         }
         return Result.success();
     }
 
-    // --- 评论子资源接口 ---
+    // --- 评论子资源接口（评论存储为 BugActivity，action=COMMENT）---
 
     @GetMapping("/{bugId}/comments")
     @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
     @Operation(summary = "获取缺陷的评论列表")
     public Result<List<BugCommentCompat>> getBugComments(@PathVariable Long bugId) {
         log.info("获取缺陷 {} 的评论列表", bugId);
-        List<BugCommentCompat> list = COMMENTS.getOrDefault(bugId, new ArrayList<>());
-        return Result.success(list);
+        List<BugActivity> comments = bugActivityMapper.selectList(
+                new LambdaQueryWrapper<BugActivity>()
+                        .eq(BugActivity::getBugId, bugId)
+                        .eq(BugActivity::getAction, "COMMENT")
+                        .orderByAsc(BugActivity::getCreatedAt));
+        return Result.success(comments.stream().map(this::toCommentCompat).collect(Collectors.toList()));
     }
 
     @PostMapping("/{bugId}/comments")
@@ -389,23 +337,16 @@ public class BugController {
         log.info("发表评论到缺陷 {}: {}", bugId, request.getContent());
         Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
 
-        BugCommentCompat comment = new BugCommentCompat();
-        comment.setId(COMMENT_ID_GEN.getAndIncrement());
+        BugActivity comment = new BugActivity();
         comment.setBugId(bugId);
-        comment.setContent(request.getContent());
-        
-        BugCompat.UserInfo author = new BugCompat.UserInfo();
-        author.setId(currentUserId);
-        author.setName("当前用户");
-        comment.setAuthor(author);
-        comment.setAttachments(new ArrayList<>());
-        comment.setCreatedAt(LocalDateTime.now().toString());
-        comment.setUpdatedAt(LocalDateTime.now().toString());
+        comment.setAction("COMMENT");
+        comment.setComment(request.getContent());
+        comment.setActorId(currentUserId);
+        comment.setOrganizationId(1L);
+        comment.setCreatedAt(LocalDateTime.now());
+        bugActivityMapper.insert(comment);
 
-        List<BugCommentCompat> list = COMMENTS.computeIfAbsent(bugId, k -> new ArrayList<>());
-        list.add(comment);
-
-        return Result.success(comment);
+        return Result.success(toCommentCompat(comment));
     }
 
     @DeleteMapping("/{bugId}/comments/{commentId}")
@@ -413,10 +354,116 @@ public class BugController {
     @Operation(summary = "删除评论")
     public Result<Void> deleteBugComment(@PathVariable Long bugId, @PathVariable Long commentId) {
         log.info("删除缺陷 {} 的评论 {}", bugId, commentId);
-        List<BugCommentCompat> list = COMMENTS.get(bugId);
-        if (list != null) {
-            list.removeIf(c -> c.getId().equals(commentId));
-        }
+        bugActivityMapper.deleteById(commentId);
         return Result.success();
+    }
+
+    // ===== 转换辅助 =====
+
+    private BugCompat toCompat(Bug bug) {
+        return toCompat(bug, null);
+    }
+
+    private BugCompat toCompat(Bug bug, List<BugActivity> activities) {
+        BugCompat dto = new BugCompat();
+        dto.setId(bug.getId());
+        dto.setTitle(bug.getTitle());
+        dto.setDescription(bug.getDescription());
+        dto.setSeverity(CODE_TO_SEVERITY.getOrDefault(bug.getSeverity(), "MAJOR"));
+        dto.setPriority(CODE_TO_PRIORITY.getOrDefault(bug.getPriority(), "MEDIUM"));
+        BugStatus st = BugStatus.fromCode(bug.getStatus());
+        dto.setStatus(st != null ? st.getApiValue() : BugStatus.OPEN.getApiValue());
+        dto.setProjectId(bug.getProjectId());
+        dto.setStepsToReproduce(parseStepsText(bug.getStepsToReproduce()));
+        dto.setExpectedBehavior(bug.getExpectedResult());
+        dto.setActualBehavior(bug.getActualResult());
+
+        if (bug.getReporterId() != null) {
+            BugCompat.UserInfo reporter = new BugCompat.UserInfo();
+            reporter.setId(bug.getReporterId());
+            dto.setReporter(reporter);
+        }
+        if (bug.getAssigneeId() != null) {
+            BugCompat.UserInfo assignee = new BugCompat.UserInfo();
+            assignee.setId(bug.getAssigneeId());
+            dto.setAssignee(assignee);
+        }
+
+        dto.setCreatedAt(bug.getCreateTime() != null ? bug.getCreateTime().toString() : null);
+        dto.setUpdatedAt(bug.getUpdateTime() != null ? bug.getUpdateTime().toString() : null);
+
+        // 由活动记录填充评论与状态历史
+        if (activities != null && !activities.isEmpty()) {
+            dto.setComments(activities.stream()
+                    .filter(a -> "COMMENT".equals(a.getAction()))
+                    .map(this::toCommentCompat)
+                    .collect(Collectors.toList()));
+            dto.setStatusHistory(activities.stream()
+                    .filter(a -> "STATUS_CHANGE".equals(a.getAction()))
+                    .map(this::toStatusHistory)
+                    .collect(Collectors.toList()));
+        }
+        // 未持久化的展示字段（moduleName/environment/attachments/tags/linkedTestCases）保持 null
+        return dto;
+    }
+
+    private BugCommentCompat toCommentCompat(BugActivity activity) {
+        BugCommentCompat comment = new BugCommentCompat();
+        comment.setId(activity.getId());
+        comment.setBugId(activity.getBugId());
+        comment.setContent(activity.getComment());
+        if (activity.getActorId() != null) {
+            BugCompat.UserInfo author = new BugCompat.UserInfo();
+            author.setId(activity.getActorId());
+            comment.setAuthor(author);
+        }
+        comment.setCreatedAt(activity.getCreatedAt() != null ? activity.getCreatedAt().toString() : null);
+        comment.setUpdatedAt(activity.getCreatedAt() != null ? activity.getCreatedAt().toString() : null);
+        return comment;
+    }
+
+    private BugCompat.StatusHistoryInfo toStatusHistory(BugActivity activity) {
+        BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
+        hist.setStatus(activity.getToValue());
+        hist.setChangedBy(activity.getActorId() != null ? activity.getActorId().toString() : null);
+        hist.setChangedAt(activity.getCreatedAt() != null ? activity.getCreatedAt().toString() : null);
+        hist.setComment(activity.getComment());
+        return hist;
+    }
+
+    private List<BugActivity> listActivities(Long bugId) {
+        return bugActivityMapper.selectList(
+                new LambdaQueryWrapper<BugActivity>()
+                        .eq(BugActivity::getBugId, bugId)
+                        .orderByAsc(BugActivity::getCreatedAt));
+    }
+
+    private Integer toStatusCode(String status) {
+        return BugStatus.fromApiValue(status).getCode();
+    }
+
+    private Integer toSeverityCode(String severity) {
+        return SEVERITY_TO_CODE.getOrDefault(severity != null ? severity.toUpperCase() : null, 3);
+    }
+
+    private Integer toPriorityCode(String priority) {
+        return PRIORITY_TO_CODE.getOrDefault(priority != null ? priority.toUpperCase() : null, 2);
+    }
+
+    /** 复现步骤：List<String> ↔ text（换行分隔） */
+    private String toStepsText(List<String> steps) {
+        if (steps == null || steps.isEmpty()) {
+            return null;
+        }
+        return String.join("\n", steps);
+    }
+
+    private List<String> parseStepsText(String text) {
+        if (text == null || text.isBlank()) {
+            return new ArrayList<>();
+        }
+        return Arrays.stream(text.split("\n"))
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toList());
     }
 }

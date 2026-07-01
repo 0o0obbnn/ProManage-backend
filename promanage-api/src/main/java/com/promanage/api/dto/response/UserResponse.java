@@ -8,7 +8,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import lombok.Builder;
+
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -83,5 +86,6 @@ public class UserResponse {
     private List<RoleResponse> roles;
 
     @Schema(description = "权限码集合", example = "[\"user:list\",\"project:update\"]")
-    private List<String> authorities;
+    @Builder.Default
+    private List<String> authorities = Collections.emptyList();
 }

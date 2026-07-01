@@ -69,7 +69,7 @@ public class TestCaseController {
      * @return 测试用例列表
      */
     @GetMapping({"/projects/{projectId}/test-cases", "/test/cases", "/test-cases"})
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例列表", description = "获取项目的测试用例列表")
     public Result<PageResult<TestCaseResponse>> getTestCases(
             @PathVariable(value = "projectId", required = false) Long pathProjectId,

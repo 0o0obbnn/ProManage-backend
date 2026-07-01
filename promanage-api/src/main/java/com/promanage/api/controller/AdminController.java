@@ -48,7 +48,7 @@ public class AdminController {
     private final UserMapper userMapper;
 
     @GetMapping("/roles")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('permission:view')")
     @Operation(summary = "角色列表")
     public Result<List<Map<String, Object>>> getRoleList() {
         List<Role> roles = roleService.listAll();
@@ -57,7 +57,7 @@ public class AdminController {
     }
 
     @GetMapping("/roles/{roleId}/permissions")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('permission:view')")
     @Operation(summary = "角色权限树")
     public Result<List<Map<String, Object>>> getRolePermissions(@PathVariable Long roleId) {
         Set<String> selectedCodes = roleService.getRolePermissions(roleId).stream()
@@ -72,7 +72,7 @@ public class AdminController {
     }
 
     @PutMapping("/roles/{roleId}/permissions")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('permission:assign')")
     @Operation(summary = "更新角色权限")
     public Result<Map<String, Object>> updateRolePermissions(@PathVariable Long roleId,
                                                              @RequestBody(required = false) Map<String, Object> payload) {
@@ -85,7 +85,7 @@ public class AdminController {
     }
 
     @GetMapping("/audit-logs")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('audit:view')")
     @Operation(summary = "审计日志分页")
     public Result<Map<String, Object>> getAuditLogs(
             @RequestParam(defaultValue = "1") int page,
@@ -103,7 +103,7 @@ public class AdminController {
     }
 
     @GetMapping("/audit-logs/{logId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('audit:view')")
     @Operation(summary = "审计日志详情")
     public Result<Map<String, Object>> getAuditLogDetail(@PathVariable Long logId) {
         AuditLog auditLog = auditLogMapper.selectById(logId);

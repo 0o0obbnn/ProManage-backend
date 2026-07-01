@@ -37,7 +37,7 @@ public class PolicyController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('org:view')")
+    @PreAuthorize("hasAuthority('policy:view')")
     @Operation(summary = "获取策略列表")
     public Result<List<PolicyResponse>> getPolicies() {
         log.info("获取安全策略列表");
@@ -49,7 +49,7 @@ public class PolicyController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('org:update')")
+    @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "创建安全策略")
     public Result<PolicyResponse> createPolicy(@Valid @RequestBody PolicyCreateRequest request) {
         log.info("创建安全策略: {}", request.getName());
@@ -63,7 +63,7 @@ public class PolicyController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('org:update')")
+    @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "更新安全策略")
     public Result<PolicyResponse> updatePolicy(@PathVariable Long id, @Valid @RequestBody PolicyUpdateRequest request) {
         log.info("更新安全策略, id={}", id);
@@ -78,7 +78,7 @@ public class PolicyController {
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('org:update')")
+    @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "更改安全策略状态")
     public Result<Map<String, Boolean>> updatePolicyStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdateRequest request) {
         log.info("更改安全策略状态, id={}, enabled={}", id, request.getEnabled());

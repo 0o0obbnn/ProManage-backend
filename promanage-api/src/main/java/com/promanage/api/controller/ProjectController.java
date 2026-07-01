@@ -166,7 +166,7 @@ public class ProjectController {
         UpdateProjectRequestDTO dto = UpdateProjectRequestDTO.builder()
                 .name(request.getName())
                 .description(request.getDescription())
-                .status(request.getStatus())
+                .status(request.getStatus() != null ? request.getStatus().getCode() : null)
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .icon(request.getIcon())

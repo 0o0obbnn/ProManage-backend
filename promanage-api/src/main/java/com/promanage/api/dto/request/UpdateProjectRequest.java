@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ProjectStatus;
 
 import java.time.LocalDate;
 
@@ -49,8 +50,8 @@ public class UpdateProjectRequest {
      * 可选项，0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消
      * </p>
      */
-    @Schema(description = "项目状态：0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态：0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消", example = "ACTIVE")
+    private ProjectStatus status;
 
     /**
      * 计划开始日期

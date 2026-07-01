@@ -1,5 +1,7 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
@@ -27,14 +29,14 @@ public class BatchUpdateTasksRequest {
     /**
      * 新状态（可选）
      */
-    @Schema(description = "新状态", example = "1")
-    private Integer status;
+    @Schema(description = "新状态", example = "IN_PROGRESS")
+    private TaskStatus status;
 
     /**
      * 新优先级（可选）
      */
-    @Schema(description = "新优先级", example = "2")
-    private Integer priority;
+    @Schema(description = "新优先级", example = "MEDIUM")
+    private Priority priority;
 
     /**
      * 新指派人ID（可选）

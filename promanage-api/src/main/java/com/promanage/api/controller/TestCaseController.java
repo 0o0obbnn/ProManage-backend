@@ -156,7 +156,7 @@ public class TestCaseController {
         testCase.setExpectedResult(request.getExpectedResult());
         testCase.setType(request.getType());
         testCase.setStatus(0); // 默认状态：草稿
-        testCase.setPriority(request.getPriority());
+        testCase.setPriority(request.getPriority() != null ? request.getPriority().getCode() : null);
         testCase.setProjectId(projectId);
         testCase.setRequirementId(request.getRequirementId());
         testCase.setTaskId(request.getTaskId());
@@ -167,7 +167,7 @@ public class TestCaseController {
         testCase.setReviewerId(request.getReviewerId());
         testCase.setEstimatedTime(request.getEstimatedTime());
         testCase.setTestData(request.getTestData());
-        testCase.setSeverity(request.getSeverity());
+        testCase.setSeverity(request.getSeverity() != null ? request.getSeverity().getCode() : null);
         testCase.setVersionNumber("1.0"); // 默认版本
 
         Long testCaseId = testCaseService.createTestCase(testCase);
@@ -262,10 +262,10 @@ public class TestCaseController {
             testCase.setType(request.getType());
         }
         if (request.getStatus() != null) {
-            testCase.setStatus(request.getStatus());
+            testCase.setStatus(request.getStatus().getCode());
         }
         if (request.getPriority() != null) {
-            testCase.setPriority(request.getPriority());
+            testCase.setPriority(request.getPriority().getCode());
         }
         if (request.getRequirementId() != null) {
             testCase.setRequirementId(request.getRequirementId());
@@ -301,7 +301,7 @@ public class TestCaseController {
             testCase.setFailureReason(request.getFailureReason());
         }
         if (request.getSeverity() != null) {
-            testCase.setSeverity(request.getSeverity());
+            testCase.setSeverity(request.getSeverity().getCode());
         }
         if (request.getVersion() != null) {
             testCase.setVersionNumber(request.getVersion());

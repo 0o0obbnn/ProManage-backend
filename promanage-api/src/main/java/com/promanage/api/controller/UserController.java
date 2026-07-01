@@ -366,12 +366,12 @@ public class UserController {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
         
-        if (currentUserId.equals(id) && request.getStatus() != 1) {
+        if (currentUserId.equals(id) && request.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException(ResultCode.CANNOT_DISABLE_SELF);
         }
-        
+
         // 更新用户状态
-        userService.updateStatus(id, request.getStatus());
+        userService.updateStatus(id, request.getStatus() != null ? request.getStatus().getCode() : null);
         
         log.info("用户状态更新成功, id={}", id);
         return Result.success();

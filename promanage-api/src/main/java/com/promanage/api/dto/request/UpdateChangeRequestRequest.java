@@ -1,5 +1,6 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.Priority;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -29,8 +30,8 @@ public class UpdateChangeRequestRequest {
     @Schema(description = "变更原因", example = "当前界面用户体验不佳，需要根据新需求重新设计")
     private String reason;
 
-    @Schema(description = "变更优先级 (1-低, 2-中, 3-高, 4-紧急)")
-    private Integer priority;
+    @Schema(description = "变更优先级 (1-低, 2-中, 3-高, 4-紧急)", example = "HIGH")
+    private Priority priority;
 
     @Schema(description = "影响程度 (LOW-低, MEDIUM-中, HIGH-高, CRITICAL-关键)")
     private String impactLevel;

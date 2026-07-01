@@ -1,5 +1,7 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.Severity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -92,8 +94,8 @@ public class CreateTestCaseRequest {
      * 可选项，1-低，2-中（默认），3-高，4-紧急
      * </p>
      */
-    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "2")
-    private Integer priority = 2;
+    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "MEDIUM")
+    private Priority priority = Priority.MEDIUM;
 
     /**
      * 关联需求ID
@@ -176,6 +178,6 @@ public class CreateTestCaseRequest {
      * 可选项，1-轻微，2-一般（默认），3-严重，4-致命
      * </p>
      */
-    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "2")
-    private Integer severity = 2;
+    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "MINOR")
+    private Severity severity = Severity.MINOR;
 }

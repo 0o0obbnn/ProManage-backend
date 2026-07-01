@@ -1,12 +1,18 @@
 package com.promanage.api.serialization;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.promanage.api.dto.request.CreateTaskRequest;
+import com.promanage.api.dto.request.CreateTestCaseRequest;
+import com.promanage.api.dto.request.UpdateProjectRequest;
+import com.promanage.api.dto.request.UserUpdateStatusRequest;
 import com.promanage.api.dto.response.ChangeRequestResponse;
 import com.promanage.api.dto.response.DocumentResponse;
 import com.promanage.api.dto.response.TestCaseResponse;
 import com.promanage.api.dto.response.UserResponse;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ProjectStatus;
 import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TaskStatus;
 import com.promanage.common.enums.UserStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -87,5 +93,41 @@ class EnumSerializationTest {
 
         assertTrue(json.contains("\"status\":\"ACTIVE\""), "status 必须为 String: " + json);
         assertFalse(json.contains("\"status\":1"), "status 不得为 Integer: " + json);
+    }
+
+    // ===== 请求 DTO 反序列化：String → enum（M2-07a part 2）=====
+
+    @Test
+    @DisplayName("CreateTaskRequest 接受 String status/priority 反序列化为枚举")
+    void createTaskRequestDeserializesStringEnums() throws Exception {
+        String json = "{\"title\":\"x\",\"status\":\"IN_PROGRESS\",\"priority\":\"HIGH\"}";
+        CreateTaskRequest request = objectMapper.readValue(json, CreateTaskRequest.class);
+        assertThat(request.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
+        assertThat(request.getPriority()).isEqualTo(Priority.HIGH);
+    }
+
+    @Test
+    @DisplayName("CreateTestCaseRequest 接受 String priority/severity 反序列化为枚举")
+    void createTestCaseRequestDeserializesStringEnums() throws Exception {
+        String json = "{\"priority\":\"URGENT\",\"severity\":\"CRITICAL\"}";
+        CreateTestCaseRequest request = objectMapper.readValue(json, CreateTestCaseRequest.class);
+        assertThat(request.getPriority()).isEqualTo(Priority.URGENT);
+        assertThat(request.getSeverity()).isEqualTo(Severity.CRITICAL);
+    }
+
+    @Test
+    @DisplayName("UpdateProjectRequest 接受 String status 反序列化为枚举")
+    void updateProjectRequestDeserializesStringStatus() throws Exception {
+        String json = "{\"status\":\"ACTIVE\"}";
+        UpdateProjectRequest request = objectMapper.readValue(json, UpdateProjectRequest.class);
+        assertThat(request.getStatus()).isEqualTo(ProjectStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("UserUpdateStatusRequest 接受 String status 反序列化为枚举")
+    void userUpdateStatusRequestDeserializesStringStatus() throws Exception {
+        String json = "{\"status\":\"LOCKED\"}";
+        UserUpdateStatusRequest request = objectMapper.readValue(json, UserUpdateStatusRequest.class);
+        assertThat(request.getStatus()).isEqualTo(UserStatus.LOCKED);
     }
 }

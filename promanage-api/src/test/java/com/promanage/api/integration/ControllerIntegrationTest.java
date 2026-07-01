@@ -154,7 +154,7 @@ class ControllerIntegrationTest {
         createRequest.setSteps("1. 打开登录页面\n2. 输入邮箱密码\n3. 点击登录按钮");
         createRequest.setExpectedResult("登录成功，跳转到主页");
         createRequest.setType("FUNCTIONAL");
-        createRequest.setPriority(1);
+        createRequest.setPriority(com.promanage.common.enums.Priority.LOW);
 
         MvcResult createResult = mockMvc.perform(post("/api/v1/test-cases")
                 .header("Authorization", "Bearer " + authToken)

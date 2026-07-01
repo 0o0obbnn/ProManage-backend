@@ -142,7 +142,7 @@ public class ChangeRequestController {
         changeRequest.setDescription(request.getDescription());
         changeRequest.setReason(request.getReason());
         changeRequest.setStatus("DRAFT"); // 默认状态：草稿
-        changeRequest.setPriority(request.getPriority());
+        changeRequest.setPriority(request.getPriority() != null ? request.getPriority().getCode() : null);
         changeRequest.setImpactLevel(request.getImpactLevel());
         changeRequest.setRequesterId(userId);
         changeRequest.setAssigneeId(request.getAssigneeId());
@@ -237,7 +237,7 @@ public class ChangeRequestController {
             changeRequest.setReason(request.getReason());
         }
         if (request.getPriority() != null) {
-            changeRequest.setPriority(request.getPriority());
+            changeRequest.setPriority(request.getPriority().getCode());
         }
         if (request.getImpactLevel() != null) {
             changeRequest.setImpactLevel(request.getImpactLevel());

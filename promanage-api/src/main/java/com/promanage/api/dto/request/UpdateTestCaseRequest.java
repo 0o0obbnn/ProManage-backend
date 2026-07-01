@@ -1,5 +1,8 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TestCaseStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -96,8 +99,8 @@ public class UpdateTestCaseRequest {
      * 可选项，0-草稿，1-待执行，2-执行中，3-通过，4-失败，5-阻塞，6-跳过
      * </p>
      */
-    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "3")
-    private Integer status;
+    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "PASSED")
+    private TestCaseStatus status;
 
     /**
      * 优先级
@@ -105,8 +108,8 @@ public class UpdateTestCaseRequest {
      * 可选项，1-低，2-中，3-高，4-紧急
      * </p>
      */
-    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "3")
-    private Integer priority;
+    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "HIGH")
+    private Priority priority;
 
     /**
      * 关联需求ID
@@ -218,8 +221,8 @@ public class UpdateTestCaseRequest {
      * 可选项，1-轻微，2-一般，3-严重，4-致命
      * </p>
      */
-    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "3")
-    private Integer severity;
+    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "MAJOR")
+    private Severity severity;
 
     /**
      * 版本号

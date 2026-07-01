@@ -1,5 +1,7 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -25,11 +27,11 @@ public class UpdateTaskRequest {
     @Schema(description = "任务描述", example = "实现用户登录的前端界面和后端API")
     private String description;
 
-    @Schema(description = "任务状态 (0-待办, 1-进行中, 2-审核中, 3-已完成, 4-已取消, 5-已阻塞)")
-    private Integer status;
+    @Schema(description = "任务状态 (0-待办, 1-进行中, 2-审核中, 3-已完成, 4-已取消, 5-已阻塞)", example = "IN_PROGRESS")
+    private TaskStatus status;
 
-    @Schema(description = "任务优先级 (1-低, 2-中, 3-高, 4-紧急)")
-    private Integer priority;
+    @Schema(description = "任务优先级 (1-低, 2-中, 3-高, 4-紧急)", example = "HIGH")
+    private Priority priority;
 
     @Schema(description = "指派人ID", example = "1")
     private Long assigneeId;

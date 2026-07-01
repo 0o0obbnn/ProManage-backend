@@ -1,8 +1,7 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.UserStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -21,8 +20,6 @@ import lombok.Data;
 public class UserUpdateStatusRequest {
 
     @NotNull(message = "状态值不能为空")
-    @Min(value = 0, message = "状态值必须为0、1或2")
-    @Max(value = 2, message = "状态值必须为0、1或2")
-    @Schema(description = "用户状态：0-禁用，1-启用，2-锁定", example = "1")
-    private Integer status;
+    @Schema(description = "用户状态：DISABLED-禁用，ACTIVE-启用，LOCKED-锁定", example = "ACTIVE")
+    private UserStatus status;
 }

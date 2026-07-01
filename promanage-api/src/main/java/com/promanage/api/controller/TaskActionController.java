@@ -114,8 +114,8 @@ public class TaskActionController {
         Task task = new Task();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
-        task.setStatus(request.getStatus());
-        task.setPriority(request.getPriority());
+        task.setStatus(request.getStatus() != null ? request.getStatus().getCode() : null);
+        task.setPriority(request.getPriority() != null ? request.getPriority().getCode() : null);
         task.setAssigneeId(request.getAssigneeId());
         task.setReporterId(userId); // 创建者为报告人
         task.setParentTaskId(request.getParentTaskId());
@@ -169,10 +169,10 @@ public class TaskActionController {
             task.setDescription(request.getDescription());
         }
         if (request.getStatus() != null) {
-            task.setStatus(request.getStatus());
+            task.setStatus(request.getStatus().getCode());
         }
         if (request.getPriority() != null) {
-            task.setPriority(request.getPriority());
+            task.setPriority(request.getPriority().getCode());
         }
         if (request.getAssigneeId() != null) {
             task.setAssigneeId(request.getAssigneeId());
@@ -541,8 +541,8 @@ public class TaskActionController {
 
         int successCount = taskService.batchUpdateTasks(
                 request.getTaskIds(),
-                request.getStatus(),
-                request.getPriority(),
+                request.getStatus() != null ? request.getStatus().getCode() : null,
+                request.getPriority() != null ? request.getPriority().getCode() : null,
                 request.getAssigneeId(),
                 request.getTags(),
                 userId

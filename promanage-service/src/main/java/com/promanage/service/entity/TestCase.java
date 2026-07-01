@@ -1,5 +1,6 @@
 package com.promanage.service.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.promanage.common.entity.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -243,4 +244,34 @@ public class TestCase extends BaseEntity {
      */
     @Schema(description = "版本号", example = "1.0")
     private String versionNumber;
+
+    /**
+     * 来源（ADR0008 前瞻字段）
+     * <p>
+     * HUMAN（人工编写） / AI（AI 生成，需待审）
+     * </p>
+     */
+    @Schema(description = "来源 (HUMAN/AI)", example = "HUMAN", defaultValue = "HUMAN")
+    @TableField("source")
+    private String source;
+
+    /**
+     * 审核状态（ADR0008 前瞻字段）
+     * <p>
+     * DRAFT / PENDING / APPROVED。AI 生成用例默认待审，人工用例默认已审核
+     * </p>
+     */
+    @Schema(description = "审核状态 (DRAFT/PENDING/APPROVED)", example = "APPROVED", defaultValue = "APPROVED")
+    @TableField("review_status")
+    private String reviewStatus;
+
+    /**
+     * 执行引擎类型（ADR0008 前瞻字段）
+     * <p>
+     * MANUAL / API(Karate) / UI(playwright) / DATA(DataForge) / OCR(AegisOCR)
+     * </p>
+     */
+    @Schema(description = "执行引擎类型 (MANUAL/API/UI/DATA/OCR)", example = "MANUAL", defaultValue = "MANUAL")
+    @TableField("engine_type")
+    private String engineType;
 }

@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("tb_document_upload_sessions")
+@TableName("tb_document_upload_session")
 @Schema(description = "文档上传会话实体")
 public class DocumentUploadSession extends BaseEntity {
 

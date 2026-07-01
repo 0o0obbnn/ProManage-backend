@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("tb_document_edit_sessions")
+@TableName("tb_document_edit_session")
 @Schema(description = "文档编辑会话实体")
 public class DocumentEditSession extends BaseEntity {
 

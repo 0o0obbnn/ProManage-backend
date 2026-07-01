@@ -123,6 +123,12 @@ public class AuthController {
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
+        // 获取用户权限码集合（扁平 resource:action 码，去重）
+        List<String> permissionCodes = userService.getUserPermissions(user.getId()).stream()
+                .map(com.promanage.service.entity.Permission::getPermissionCode)
+                .distinct()
+                .collect(Collectors.toList());
+
         // 构建用户响应
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
@@ -138,6 +144,7 @@ public class AuthController {
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .roles(roleResponses)
+                .authorities(permissionCodes)
                 .build();
 
         // 构建登录响应
@@ -355,6 +362,12 @@ public class AuthController {
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
+        // 获取用户权限码集合（扁平 resource:action 码，去重）
+        List<String> permissionCodes = userService.getUserPermissions(user.getId()).stream()
+                .map(com.promanage.service.entity.Permission::getPermissionCode)
+                .distinct()
+                .collect(Collectors.toList());
+
         // 构建用户响应
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
@@ -370,6 +383,7 @@ public class AuthController {
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .roles(roleResponses)
+                .authorities(permissionCodes)
                 .build();
 
         log.info("获取当前用户信息成功, username={}", username);

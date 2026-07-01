@@ -81,4 +81,7 @@ public class UserResponse {
 
     @Schema(description = "用户角色列表")
     private List<RoleResponse> roles;
+
+    @Schema(description = "权限码集合", example = "[\"user:list\",\"project:update\"]")
+    private List<String> authorities;
 }

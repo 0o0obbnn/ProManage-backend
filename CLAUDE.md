@@ -66,7 +66,7 @@ promanage-api             # REST 层：Controller、API 级 DTO、启动入口 P
 - `notification/` — 通知投递渠道（`NotificationDeliveryChannel` 接口）
 - `preview/` — 文档预览渲染器链（`DocumentPreviewRenderer`）
 - `infrastructure/minio/` — MinIO 文件存储服务
-- `resources/db/migration/` — Flyway 迁移脚本（`V1.0.N__description.sql`）
+- `resources/db/migration/` — Flyway 迁移脚本（`V2.0.N__description.sql`，当前最新 V2.0.9）
 
 ### promanage-api 内部包结构
 
@@ -101,7 +101,7 @@ MinIO 可选，通过 `minio.enabled` 配置开关。禁用时回退到占位符
 
 ## 数据库迁移规范
 
-迁移文件放在 `promanage-service/src/main/resources/db/migration/`，命名格式 `V1.0.{N}__{description}.sql`。当前最新版本号通过 `ls` 该目录确认。开发环境 H2 兼容大部分 PostgreSQL 语法，但需注意 `ON UPDATE CURRENT_TIMESTAMP` 等 MySQL 特有语法不适用。
+迁移文件放在 `promanage-service/src/main/resources/db/migration/`，命名格式 `V2.0.{N}__{description}.sql`（当前最新 V2.0.9；新脚本从 V2.0.10 起顺延，实际以 `ls` 该目录为准）。开发环境 H2 兼容大部分 PostgreSQL 语法，但需注意：`ON UPDATE CURRENT_TIMESTAMP`（MySQL 专有）、`::regclass` 类型转换、`jsonb` 类型、`public.` schema 前缀等 H2 不支持，新脚本须避免（见 known-issues #21）。
 
 ## 治理版承重墙规范（ADR 0003-0008，必须遵守）
 

@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("organizations")
+@TableName("tb_organization")
 @Schema(description = "组织信息")
 public class Organization extends BaseEntity {
 

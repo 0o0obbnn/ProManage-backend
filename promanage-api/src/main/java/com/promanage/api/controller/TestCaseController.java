@@ -13,6 +13,7 @@ import com.promanage.service.entity.TestCase;
 import com.promanage.common.entity.User;
 import com.promanage.common.enums.TestCaseStatus;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.Severity;
 import com.promanage.service.ITestCaseService;
 import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -801,7 +802,7 @@ public class TestCaseController {
                 .executionEnvironment(testCase.getExecutionEnvironment())
                 .testData(testCase.getTestData())
                 .failureReason(testCase.getFailureReason())
-                .severity(testCase.getSeverity())
+                .severity(Severity.getByCode(testCase.getSeverity()))
                 .lastExecutedAt(testCase.getLastExecutedAt())
                 .lastExecutedById(testCase.getLastExecutedById())
                 .lastExecutedByName(lastExecutedBy != null ? lastExecutedBy.getRealName() : null)

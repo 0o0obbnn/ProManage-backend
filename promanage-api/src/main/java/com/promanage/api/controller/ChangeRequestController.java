@@ -10,6 +10,7 @@ import com.promanage.service.dto.ChangeRequestTimelineResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
 import com.promanage.common.enums.ChangeRequestStatus;
+import com.promanage.common.enums.Priority;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.ChangeRequest;
@@ -527,7 +528,7 @@ public class ChangeRequestController {
                 .description(changeRequest.getDescription())
                 .reason(changeRequest.getReason())
                 .status(changeRequest.getStatus())
-                .priority(changeRequest.getPriority())
+                .priority(Priority.getByCode(changeRequest.getPriority()))
                 .impactLevel(changeRequest.getImpactLevel())
                 .requesterId(changeRequest.getRequesterId())
                 .requesterName(requester != null ? requester.getRealName() : null)

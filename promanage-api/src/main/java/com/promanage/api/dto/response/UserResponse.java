@@ -1,5 +1,6 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.enums.UserStatus;
 import com.promanage.common.sensitive.Sensitive;
 import com.promanage.common.sensitive.SensitiveType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -51,8 +52,8 @@ public class UserResponse {
     @Schema(description = "用户头像URL", example = "https://example.com/avatar/user1.jpg")
     private String avatar;
 
-    @Schema(description = "用户状态：0-禁用，1-正常，2-锁定", example = "1")
-    private Integer status;
+    @Schema(description = "用户状态 (DISABLED/ACTIVE/LOCKED)", example = "ACTIVE")
+    private UserStatus status;
 
     @Schema(description = "组织ID", example = "1")
     private Long organizationId;

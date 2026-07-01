@@ -1,6 +1,7 @@
 package com.promanage.api.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.promanage.common.enums.Priority;
 import com.promanage.service.entity.Document;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -85,8 +86,8 @@ public class DocumentResponse {
     @Schema(description = "是否为模板", example = "false")
     private Boolean template;
 
-    @Schema(description = "优先级：1-低，2-中，3-高", example = "2")
-    private Integer priority;
+    @Schema(description = "优先级 (LOW/MEDIUM/HIGH/URGENT)", example = "MEDIUM")
+    private Priority priority;
 
     @JsonProperty("author")
     @Schema(description = "作者信息")
@@ -156,7 +157,7 @@ public class DocumentResponse {
                 .likeCount(null)
                 .tags(Collections.emptyList())
                 .template(document.getIsTemplate())
-                .priority(document.getPriority())
+                .priority(Priority.getByCode(document.getPriority()))
                 .creatorId(document.getCreatorId())
                 .reviewerId(document.getReviewerId())
                 .creatorName(null) // 需要在Controller层通过UserService填充

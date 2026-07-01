@@ -20,6 +20,7 @@ import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.service.IAuthService;
 import com.promanage.service.IUserService;
 import com.promanage.service.IPasswordService;
@@ -137,7 +138,7 @@ public class AuthController {
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .lastLoginTime(user.getLastLoginTime())
                 .lastLoginIp(user.getLastLoginIp())
@@ -210,7 +211,7 @@ public class AuthController {
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
@@ -383,7 +384,7 @@ public class AuthController {
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .lastLoginTime(user.getLastLoginTime())
                 .lastLoginIp(user.getLastLoginIp())

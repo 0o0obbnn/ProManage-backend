@@ -17,6 +17,7 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.service.entity.Permission;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -556,7 +557,7 @@ public class UserController {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .realName(user.getRealName())
                 .organizationId(user.getOrganizationId())
                 .departmentId(user.getDepartmentId())

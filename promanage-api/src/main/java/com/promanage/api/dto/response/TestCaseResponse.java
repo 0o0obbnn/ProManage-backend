@@ -9,6 +9,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDateTime;
 import com.promanage.common.enums.TestCaseStatus;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.Severity;
 
 /**
  * 测试用例响应DTO
@@ -120,8 +121,8 @@ public class TestCaseResponse {
     @Schema(description = "失败原因", example = "登录按钮点击无响应")
     private String failureReason;
 
-    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "2")
-    private Integer severity;
+    @Schema(description = "严重程度 (TRIVIAL/MINOR/MAJOR/CRITICAL/BLOCKER)", example = "MINOR")
+    private Severity severity;
 
     @Schema(description = "最后执行时间", example = "2025-10-08T14:30:00")
     private LocalDateTime lastExecutedAt;

@@ -138,7 +138,7 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403))
-                .andExpect(jsonPath("$.message").value("无权查看此文档"));
+                .andExpect(jsonPath("$.detail").value("无权查看此文档"));
     }
 
     @Test
@@ -150,7 +150,7 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404))
-                .andExpect(jsonPath("$.message").value("文档不存在"));
+                .andExpect(jsonPath("$.detail").value("文档不存在"));
     }
 
     private RequestPostProcessor authenticatedUser(Long userId, String... authorities) {

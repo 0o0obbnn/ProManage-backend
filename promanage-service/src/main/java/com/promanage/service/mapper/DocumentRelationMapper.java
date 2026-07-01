@@ -29,8 +29,8 @@ public interface DocumentRelationMapper extends BaseMapper<DocumentRelation> {
      */
     @Select("SELECT * FROM tb_document_relation " +
             "WHERE deleted = FALSE " +
-            "AND (source_document_id = #{documentId} OR target_document_id = #{documentId}) " +
-            "ORDER BY create_time DESC")
+            "AND (source_doc_id = #{documentId} OR target_id = #{documentId}) " +
+            "ORDER BY created_at DESC")
     List<DocumentRelation> findByDocumentId(@Param("documentId") Long documentId);
 
     /**
@@ -41,8 +41,8 @@ public interface DocumentRelationMapper extends BaseMapper<DocumentRelation> {
      */
     @Select("SELECT * FROM tb_document_relation " +
             "WHERE deleted = FALSE " +
-            "AND source_document_id = #{documentId} " +
-            "ORDER BY create_time DESC")
+            "AND source_doc_id = #{documentId} " +
+            "ORDER BY created_at DESC")
     List<DocumentRelation> findBySourceDocumentId(@Param("documentId") Long documentId);
 
     /**
@@ -55,8 +55,9 @@ public interface DocumentRelationMapper extends BaseMapper<DocumentRelation> {
      */
     @Select("SELECT COUNT(*) > 0 FROM tb_document_relation " +
             "WHERE deleted = FALSE " +
-            "AND source_document_id = #{sourceDocumentId} " +
-            "AND target_document_id = #{targetDocumentId} " +
+            "AND source_doc_id = #{sourceDocumentId} " +
+            "AND target_id = #{targetDocumentId} " +
+            "AND target_type = 'DOCUMENT' " +
             "AND relation_type = #{relationType}")
     boolean existsRelation(@Param("sourceDocumentId") Long sourceDocumentId,
                            @Param("targetDocumentId") Long targetDocumentId,
@@ -72,10 +73,11 @@ public interface DocumentRelationMapper extends BaseMapper<DocumentRelation> {
      * @return 影响行数
      */
     @Update("UPDATE tb_document_relation SET deleted = TRUE, deleted_by = #{deletedBy}, " +
-            "update_time = CURRENT_TIMESTAMP " +
+            "updated_at = CURRENT_TIMESTAMP " +
             "WHERE deleted = FALSE " +
-            "AND source_document_id = #{sourceDocumentId} " +
-            "AND target_document_id = #{targetDocumentId} " +
+            "AND source_doc_id = #{sourceDocumentId} " +
+            "AND target_id = #{targetDocumentId} " +
+            "AND target_type = 'DOCUMENT' " +
             "AND relation_type = #{relationType}")
     int softDeleteRelation(@Param("sourceDocumentId") Long sourceDocumentId,
                            @Param("targetDocumentId") Long targetDocumentId,
@@ -90,9 +92,9 @@ public interface DocumentRelationMapper extends BaseMapper<DocumentRelation> {
      * @return 影响行数
      */
     @Update("UPDATE tb_document_relation SET deleted = TRUE, deleted_by = #{deletedBy}, " +
-            "update_time = CURRENT_TIMESTAMP " +
+            "updated_at = CURRENT_TIMESTAMP " +
             "WHERE deleted = FALSE " +
-            "AND (source_document_id = #{documentId} OR target_document_id = #{documentId})")
+            "AND (source_doc_id = #{documentId} OR target_id = #{documentId})")
     int softDeleteAllByDocumentId(@Param("documentId") Long documentId,
                                   @Param("deletedBy") Long deletedBy);
 }

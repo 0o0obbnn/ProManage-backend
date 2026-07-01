@@ -26,7 +26,7 @@ public interface DocumentAnchorMapper extends BaseMapper<DocumentAnchor> {
     @Select("SELECT * FROM tb_document_anchor " +
             "WHERE deleted = FALSE " +
             "AND document_id = #{documentId} " +
-            "ORDER BY line_number ASC")
+            "ORDER BY position ASC")
     List<DocumentAnchor> findByDocumentId(@Param("documentId") Long documentId);
 
     /**

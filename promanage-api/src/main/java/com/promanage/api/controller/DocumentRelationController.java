@@ -58,8 +58,8 @@ public class DocumentRelationController {
 
         List<DocumentRelation> persisted = documentRelationService.findRelationsByDocumentId(documentId);
         for (DocumentRelation rel : persisted) {
-            Long targetId = rel.getSourceDocumentId().equals(documentId)
-                    ? rel.getTargetDocumentId() : rel.getSourceDocumentId();
+            Long targetId = rel.getSourceDocId().equals(documentId)
+                    ? rel.getTargetId() : rel.getSourceDocId();
             try {
                 Document targetDoc = documentService.getById(targetId, currentUserId, false);
                 User creator = rel.getCreatorId() != null ? userService.getById(rel.getCreatorId()) : null;
@@ -78,7 +78,7 @@ public class DocumentRelationController {
                         .id(rel.getId())
                         .targetDocument(DocumentResponse.fromEntity(targetDoc))
                         .relationType(rel.getRelationType())
-                        .description(rel.getDescription())
+                        .description(null) // V2 规格已移除 description 列
                         .createdBy(creatorSummary)
                         .createdAt(rel.getCreateTime())
                         .build());
@@ -88,7 +88,7 @@ public class DocumentRelationController {
         }
 
         Set<Long> alreadyListed = persisted.stream()
-                .map(r -> r.getSourceDocumentId().equals(documentId) ? r.getTargetDocumentId() : r.getSourceDocumentId())
+                .map(r -> r.getSourceDocId().equals(documentId) ? r.getTargetId() : r.getSourceDocId())
                 .collect(Collectors.toSet());
         documentRelationService.findRelatedByTags(documentId, Math.max(1, limit)).stream()
                 .filter(related -> !alreadyListed.contains(related.getDocument().getId()))
@@ -145,7 +145,7 @@ public class DocumentRelationController {
                 .id(persisted.getId())
                 .targetDocument(DocumentResponse.fromEntity(target))
                 .relationType(persisted.getRelationType())
-                .description(persisted.getDescription())
+                .description(null) // V2 规格已移除 description 列
                 .createdBy(creatorSummary)
                 .createdAt(persisted.getCreateTime())
                 .build();
@@ -167,7 +167,7 @@ public class DocumentRelationController {
                 .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND, "关联关系不存在"));
 
         documentRelationService.deleteRelation(
-                target.getSourceDocumentId(), target.getTargetDocumentId(),
+                target.getSourceDocId(), target.getTargetId(),
                 target.getRelationType(), currentUserId);
 
         log.info("删除文档关联成功, documentId={}, relationId={}", documentId, relationId);

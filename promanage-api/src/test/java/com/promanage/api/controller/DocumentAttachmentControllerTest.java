@@ -64,9 +64,8 @@ class DocumentAttachmentControllerTest {
         DocumentAnchor a1 = new DocumentAnchor();
         a1.setDocumentId(1L);
         a1.setAnchorKey("introduction");
-        a1.setAnchorType("HEADING");
-        a1.setSourceText("Introduction");
-        a1.setLineNumber(1);
+        a1.setLabel("Introduction");
+        a1.setPosition(1);
 
         when(documentAnchorService.listAnchors(1L)).thenReturn(List.of(a1));
 
@@ -79,9 +78,8 @@ class DocumentAttachmentControllerTest {
                     .andExpect(jsonPath("$.data").isArray())
                     .andExpect(jsonPath("$.data.length()").value(1))
                     .andExpect(jsonPath("$.data[0].anchorKey").value("introduction"))
-                    .andExpect(jsonPath("$.data[0].anchorType").value("HEADING"))
-                    .andExpect(jsonPath("$.data[0].sourceText").value("Introduction"))
-                    .andExpect(jsonPath("$.data[0].lineNumber").value(1));
+                    .andExpect(jsonPath("$.data[0].label").value("Introduction"))
+                    .andExpect(jsonPath("$.data[0].position").value(1));
         }
     }
 
@@ -95,9 +93,8 @@ class DocumentAttachmentControllerTest {
         DocumentAnchor anchor = new DocumentAnchor();
         anchor.setDocumentId(1L);
         anchor.setAnchorKey("getting-started");
-        anchor.setAnchorType("HEADING");
-        anchor.setSourceText("Getting Started");
-        anchor.setLineNumber(5);
+        anchor.setLabel("Getting Started");
+        anchor.setPosition(5);
 
         when(documentAnchorService.getAnchor(1L, "getting-started")).thenReturn(anchor);
 
@@ -108,9 +105,8 @@ class DocumentAttachmentControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.anchorKey").value("getting-started"))
-                    .andExpect(jsonPath("$.data.anchorType").value("HEADING"))
-                    .andExpect(jsonPath("$.data.sourceText").value("Getting Started"))
-                    .andExpect(jsonPath("$.data.lineNumber").value(5));
+                    .andExpect(jsonPath("$.data.label").value("Getting Started"))
+                    .andExpect(jsonPath("$.data.position").value(5));
         }
     }
 

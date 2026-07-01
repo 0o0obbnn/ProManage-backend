@@ -119,10 +119,10 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
         }
 
         DocumentRelation relation = new DocumentRelation();
-        relation.setSourceDocumentId(sourceDocumentId);
-        relation.setTargetDocumentId(targetDocumentId);
+        relation.setSourceDocId(sourceDocumentId);
+        relation.setTargetType("DOCUMENT"); // V2: target_type 区分 DOCUMENT/TASK/CHANGE/TEST_CASE
+        relation.setTargetId(targetDocumentId);
         relation.setRelationType(normalizedType);
-        relation.setDescription(description);
         relation.setCreatorId(creatorId);
         relation.setDeleted(false);
 

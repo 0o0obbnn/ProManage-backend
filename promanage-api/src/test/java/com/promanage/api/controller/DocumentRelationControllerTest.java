@@ -109,10 +109,9 @@ class DocumentRelationControllerTest {
 
         DocumentRelation relation = new DocumentRelation();
         relation.setId(1L);
-        relation.setSourceDocumentId(100L);
-        relation.setTargetDocumentId(101L);
+        relation.setSourceDocId(100L);
+        relation.setTargetId(101L);
         relation.setRelationType("REFERENCES");
-        relation.setDescription("参考文档");
         relation.setCreatorId(99L);
         relation.setCreateTime(LocalDateTime.now());
         when(documentRelationService.createRelation(100L, 101L, "REFERENCES", "参考文档", 99L))
@@ -153,8 +152,8 @@ class DocumentRelationControllerTest {
 
         DocumentRelation relation = new DocumentRelation();
         relation.setId(1L);
-        relation.setSourceDocumentId(100L);
-        relation.setTargetDocumentId(101L);
+        relation.setSourceDocId(100L);
+        relation.setTargetId(101L);
         relation.setRelationType("REFERENCES");
         when(documentRelationService.findRelationsByDocumentId(100L)).thenReturn(List.of(relation));
 

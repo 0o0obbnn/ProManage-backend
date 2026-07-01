@@ -1,90 +1,44 @@
 package com.promanage.service.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.promanage.common.entity.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-
-import java.time.LocalDateTime;
+import lombok.EqualsAndHashCode;
 
 /**
- * 文档关联关系实体类
- * <p>
- * 文档之间的显式关联关系（引用、依赖、相关等）
- * </p>
+ * 文档关联关系实体（P0-1 / V2.0.11）。
+ * <p>源文档与其他实体（文档/任务/变更/测试用例）的关联，relation_type 区分关联性质。</p>
  *
  * @author ProManage Team
- * @version 1.0
- * @since 2025-10-12
+ * @since M1-06
  */
 @Data
+@EqualsAndHashCode(callSuper = true)
 @TableName("tb_document_relation")
 @Schema(description = "文档关联关系")
-public class DocumentRelation {
+public class DocumentRelation extends BaseEntity {
 
-    /**
-     * 关联关系ID
-     */
-    @TableId(type = IdType.AUTO)
-    @Schema(description = "关联关系ID", example = "1")
-    private Long id;
+    private static final long serialVersionUID = 1L;
 
-    /**
-     * 源文档ID
-     */
+    @TableField("source_doc_id")
     @Schema(description = "源文档ID", example = "1")
-    private Long sourceDocumentId;
+    private Long sourceDocId;
 
-    /**
-     * 目标文档ID
-     */
-    @Schema(description = "目标文档ID", example = "2")
-    private Long targetDocumentId;
+    @TableField("target_type")
+    @Schema(description = "目标类型: DOCUMENT/TASK/CHANGE/TEST_CASE", example = "TASK")
+    private String targetType;
 
-    /**
-     * 关联类型
-     * REFERENCES - 引用
-     * DEPENDS_ON - 依赖
-     * RELATED_TO - 相关
-     */
-    @Schema(description = "关联类型", example = "REFERENCES",
-            allowableValues = {"REFERENCES", "DEPENDS_ON", "RELATED_TO"})
+    @TableField("target_id")
+    @Schema(description = "目标ID", example = "2")
+    private Long targetId;
+
+    @TableField("relation_type")
+    @Schema(description = "关联类型: REFERENCES/DERIVED_FROM/RELATED", example = "REFERENCES")
     private String relationType;
 
-    /**
-     * 关系描述
-     */
-    @Schema(description = "关系描述", example = "参考测试用例文档")
-    private String description;
-
-    /**
-     * 创建人ID
-     */
-    @Schema(description = "创建人ID", example = "1")
-    private Long creatorId;
-
-    /**
-     * 逻辑删除标志
-     */
-    @Schema(description = "逻辑删除标志", example = "false")
-    private Boolean deleted;
-
-    /**
-     * 删除人ID
-     */
-    @Schema(description = "删除人ID")
-    private Long deletedBy;
-
-    /**
-     * 创建时间
-     */
-    @Schema(description = "创建时间", example = "2025-10-12T10:00:00")
-    private LocalDateTime createTime;
-
-    /**
-     * 更新时间
-     */
-    @Schema(description = "更新时间", example = "2025-10-12T10:00:00")
-    private LocalDateTime updateTime;
+    @TableField("organization_id")
+    @Schema(description = "组织ID（租户）", example = "1")
+    private Long organizationId;
 }

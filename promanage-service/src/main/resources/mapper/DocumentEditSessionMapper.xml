@@ -3,22 +3,22 @@
 <mapper namespace="com.promanage.service.mapper.DocumentEditSessionMapper">
 
     <select id="findBySessionId" resultType="com.promanage.service.entity.DocumentEditSession">
-        SELECT * FROM tb_document_edit_sessions
-        WHERE session_id = #{sessionId}
+        SELECT * FROM tb_document_edit_session
+        WHERE session_token = #{sessionId}
           AND deleted = FALSE
         LIMIT 1
     </select>
 
     <select id="findActiveByDocumentId" resultType="com.promanage.service.entity.DocumentEditSession">
-        SELECT * FROM tb_document_edit_sessions
+        SELECT * FROM tb_document_edit_session
         WHERE document_id = #{documentId}
           AND deleted = FALSE
-          AND status = 'ACTIVE'
-        ORDER BY started_at DESC
+          AND status = 1
+        ORDER BY created_at DESC
     </select>
 
     <delete id="deleteBySessionId">
-        DELETE FROM tb_document_edit_sessions WHERE session_id = #{sessionId}
+        DELETE FROM tb_document_edit_session WHERE session_token = #{sessionId}
     </delete>
 
 </mapper>

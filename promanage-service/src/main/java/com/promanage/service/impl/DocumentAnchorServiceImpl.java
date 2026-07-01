@@ -31,8 +31,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
 
-    private static final String ANCHOR_TYPE_HEADING = "HEADING";
-    private static final String ANCHOR_TYPE_PARAGRAPH = "PARAGRAPH";
+    // V2: anchor_type 字段已移除，HEADING/PARAGRAPH 区分现仅用于内部解析逻辑
     private static final String CONTENT_TYPE_MARKDOWN = "markdown";
     private static final String CONTENT_TYPE_HTML = "html";
     private static final int SOURCE_TEXT_PREVIEW_LENGTH = 200;
@@ -192,9 +191,8 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         DocumentAnchor anchor = new DocumentAnchor();
         anchor.setDocumentId(documentId);
         anchor.setAnchorKey(anchorKey);
-        anchor.setAnchorType(ANCHOR_TYPE_PARAGRAPH);
-        anchor.setSourceText(truncateSourceText(paragraphText));
-        anchor.setLineNumber(lineNumber);
+        anchor.setLabel(truncateSourceText(paragraphText)); // V2: source_text → label
+        anchor.setPosition(lineNumber); // V2: line_number → position
         anchor.setDeleted(false);
         anchor.setVersion(1L);
         anchors.add(anchor);
@@ -215,9 +213,8 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         DocumentAnchor anchor = new DocumentAnchor();
         anchor.setDocumentId(documentId);
         anchor.setAnchorKey(finalSlug);
-        anchor.setAnchorType(ANCHOR_TYPE_HEADING);
-        anchor.setSourceText(headingText);
-        anchor.setLineNumber(lineNumber);
+        anchor.setLabel(headingText); // V2: source_text → label
+        anchor.setPosition(lineNumber); // V2: line_number → position
         anchor.setDeleted(false);
         anchor.setVersion(1L);
         anchors.add(anchor);

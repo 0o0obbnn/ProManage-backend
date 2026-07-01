@@ -1,6 +1,8 @@
 package com.promanage.common.event;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -14,12 +16,14 @@ import java.util.UUID;
  * </p>
  * <p>
  * 子类只需携带业务载荷（聚合ID、变更内容），元数据（eventId/eventType/occurredAt）
- * 由本基类自动生成。{@code aggregateType}/{@code aggregateId} 描述事件所属聚合。
+ * 由本基类自动生成。字段非 final 以便 Jackson 反序列化（投递器从 outbox payload 还原事件）。
  * </p>
  *
  * @author ProManage Team
  */
 @Getter
+@Setter
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 public abstract class DomainEvent implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -27,32 +31,36 @@ public abstract class DomainEvent implements Serializable {
     /**
      * 全局唯一事件ID（UUID）
      */
-    private final String eventId;
+    private String eventId;
 
     /**
      * 聚合类型（如 ChangeRequest / Task / Document）
      */
-    private final String aggregateType;
+    private String aggregateType;
 
     /**
      * 聚合ID
      */
-    private final Long aggregateId;
+    private Long aggregateId;
 
     /**
      * 事件类型（如 change.approved / task.created）
      */
-    private final String eventType;
+    private String eventType;
 
     /**
      * 事件发生时间
      */
-    private final LocalDateTime occurredAt;
+    private LocalDateTime occurredAt;
 
     /**
      * 租户ID（组织），可选；由发布方按上下文填充
      */
     private Long organizationId;
+
+    protected DomainEvent() {
+        // Jackson 反序列化需要无参构造
+    }
 
     protected DomainEvent(String aggregateType, Long aggregateId, String eventType) {
         this.eventId = UUID.randomUUID().toString();

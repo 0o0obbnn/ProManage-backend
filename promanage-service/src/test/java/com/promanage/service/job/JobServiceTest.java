@@ -36,18 +36,20 @@ class JobServiceTest {
     @Mock
     private JobMapper jobMapper;
 
+    @Mock
+    private com.promanage.service.job.JobProgressNotifier progressNotifier;
+
     private JobService jobService;
 
     @BeforeEach
     void setUp() {
-        // 用真实 JobService 但 mock JobMapper；executeAsync 的异步触发需 mock self
-        jobService = new JobService(jobMapper, new SelfStub());
+        jobService = new JobService(jobMapper, progressNotifier, new SelfStub());
     }
 
     /** self 桩：executeAsync 啥也不做（异步执行由真实环境/集成测试覆盖） */
     static class SelfStub extends JobService {
         SelfStub() {
-            super(null, null);
+            super(null, null, null);
         }
 
         @Override

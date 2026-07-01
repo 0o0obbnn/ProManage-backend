@@ -30,6 +30,7 @@ import java.util.UUID;
 public class JobService {
 
     private final JobMapper jobMapper;
+    private final JobProgressNotifier progressNotifier;
 
     /**
      * 自注入以使 {@link #executeAsync} 的 {@code @Async} 在同类内调用生效。
@@ -38,8 +39,9 @@ public class JobService {
     private final JobService self;
 
     @Autowired
-    public JobService(JobMapper jobMapper, @Lazy JobService self) {
+    public JobService(JobMapper jobMapper, JobProgressNotifier progressNotifier, @Lazy JobService self) {
         this.jobMapper = jobMapper;
+        this.progressNotifier = progressNotifier;
         this.self = self;
     }
 
@@ -137,12 +139,13 @@ public class JobService {
         job.setFinishedAt(LocalDateTime.now());
         job.setUpdatedAt(LocalDateTime.now());
         jobMapper.updateById(job);
+        progressNotifier.notifyProgress(job);
         log.info("作业已取消: jobId={}", job.getJobId());
         return job;
     }
 
     /**
-     * 校验并执行状态转移（更新 status + updatedAt）。
+     * 校验并执行状态转移（更新 status + updatedAt，并推送进度）。
      */
     private void transition(Job job, JobStatus target) {
         JobStatus current = JobStatus.getByCode(job.getStatus());
@@ -152,5 +155,6 @@ public class JobService {
         current.assertTransitionTo(target);
         job.setStatus(target.getCode());
         job.setUpdatedAt(LocalDateTime.now());
+        progressNotifier.notifyProgress(job);
     }
 }

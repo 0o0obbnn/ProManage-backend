@@ -40,7 +40,7 @@ public class MyBatisPlusConfig {
             "tb_role_permission", "tb_notification",
             "tb_notification_rules", "tb_audit_log", "tb_license",
             "tb_usage_snapshot", "tb_user_event",
-            "organization_audit_logs", "tb_security_policy"
+            "tb_security_policy"
     );
 
     @Bean

@@ -153,7 +153,7 @@ public class BugController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷列表")
     public Result<PageResult<BugCompat>> getBugs(
-            @RequestParam(required = false) Long projectId,
+            @RequestParam Long projectId,
             @RequestParam(required = false) Long moduleId,
             @RequestParam(required = false) String severity,
             @RequestParam(required = false) String priority,

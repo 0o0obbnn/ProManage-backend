@@ -2,8 +2,12 @@ package com.promanage.api.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.IProjectService;
+import com.promanage.service.IUserService;
 import com.promanage.service.entity.TestPlan;
 import com.promanage.service.mapper.TestPlanMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +32,13 @@ import java.util.stream.Collectors;
  * 保留 {@link TestPlanCompat} DTO 契约以兼容前端（String 状态/日期字符串），
  * 内部 entity 用 int 状态 + LocalDate，由 toCompat 做转换。
  * </p>
+ * <p>
+ * M2-03c：补充 ABAC（项目成员校验）。每个端点在执行前通过
+ * {@link IProjectService#isMember(Long, Long)} 校验当前用户是否为计划所属项目的成员，
+ * 越权访问抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})（HTTP 403）。
+ * 同时修复租户隔离缺陷：organizationId 不再硬编码 1L，改由当前用户解析；
+ * 创建计划时 projectId 为必填，不再默认 1L。
+ * </p>
  */
 @Slf4j
 @RestController
@@ -37,6 +48,8 @@ import java.util.stream.Collectors;
 public class TestPlanController {
 
     private final TestPlanMapper testPlanMapper;
+    private final IProjectService projectService;
+    private final IUserService userService;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -77,17 +90,18 @@ public class TestPlanController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试计划列表")
     public Result<List<TestPlanCompat>> getTestPlans(@RequestParam Long projectId) {
         log.info("获取项目 {} 的测试计划列表", projectId);
+        assertProjectMember(projectId, currentUserId());
         List<TestPlan> plans = testPlanMapper.selectList(
                 new LambdaQueryWrapper<TestPlan>().eq(TestPlan::getProjectId, projectId));
         return Result.success(plans.stream().map(this::toCompat).collect(Collectors.toList()));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试计划详情")
     public Result<TestPlanCompat> getTestPlan(@PathVariable Long id) {
         log.info("获取测试计划详情, id={}", id);
@@ -95,6 +109,7 @@ public class TestPlanController {
         if (plan == null) {
             throw new BusinessException("测试计划不存在");
         }
+        assertProjectMember(plan.getProjectId(), currentUserId());
         return Result.success(toCompat(plan));
     }
 
@@ -103,18 +118,23 @@ public class TestPlanController {
     @Operation(summary = "创建测试计划")
     public Result<TestPlanCompat> createTestPlan(@RequestBody TestPlanCompat request) {
         log.info("创建测试计划: {}", request.getName());
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
+        Long currentUserId = currentUserId();
+        Long projectId = request.getProjectId();
+        if (projectId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
+        }
+        assertProjectMember(projectId, currentUserId);
 
         TestPlan plan = new TestPlan();
         plan.setName(request.getName());
         plan.setDescription(request.getDescription());
-        plan.setProjectId(request.getProjectId() != null ? request.getProjectId() : 1L);
+        plan.setProjectId(projectId);
         plan.setStartDate(parseDate(request.getStartDate()));
         plan.setEndDate(parseDate(request.getEndDate()));
         plan.setStatus(toStatusCode(request.getStatus() != null ? request.getStatus() : "planning"));
         plan.setOwnerId(currentUserId);
         plan.setTestCaseIds(toTestCaseIdsJson(request.getTestCaseIds()));
-        plan.setOrganizationId(1L);
+        plan.setOrganizationId(currentOrgId(currentUserId));
 
         testPlanMapper.insert(plan);
         return Result.success(toCompat(plan));
@@ -129,6 +149,7 @@ public class TestPlanController {
         if (plan == null) {
             throw new BusinessException("测试计划不存在");
         }
+        assertProjectMember(plan.getProjectId(), currentUserId());
 
         if (request.getName() != null) plan.setName(request.getName());
         if (request.getDescription() != null) plan.setDescription(request.getDescription());
@@ -146,8 +167,43 @@ public class TestPlanController {
     @Operation(summary = "删除测试计划")
     public Result<Void> deleteTestPlan(@PathVariable Long id) {
         log.info("删除测试计划, id={}", id);
+        TestPlan plan = testPlanMapper.selectById(id);
+        if (plan == null) {
+            throw new BusinessException("测试计划不存在");
+        }
+        assertProjectMember(plan.getProjectId(), currentUserId());
         testPlanMapper.deleteById(id);
         return Result.success();
+    }
+
+    // ===== ABAC / 身份辅助（M2-03c）=====
+
+    /**
+     * 获取当前登录用户ID，未登录则抛 BusinessException。
+     *（不再回退到 1L，避免越权写默认用户数据。）
+     */
+    private Long currentUserId() {
+        return SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+    }
+
+    /**
+     * 解析当前用户所属组织ID，用于写入实体的 organizationId（租户隔离）。
+     * 参照 AnalyticsController：取不到时回退到 1L（默认组织）。
+     */
+    private Long currentOrgId(Long userId) {
+        User user = userService.getById(userId);
+        return (user != null && user.getOrganizationId() != null) ? user.getOrganizationId() : 1L;
+    }
+
+    /**
+     * ABAC 核心：校验当前用户是否为指定项目的成员。
+     * 非成员抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})，映射为 HTTP 403。
+     */
+    private void assertProjectMember(Long projectId, Long userId) {
+        if (projectId == null || !projectService.isMember(projectId, userId)) {
+            throw new BusinessException(ResultCode.NOT_PROJECT_MEMBER);
+        }
     }
 
     // ===== 转换辅助 =====

@@ -2,10 +2,14 @@ package com.promanage.api.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.entity.User;
 import com.promanage.common.enums.BugStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.IProjectService;
+import com.promanage.service.IUserService;
 import com.promanage.service.entity.Bug;
 import com.promanage.service.entity.BugActivity;
 import com.promanage.service.mapper.BugActivityMapper;
@@ -34,6 +38,13 @@ import java.util.stream.Collectors;
  * 状态流转通过 {@link BugStatus#requireTransitionTo(BugStatus)} 强校验。
  * 评论与状态历史持久化到 {@code tb_bug_activity}（action=COMMENT / STATUS_CHANGE）。
  * </p>
+ * <p>
+ * M2-03c：补充 ABAC（项目成员校验）。每个端点在执行前通过
+ * {@link IProjectService#isMember(Long, Long)} 校验当前用户是否为缺陷所属项目的成员，
+ * 越权访问抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})（HTTP 403）。
+ * 同时修复租户隔离缺陷：所有 {@code organizationId} 不再硬编码 1L，改由当前用户解析；
+ * 创建缺陷时 {@code projectId} 为必填，不再默认 1L。
+ * </p>
  */
 @Slf4j
 @RestController
@@ -44,6 +55,8 @@ public class BugController {
 
     private final BugMapper bugMapper;
     private final BugActivityMapper bugActivityMapper;
+    private final IProjectService projectService;
+    private final IUserService userService;
 
     /** 严重程度映射：String(前端契约) ↔ Integer(entity)。BLOCKER/CRITICAL 均归 4。 */
     private static final Map<String, Integer> SEVERITY_TO_CODE = Map.of(
@@ -137,7 +150,7 @@ public class BugController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷列表")
     public Result<PageResult<BugCompat>> getBugs(
             @RequestParam(required = false) Long projectId,
@@ -151,6 +164,12 @@ public class BugController {
             @RequestParam(required = false) String keyword) {
 
         log.info("获取缺陷列表: projectId={}, status={}, page={}, pageSize={}", projectId, status, page, pageSize);
+
+        Long userId = currentUserId();
+        if (projectId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
+        }
+        assertProjectMember(projectId, userId);
 
         LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
                 .eq(projectId != null, Bug::getProjectId, projectId)
@@ -177,7 +196,7 @@ public class BugController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷详情")
     public Result<BugCompat> getBug(@PathVariable Long id) {
         log.info("获取缺陷详情: id={}", id);
@@ -185,6 +204,7 @@ public class BugController {
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
+        assertProjectMember(bug.getProjectId(), currentUserId());
         List<BugActivity> activities = listActivities(id);
         return Result.success(toCompat(bug, activities));
     }
@@ -194,7 +214,13 @@ public class BugController {
     @Operation(summary = "创建缺陷")
     public Result<BugCompat> createBug(@RequestBody BugCompat request) {
         log.info("创建缺陷: title={}", request.getTitle());
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
+        Long currentUserId = currentUserId();
+        Long projectId = request.getProjectId();
+        if (projectId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
+        }
+        assertProjectMember(projectId, currentUserId);
+        Long orgId = currentOrgId(currentUserId);
 
         Bug bug = new Bug();
         bug.setTitle(request.getTitle());
@@ -202,7 +228,7 @@ public class BugController {
         bug.setSeverity(toSeverityCode(request.getSeverity() != null ? request.getSeverity() : "MAJOR"));
         bug.setPriority(toPriorityCode(request.getPriority() != null ? request.getPriority() : "MEDIUM"));
         bug.setStatus(BugStatus.OPEN.getCode());
-        bug.setProjectId(request.getProjectId() != null ? request.getProjectId() : 1L);
+        bug.setProjectId(projectId);
         bug.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
         bug.setExpectedResult(request.getExpectedBehavior());
         bug.setActualResult(request.getActualBehavior());
@@ -212,7 +238,7 @@ public class BugController {
         } else {
             bug.setAssigneeId(currentUserId);
         }
-        bug.setOrganizationId(1L);
+        bug.setOrganizationId(orgId);
 
         bugMapper.insert(bug);
 
@@ -223,7 +249,7 @@ public class BugController {
         created.setToValue(BugStatus.OPEN.getApiValue());
         created.setComment("创建缺陷");
         created.setActorId(currentUserId);
-        created.setOrganizationId(1L);
+        created.setOrganizationId(orgId);
         created.setCreatedAt(LocalDateTime.now());
         bugActivityMapper.insert(created);
 
@@ -239,6 +265,7 @@ public class BugController {
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
+        assertProjectMember(bug.getProjectId(), currentUserId());
 
         if (request.getTitle() != null) bug.setTitle(request.getTitle());
         if (request.getDescription() != null) bug.setDescription(request.getDescription());
@@ -260,12 +287,13 @@ public class BugController {
     @Operation(summary = "更改缺陷状态")
     public Result<BugCompat> updateBugStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest request) {
         log.info("更改缺陷状态: id={}, targetStatus={}", id, request.getStatus());
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
+        Long currentUserId = currentUserId();
 
         Bug bug = bugMapper.selectById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
+        assertProjectMember(bug.getProjectId(), currentUserId);
 
         // 状态机校验：非法转移抛 BusinessException
         BugStatus current = BugStatus.fromCode(bug.getStatus());
@@ -286,7 +314,7 @@ public class BugController {
         change.setToValue(target.getApiValue());
         change.setComment(request.getComment() != null ? request.getComment() : "修改状态");
         change.setActorId(currentUserId);
-        change.setOrganizationId(1L);
+        change.setOrganizationId(currentOrgId(currentUserId));
         change.setCreatedAt(LocalDateTime.now());
         bugActivityMapper.insert(change);
 
@@ -298,6 +326,11 @@ public class BugController {
     @Operation(summary = "删除缺陷")
     public Result<Void> deleteBug(@PathVariable Long id) {
         log.info("删除缺陷: id={}", id);
+        Bug bug = bugMapper.selectById(id);
+        if (bug == null) {
+            throw new BusinessException("缺陷不存在");
+        }
+        assertProjectMember(bug.getProjectId(), currentUserId());
         bugMapper.deleteById(id);
         return Result.success();
     }
@@ -307,8 +340,14 @@ public class BugController {
     @Operation(summary = "批量删除缺陷")
     public Result<Void> batchDeleteBugs(@RequestBody BatchDeleteRequest request) {
         log.info("批量删除缺陷");
+        Long userId = currentUserId();
         if (request.getIds() != null) {
             for (Long id : request.getIds()) {
+                Bug bug = bugMapper.selectById(id);
+                if (bug == null) {
+                    throw new BusinessException("缺陷不存在: " + id);
+                }
+                assertProjectMember(bug.getProjectId(), userId);
                 bugMapper.deleteById(id);
             }
         }
@@ -318,10 +357,13 @@ public class BugController {
     // --- 评论子资源接口（评论存储为 BugActivity，action=COMMENT）---
 
     @GetMapping("/{bugId}/comments")
-    @PreAuthorize("hasAnyAuthority('testcase:list','test:view')")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷的评论列表")
     public Result<List<BugCommentCompat>> getBugComments(@PathVariable Long bugId) {
         log.info("获取缺陷 {} 的评论列表", bugId);
+        Long userId = currentUserId();
+        Bug bug = requireBug(bugId);
+        assertProjectMember(bug.getProjectId(), userId);
         List<BugActivity> comments = bugActivityMapper.selectList(
                 new LambdaQueryWrapper<BugActivity>()
                         .eq(BugActivity::getBugId, bugId)
@@ -335,14 +377,16 @@ public class BugController {
     @Operation(summary = "发表评论")
     public Result<BugCommentCompat> addBugComment(@PathVariable Long bugId, @RequestBody CommentCreateRequest request) {
         log.info("发表评论到缺陷 {}: {}", bugId, request.getContent());
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(1L);
+        Long currentUserId = currentUserId();
+        Bug bug = requireBug(bugId);
+        assertProjectMember(bug.getProjectId(), currentUserId);
 
         BugActivity comment = new BugActivity();
         comment.setBugId(bugId);
         comment.setAction("COMMENT");
         comment.setComment(request.getContent());
         comment.setActorId(currentUserId);
-        comment.setOrganizationId(1L);
+        comment.setOrganizationId(currentOrgId(currentUserId));
         comment.setCreatedAt(LocalDateTime.now());
         bugActivityMapper.insert(comment);
 
@@ -354,8 +398,52 @@ public class BugController {
     @Operation(summary = "删除评论")
     public Result<Void> deleteBugComment(@PathVariable Long bugId, @PathVariable Long commentId) {
         log.info("删除缺陷 {} 的评论 {}", bugId, commentId);
+        Long userId = currentUserId();
+        Bug bug = requireBug(bugId);
+        assertProjectMember(bug.getProjectId(), userId);
         bugActivityMapper.deleteById(commentId);
         return Result.success();
+    }
+
+    // ===== ABAC / 身份辅助（M2-03c）=====
+
+    /**
+     * 获取当前登录用户ID，未登录则抛 BusinessException。
+     *（不再回退到 1L，避免越权写默认用户数据。）
+     */
+    private Long currentUserId() {
+        return SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+    }
+
+    /**
+     * 解析当前用户所属组织ID，用于写入实体的 organizationId（租户隔离）。
+     * 参照 AnalyticsController：取不到时回退到 1L（默认组织）。
+     */
+    private Long currentOrgId(Long userId) {
+        User user = userService.getById(userId);
+        return (user != null && user.getOrganizationId() != null) ? user.getOrganizationId() : 1L;
+    }
+
+    /**
+     * 加载缺陷，不存在则抛 BusinessException。
+     */
+    private Bug requireBug(Long bugId) {
+        Bug bug = bugMapper.selectById(bugId);
+        if (bug == null) {
+            throw new BusinessException("缺陷不存在");
+        }
+        return bug;
+    }
+
+    /**
+     * ABAC 核心：校验当前用户是否为指定项目的成员。
+     * 非成员抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})，映射为 HTTP 403。
+     */
+    private void assertProjectMember(Long projectId, Long userId) {
+        if (projectId == null || !projectService.isMember(projectId, userId)) {
+            throw new BusinessException(ResultCode.NOT_PROJECT_MEMBER);
+        }
     }
 
     // ===== 转换辅助 =====

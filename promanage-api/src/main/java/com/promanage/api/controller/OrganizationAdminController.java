@@ -3,6 +3,7 @@ package com.promanage.api.controller;
 import com.promanage.common.domain.Result;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IOrganizationService;
 import com.promanage.service.IUserService;
@@ -68,7 +69,7 @@ public class OrganizationAdminController {
                     compat.setUsername(m.getUsername());
                     compat.setRealName(m.getRealName());
                     compat.setEmail(m.getEmail());
-                    compat.setStatus(m.getStatus() == 1 ? "ENABLED" : "DISABLED");
+                    compat.setStatus(m.getStatus() == UserStatus.ACTIVE ? "ENABLED" : "DISABLED");
                     compat.setLastLoginTime(m.getLastLoginTime() != null ? m.getLastLoginTime().toString() : null);
 
                     List<String> roles = new java.util.ArrayList<>();

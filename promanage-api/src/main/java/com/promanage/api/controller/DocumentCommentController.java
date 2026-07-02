@@ -6,6 +6,7 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Comment;
 import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IPermissionService;
 import com.promanage.service.IUserService;
 import com.promanage.common.entity.User;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,12 +32,13 @@ public class DocumentCommentController {
     private static final String DOCUMENT_ENTITY_TYPE = "DOCUMENT";
     private final IDocumentCommentService documentCommentService;
     private final IUserService userService;
+    private final IPermissionService permissionService;
 
     // ─── 评论列表 ──────────────────────────────────────────────────────────────
 
     @GetMapping("/documents/{documentId}/comments")
     @Operation(summary = "获取文档评论", description = "获取文档评论列表（含批注建议）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<List<Map<String, Object>>> getDocumentComments(@PathVariable Long documentId) {
         log.info("获取文档评论请求, documentId={}", documentId);
         try {
@@ -88,7 +90,7 @@ public class DocumentCommentController {
     @PostMapping("/documents/{documentId}/comments")
     @Operation(summary = "新增文档评论或批注建议",
                description = "commentType=NORMAL 时为普通评论；commentType=SUGGESTION 时为批注建议，需同时提供 originalText、suggestedText")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> addDocumentComment(
             @PathVariable Long documentId,
             @RequestBody(required = false) Map<String, Object> payload) {
@@ -125,6 +127,14 @@ public class DocumentCommentController {
     @PreAuthorize("isAuthenticated()")
     public Result<Map<String, Object>> acceptAnnotation(@PathVariable Long commentId) {
         Long currentUserId = currentUserId();
+        // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            Comment existing = documentCommentService.getCommentById(commentId);
+            Long documentId = existing != null ? existing.getEntityId() : null;
+            if (documentId == null || !permissionService.canAccessDocument(currentUserId, documentId)) {
+                throw new BusinessException(ResultCode.FORBIDDEN, "无权操作此文档评论");
+            }
+        }
         Comment comment = documentCommentService.acceptAnnotation(commentId, currentUserId);
         return Result.success(buildCommentMap(comment, comment.getEntityId()));
     }
@@ -137,6 +147,14 @@ public class DocumentCommentController {
     @PreAuthorize("isAuthenticated()")
     public Result<Map<String, Object>> undoAcceptAnnotation(@PathVariable Long commentId) {
         Long currentUserId = currentUserId();
+        // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            Comment existing = documentCommentService.getCommentById(commentId);
+            Long documentId = existing != null ? existing.getEntityId() : null;
+            if (documentId == null || !permissionService.canAccessDocument(currentUserId, documentId)) {
+                throw new BusinessException(ResultCode.FORBIDDEN, "无权操作此文档评论");
+            }
+        }
         Comment comment = documentCommentService.undoAcceptAnnotation(commentId, currentUserId);
         return Result.success(buildCommentMap(comment, comment.getEntityId()));
     }
@@ -145,7 +163,7 @@ public class DocumentCommentController {
 
     @DeleteMapping("/documents/{documentId}/comments/{commentId}")
     @Operation(summary = "删除文档评论（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> deleteDocumentComment(@PathVariable Long documentId,
                                                              @PathVariable Long commentId) {
         Long userId = currentUserId();

@@ -17,6 +17,7 @@ import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestImpact;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.common.entity.User;
+import com.promanage.common.annotation.Idempotent;
 import com.promanage.service.IChangeRequestService;
 import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,6 +52,7 @@ public class ChangeRequestController {
 
     private final IChangeRequestService changeRequestService;
     private final IUserService userService;
+    private final com.promanage.service.IPermissionService permissionService;
 
     /**
      * 获取项目变更请求列表
@@ -121,6 +123,7 @@ public class ChangeRequestController {
      * @return 创建的变更请求信息
      */
     @PostMapping("/projects/{projectId}/change-requests")
+    @Idempotent
     @PreAuthorize("hasAuthority('change:create')")
     @Operation(summary = "创建变更请求", description = "创建新的变更请求")
     public Result<ChangeRequestResponse> createChangeRequest(
@@ -296,7 +299,7 @@ public class ChangeRequestController {
     }
 
     @GetMapping("/change-requests/statistics")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "变更统计（兼容路径）")
     public Result<Map<String, Object>> getChangeRequestStatistics(
             @RequestParam(required = false) Long projectId) {
@@ -324,21 +327,27 @@ public class ChangeRequestController {
     }
 
     @PostMapping("/change-requests/{changeRequestId}/implement")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "变更实施（兼容路径）")
     public Result<Map<String, Object>> implementChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+        if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
+            throw new BusinessException("没有权限操作此变更请求");
+        }
         changeRequestService.implementChangeRequest(changeRequestId, userId);
         return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.IMPLEMENTED.getCode()));
     }
 
     @PostMapping("/change-requests/{changeRequestId}/complete")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "变更完成（兼容路径）")
     public Result<Map<String, Object>> completeChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+        if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
+            throw new BusinessException("没有权限操作此变更请求");
+        }
         changeRequestService.closeChangeRequest(changeRequestId, userId);
         return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.CLOSED.getCode()));
     }
@@ -377,6 +386,7 @@ public class ChangeRequestController {
      * @return 操作结果
      */
     @PostMapping("/change-requests/{changeRequestId}/approve")
+    @Idempotent
     @PreAuthorize("hasAuthority('change:approve')")
     @Operation(summary = "审批变更请求", description = "审批或拒绝变更请求")
     public Result<Void> approveChangeRequest(

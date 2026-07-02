@@ -98,7 +98,7 @@ public class IntegrationTestDataSeeder {
 
     private void ensureOrganizationPresent() {
         jdbcTemplate.update("""
-                INSERT INTO organizations (
+                INSERT INTO tb_organization (
                     id, name, slug, description, logo_url, is_active, subscription_plan,
                     subscription_expires_at, settings, deleted_at, created_at, updated_at,
                     tenant_id, version, website_url, contact_email, deleted, deleted_by,

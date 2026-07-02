@@ -3,6 +3,7 @@ package com.promanage.integration;
 import com.promanage.ProManageApplication;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
@@ -123,7 +124,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     .email("member" + i + "@test.com")
                     .realName("测试成员" + i)
                     .position("开发工程师")
-                    .status(1) // 1-启用
+                    .status(UserStatus.ACTIVE) // 1-启用
                     .lastLoginTime(LocalDateTime.now().minusHours(i % 72))
                     .build();
             largeMemberDataset.add(member);

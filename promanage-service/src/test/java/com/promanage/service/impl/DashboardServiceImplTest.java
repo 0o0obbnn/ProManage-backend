@@ -69,7 +69,7 @@ class DashboardServiceImplTest {
     void getExecPortfolio_shouldReturnPortfolio() {
         when(projectMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(new ArrayList<>());
         when(projectMemberMapper.findByUserId(1L)).thenReturn(new ArrayList<>());
-        when(changeRequestMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(new ArrayList<>());
+        // 用户无可见项目时 changes 列表为空，changeRequestMapper 不再被调用
 
         Map<String, Object> result = dashboardService.getExecPortfolio(1L);
 
@@ -80,7 +80,7 @@ class DashboardServiceImplTest {
 
     @Test
     void getQaLab_shouldReturnQaStats() {
-        when(testCaseMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(new ArrayList<>());
+        // 组织下无项目时用例列表为空，testCaseMapper 不再被调用
         when(projectMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(new ArrayList<>());
 
         Map<String, Object> result = dashboardService.getQaLab(1L);

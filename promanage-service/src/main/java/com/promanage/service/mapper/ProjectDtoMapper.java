@@ -37,6 +37,7 @@ public interface ProjectDtoMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "coverImage", ignore = true)
+    @Mapping(target = "status", expression = "java(request.getStatus() != null ? request.getStatus().getCode() : null)")
     Project toEntity(CreateProjectRequestDTO request);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -54,5 +55,6 @@ public interface ProjectDtoMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "coverImage", ignore = true)
+    @Mapping(target = "status", expression = "java(request.getStatus() != null ? request.getStatus().getCode() : null)")
     void updateEntity(UpdateProjectRequestDTO request, @MappingTarget Project project);
 }

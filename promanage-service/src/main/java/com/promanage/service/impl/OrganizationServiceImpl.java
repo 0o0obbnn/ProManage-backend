@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
@@ -280,7 +281,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                         .realName(u.getRealName())
                         .email(u.getEmail())
                         .position(u.getPosition())
-                        .status(u.getStatus())
+                        .status(UserStatus.getByCode(u.getStatus()))
                         .lastLoginTime(u.getLastLoginTime())
                         .build())
                 .collect(Collectors.toList());
@@ -364,6 +365,30 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
         log.debug("获取组织成员数量, 组织ID: {}", organizationId);
 
         return userService.countByOrganizationId(organizationId);
+    }
+
+    @Override
+    @Transactional
+    public void addMember(Long organizationId, Long userId, String roleCode) {
+        log.info("添加组织成员, 组织ID: {}, 用户ID: {}, 角色: {}", organizationId, userId, roleCode);
+        loadActiveOrganizationOrThrow(organizationId);
+        User user = userService.getById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "用户不存在: " + userId);
+        }
+        user.setOrganizationId(organizationId);
+        userService.update(userId, user);
+    }
+
+    @Override
+    @Transactional
+    public void removeMember(Long organizationId, Long userId) {
+        log.info("移除组织成员, 组织ID: {}, 用户ID: {}", organizationId, userId);
+        User user = userService.getById(userId);
+        if (user != null && organizationId.equals(user.getOrganizationId())) {
+            user.setOrganizationId(null);
+            userService.update(userId, user);
+        }
     }
 
     @Override

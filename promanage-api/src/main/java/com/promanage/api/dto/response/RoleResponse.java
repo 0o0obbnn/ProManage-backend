@@ -42,7 +42,7 @@ public class RoleResponse {
     @Schema(description = "排序号", example = "1")
     private Integer sort;
 
-    @Schema(description = "角色状态：0-禁用，1-启用", example = "1")
+    @Schema(description = "角色状态：DISABLED/ACTIVE（0-禁用，1-启用）。保留 Integer 因下游 builder 调用未转换，待 M2-07b 统一", example = "1")
     private Integer status;
 
     @Schema(description = "角色类型：SYSTEM-系统角色，PROJECT-项目角色", example = "PROJECT")

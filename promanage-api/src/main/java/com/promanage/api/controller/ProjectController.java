@@ -10,6 +10,7 @@ import com.promanage.common.enums.ProjectStatus;
 import com.promanage.common.enums.Priority;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
+import com.promanage.common.annotation.Idempotent;
 import com.promanage.dto.CreateProjectRequestDTO;
 import com.promanage.dto.ProjectDTO;
 import com.promanage.service.dto.ProjectMemberDTO;
@@ -127,6 +128,7 @@ public class ProjectController {
         }
     }
 
+    @Idempotent
     @PostMapping
     @PreAuthorize("hasAuthority('project:create')")
     @Operation(summary = "创建项目", description = "创建新的项目")
@@ -146,7 +148,7 @@ public class ProjectController {
                 .icon(request.getIcon())
                 .organizationId(0L)
                 .ownerId(userId)
-                .status(1)
+                .status(ProjectStatus.ACTIVE)
                 .build();
 
         Project project = projectService.createProject(dto, userId);
@@ -166,7 +168,7 @@ public class ProjectController {
         UpdateProjectRequestDTO dto = UpdateProjectRequestDTO.builder()
                 .name(request.getName())
                 .description(request.getDescription())
-                .status(request.getStatus() != null ? request.getStatus().getCode() : null)
+                .status(request.getStatus())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .icon(request.getIcon())

@@ -89,13 +89,33 @@ public class AdminController {
     @Operation(summary = "审计日志分页")
     public Result<Map<String, Object>> getAuditLogs(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize) {
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String actorName,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) String startAt,
+            @RequestParam(required = false) String endAt) {
         int safePage = Math.max(1, page);
         int safePageSize = Math.max(1, pageSize);
         Page<AuditLog> pageParam = new Page<>(safePage, safePageSize);
         LambdaQueryWrapper<AuditLog> wrapper = new LambdaQueryWrapper<AuditLog>()
                 .orderByDesc(AuditLog::getOccurredAt)
                 .orderByDesc(AuditLog::getAuditId);
+
+        // 筛选条件（AuditLog 无 actorName 字段，保留参数兼容前端但不参与过滤）
+        // if (actorName != null && !actorName.isEmpty()) { ... }
+        if (action != null && !action.isEmpty()) {
+            wrapper.eq(AuditLog::getAction, action);
+        }
+        if (resourceType != null && !resourceType.isEmpty()) {
+            wrapper.eq(AuditLog::getResourceType, resourceType);
+        }
+        if (startAt != null && !startAt.isEmpty()) {
+            wrapper.ge(AuditLog::getOccurredAt, LocalDateTime.parse(startAt));
+        }
+        if (endAt != null && !endAt.isEmpty()) {
+            wrapper.le(AuditLog::getOccurredAt, LocalDateTime.parse(endAt));
+        }
 
         Page<AuditLog> pageResult = auditLogMapper.selectPage(pageParam, wrapper);
         List<Map<String, Object>> list = pageResult.getRecords().stream().map(this::toAuditItem).toList();

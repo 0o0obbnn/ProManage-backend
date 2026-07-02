@@ -115,7 +115,9 @@ public class DashboardServiceImpl implements IDashboardService {
 
     @Override
     public Map<String, Object> getPmFeedbackAggregate(Long userId) {
+        Long orgId = resolveOrgId(userId);
         List<UserEvent> events = userEventMapper.selectList(new LambdaQueryWrapper<UserEvent>()
+                .eq(UserEvent::getOrganizationId, orgId)
                 .orderByDesc(UserEvent::getOccurredAt)
                 .last("LIMIT " + MAX_ROWS));
         List<ChangeRequest> drafts = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
@@ -166,10 +168,18 @@ public class DashboardServiceImpl implements IDashboardService {
     @Override
     public Map<String, Object> getExecPortfolio(Long userId) {
         List<Project> projects = visibleProjects(userId);
-        List<ChangeRequest> changes = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
-                .eq(ChangeRequest::getDeleted, false)
-                .orderByDesc(ChangeRequest::getUpdateTime)
-                .last("LIMIT " + MAX_ROWS));
+        List<Long> projectIds = projects.stream().map(Project::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        List<ChangeRequest> changes;
+        if (projectIds.isEmpty()) {
+            // 用户无可见项目，返回空变更列表以避免泄露其他组织数据
+            changes = List.of();
+        } else {
+            changes = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
+                    .eq(ChangeRequest::getDeleted, false)
+                    .in(ChangeRequest::getProjectId, projectIds)
+                    .orderByDesc(ChangeRequest::getUpdateTime)
+                    .last("LIMIT " + MAX_ROWS));
+        }
 
         long critical = changes.stream().filter(change -> Objects.equals(change.getPriority(), 4)).count();
         long high = changes.stream().filter(change -> Objects.equals(change.getPriority(), 3)).count();
@@ -184,7 +194,7 @@ public class DashboardServiceImpl implements IDashboardService {
         pulse.put("activeProjects", projects.stream().filter(project -> Objects.equals(project.getStatus(), 1)).count());
         pulse.put("quarterRevenue", 0);
         pulse.put("riskCount", Map.of("critical", critical, "high", high, "med", med, "low", low));
-        pulse.put("agentUptime", calculateAgentUptime());
+        pulse.put("agentUptime", calculateAgentUptime(resolveOrgId(userId)));
         pulse.put("deploymentVelocity", deploymentVelocity);
 
         Map<String, List<Project>> groupedByType = projects.stream()
@@ -231,19 +241,30 @@ public class DashboardServiceImpl implements IDashboardService {
 
     @Override
     public Map<String, Object> getQaLab(Long userId) {
-        List<TestCase> cases = testCaseMapper.selectList(new LambdaQueryWrapper<TestCase>()
-                .eq(TestCase::getDeleted, false)
-                .orderByDesc(TestCase::getUpdateTime)
+        Long orgId = resolveOrgId(userId);
+        // 先按组织获取可见项目，再用项目范围过滤测试用例，避免跨组织数据泄露
+        List<Project> orgProjects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
+                .eq(Project::getOrganizationId, orgId)
+                .eq(Project::getDeleted, false)
                 .last("LIMIT " + MAX_ROWS));
+        Map<Long, String> projectNames = orgProjects.stream()
+                .collect(Collectors.toMap(Project::getId, Project::getName, (a, b) -> a));
+        List<Long> projectIds = new ArrayList<>(projectNames.keySet());
+
+        List<TestCase> cases;
+        if (projectIds.isEmpty()) {
+            cases = List.of();
+        } else {
+            cases = testCaseMapper.selectList(new LambdaQueryWrapper<TestCase>()
+                    .eq(TestCase::getDeleted, false)
+                    .in(TestCase::getProjectId, projectIds)
+                    .orderByDesc(TestCase::getUpdateTime)
+                    .last("LIMIT " + MAX_ROWS));
+        }
 
         Map<Long, List<TestCase>> byProject = cases.stream()
                 .filter(item -> item.getProjectId() != null)
                 .collect(Collectors.groupingBy(TestCase::getProjectId, LinkedHashMap::new, Collectors.toList()));
-        Map<Long, String> projectNames = projectMapper.selectList(new LambdaQueryWrapper<Project>()
-                        .eq(Project::getDeleted, false)
-                        .last("LIMIT " + MAX_ROWS))
-                .stream()
-                .collect(Collectors.toMap(Project::getId, Project::getName, (a, b) -> a));
 
         List<Map<String, Object>> testMatrix = byProject.entrySet().stream().limit(20).map(entry -> {
             List<TestCase> group = entry.getValue();
@@ -313,7 +334,9 @@ public class DashboardServiceImpl implements IDashboardService {
 
     @Override
     public Map<String, Object> getAuditorTimeline(Long userId) {
+        Long orgId = resolveOrgId(userId);
         List<AuditLog> logs = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
+                .eq(AuditLog::getOrganizationId, orgId)
                 .orderByDesc(AuditLog::getOccurredAt)
                 .last("LIMIT " + MAX_ROWS));
 
@@ -355,6 +378,18 @@ public class DashboardServiceImpl implements IDashboardService {
                 Map.of("policy", "Audit Retention", "compliance", "pass")
         ));
         return result;
+    }
+
+    /**
+     * 解析用户所属组织 ID，用于多租户数据隔离。
+     * 用户未关联组织时回退到默认组织 1L。
+     */
+    private Long resolveOrgId(Long userId) {
+        User user = userService.getById(userId);
+        if (user != null && user.getOrganizationId() != null) {
+            return user.getOrganizationId();
+        }
+        return 1L;
     }
 
     private List<Project> visibleProjects(Long userId) {
@@ -463,8 +498,9 @@ public class DashboardServiceImpl implements IDashboardService {
         return Math.min(score, 100);
     }
 
-    private double calculateAgentUptime() {
+    private double calculateAgentUptime(Long orgId) {
         List<AuditLog> latest = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
+                .eq(AuditLog::getOrganizationId, orgId)
                 .orderByDesc(AuditLog::getOccurredAt)
                 .last("LIMIT 100"));
         if (latest.isEmpty()) {

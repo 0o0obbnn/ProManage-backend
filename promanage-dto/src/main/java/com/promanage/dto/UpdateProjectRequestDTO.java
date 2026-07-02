@@ -1,5 +1,6 @@
 package com.promanage.dto;
 
+import com.promanage.common.enums.ProjectStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Size;
@@ -57,8 +58,8 @@ public class UpdateProjectRequestDTO {
     @Schema(description = "项目标签，逗号分隔", example = "后端,重构")
     private String tags;
 
-    @Schema(description = "项目状态 (0-规划中,1-进行中,2-已完成,3-已归档)", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态 (PLANNING/ACTIVE/COMPLETED/ARCHIVED/SUSPENDED)", example = "ACTIVE")
+    private ProjectStatus status;
 
     @Schema(description = "项目进度百分比", example = "45")
     private Integer progress;

@@ -40,8 +40,12 @@ public class DocumentQueryRequest {
      * <p>
      * 可选项，0-草稿，1-审核中，2-已发布，3-已归档
      * </p>
+     * <p>
+     * 注：对应 DocumentStatus 枚举 (DRAFT/UNDER_REVIEW/PUBLISHED/ARCHIVED/APPROVED/DEPRECATED)，
+     * 作为查询请求保留 Integer 以兼容数值型查询参数。
+     * </p>
      */
-    @Schema(description = "文档状态：0-草稿，1-审核中，2-已发布，3-已归档", example = "2")
+    @Schema(description = "文档状态：0-草稿，1-审核中，2-已发布，3-已归档 (对应 DocumentStatus 枚举)", example = "2")
     private Integer status;
 
     /**

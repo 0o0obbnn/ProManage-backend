@@ -104,7 +104,7 @@ public class WorkspaceController {
     public Result<List<Map<String, Object>>> personalizedCards(@RequestParam(required = false) String role) {
         Long userId = currentUserId();
         User currentUser = userMapper.selectById(userId);
-        String effectiveRole = role == null || role.isBlank() ? "ROLE_DEVELOPER" : role;
+        String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
 
         List<Map<String, Object>> cards;
         if (currentUser == null || currentUser.getPreferences() == null || currentUser.getPreferences().isBlank()) {
@@ -136,7 +136,7 @@ public class WorkspaceController {
             @RequestBody(required = false) Map<String, Object> payload,
             @RequestParam(required = false) String role) {
         Long userId = currentUserId();
-        String effectiveRole = role == null || role.isBlank() ? "ROLE_DEVELOPER" : role;
+        String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
         List<String> cardIds = extractCardIds(payload);
 
         if (cardIds.isEmpty()) {
@@ -588,27 +588,40 @@ public class WorkspaceController {
     }
 
     private List<Map<String, Object>> defaultCardsByRole(String role) {
-        if ("ROLE_DEVELOPER".equals(role)) {
+        // 规范角色码：SUPER_ADMIN / ORGANIZATION_ADMIN / PROJECT_ADMIN / PROJECT_MEMBER
+        // 开发者视图映射到 PROJECT_MEMBER（项目成员=一线开发者）
+        if ("PROJECT_MEMBER".equals(role) || "ROLE_DEVELOPER".equals(role)) {
             return List.of(
-                    card("dev-tasks", "待办任务", "METRIC", "DevTaskMetricCard", role, "small"),
-                    card("dev-bugs", "活跃缺陷", "METRIC", "DevBugMetricCard", role, "small"),
-                    card("dev-prs", "PR评审", "METRIC", "DevPrMetricCard", role, "small"),
-                    card("dev-defects", "缺陷与流水线", "LIST", "DevDefectPipelineCard", role, "large")
+                    card("dev-tasks", "待办任务", "METRIC", "DevTaskMetricCard", "PROJECT_MEMBER", "small"),
+                    card("dev-bugs", "活跃缺陷", "METRIC", "DevBugMetricCard", "PROJECT_MEMBER", "small"),
+                    card("dev-prs", "PR评审", "METRIC", "DevPrMetricCard", "PROJECT_MEMBER", "small"),
+                    card("dev-defects", "缺陷与流水线", "LIST", "DevDefectPipelineCard", "PROJECT_MEMBER", "large")
             );
         }
+        // 项目管理员视图
+        if ("PROJECT_ADMIN".equals(role) || "ORGANIZATION_ADMIN".equals(role)) {
+            return List.of(
+                    card("pm-projects", "活跃项目", "METRIC", "PmProjectsCard", "PROJECT_ADMIN", "small"),
+                    card("pm-health", "项目健康度", "METRIC", "PmHealthCard", "PROJECT_ADMIN", "small"),
+                    card("pm-changes", "待决变更", "METRIC", "PmChangesCard", "PROJECT_ADMIN", "small"),
+                    card("pm-activities", "项目动态流", "LIST", "PmActivitiesCard", "PROJECT_ADMIN", "large")
+            );
+        }
+        // 兼容旧前端传入的 QA 角色码（过渡期，规范 4 角色无 QA 专属）
         if ("ROLE_QA".equals(role)) {
             return List.of(
-                    card("qa-cases", "测试用例库", "METRIC", "QaCasesCard", role, "small"),
-                    card("qa-executions", "执行历史记录", "METRIC", "QaExecutionsCard", role, "small"),
-                    card("qa-pipelines", "流水线监控", "METRIC", "QaPipelinesCard", role, "small"),
-                    card("qa-queue", "测试任务排队", "LIST", "QaQueueCard", role, "large")
+                    card("qa-cases", "测试用例库", "METRIC", "QaCasesCard", "PROJECT_MEMBER", "small"),
+                    card("qa-executions", "执行历史记录", "METRIC", "QaExecutionsCard", "PROJECT_MEMBER", "small"),
+                    card("qa-pipelines", "流水线监控", "METRIC", "QaPipelinesCard", "PROJECT_MEMBER", "small"),
+                    card("qa-queue", "测试任务排队", "LIST", "QaQueueCard", "PROJECT_MEMBER", "large")
             );
         }
+        // 默认：通用管理员视图
         return List.of(
-                card("pm-projects", "活跃项目", "METRIC", "PmProjectsCard", "ROLE_PROJECT_MANAGER", "small"),
-                card("pm-health", "项目健康度", "METRIC", "PmHealthCard", "ROLE_PROJECT_MANAGER", "small"),
-                card("pm-changes", "待决变更", "METRIC", "PmChangesCard", "ROLE_PROJECT_MANAGER", "small"),
-                card("pm-activities", "项目动态流", "LIST", "PmActivitiesCard", "ROLE_PROJECT_MANAGER", "large")
+                card("pm-projects", "活跃项目", "METRIC", "PmProjectsCard", "PROJECT_ADMIN", "small"),
+                card("pm-health", "项目健康度", "METRIC", "PmHealthCard", "PROJECT_ADMIN", "small"),
+                card("pm-changes", "待决变更", "METRIC", "PmChangesCard", "PROJECT_ADMIN", "small"),
+                card("pm-activities", "项目动态流", "LIST", "PmActivitiesCard", "PROJECT_ADMIN", "large")
         );
     }
 

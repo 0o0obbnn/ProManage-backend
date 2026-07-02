@@ -8,8 +8,10 @@ import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.enums.ChangeRequestStatus;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.event.ChangeApprovedEvent;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.event.DomainEventPublisher;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.ChangeRequestApproval;
 import com.promanage.service.entity.ChangeRequestImpact;
@@ -43,6 +45,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     private final IPermissionService permissionService;
     private final ChangeRequestImpactAnalyzer changeRequestImpactAnalyzer;
     private final ChangeRequestTimelineBuilder changeRequestTimelineBuilder;
+    private final DomainEventPublisher domainEventPublisher;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -295,6 +298,22 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         }
 
         log.info("变更请求审批完成, id={}, status={}", changeRequestId, newStatus);
+
+        // 审批通过 → 发布 change.approved 领域事件（ADR0005 / F1）
+        // 事件经 OutboxEventWriter 同事务写入 tb_event_outbox，由 OutboxRelay 异步投递给
+        // 通知/审计消费者。仅 APPROVED 发布（REJECTED 不在本次示范范围）。
+        if ("APPROVED".equals(decision)) {
+            Project project = projectService.getById(changeRequest.getProjectId());
+            ChangeApprovedEvent event = new ChangeApprovedEvent(
+                    changeRequestId,
+                    userId,
+                    changeRequest.getRequesterId(),
+                    changeRequest.getTitle(),
+                    changeRequest.getProjectId()
+            );
+            event.withOrganizationId(project != null ? project.getOrganizationId() : null);
+            domainEventPublisher.publish(event);
+        }
     }
 
     @Override

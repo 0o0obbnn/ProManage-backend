@@ -1,6 +1,7 @@
 package com.promanage.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.promanage.common.enums.UserStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -37,8 +38,8 @@ public class OrganizationMemberDTO {
     @Schema(description = "职位", example = "后端工程师")
     private String position;
 
-    @Schema(description = "账号状态: 0-禁用 1-启用 2-锁定", example = "1")
-    private Integer status;
+    @Schema(description = "账号状态: DISABLED/ACTIVE/LOCKED", example = "ACTIVE")
+    private UserStatus status;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @Schema(description = "最后登录时间")

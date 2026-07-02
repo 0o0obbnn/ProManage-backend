@@ -6,6 +6,7 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IInboxService;
+import com.promanage.service.IPermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
 public class InboxController {
 
     private final IInboxService inboxService;
+    private final IPermissionService permissionService;
 
     @GetMapping("/items")
     @PreAuthorize("isAuthenticated()")
@@ -97,6 +99,9 @@ public class InboxController {
     public Result<Map<String, Object>> approveInboxItem(@PathVariable Long approvalId,
                                                          @RequestBody(required = false) Map<String, Object> payload) {
         Long userId = currentUserId();
+        if (!permissionService.canApproveChangeRequest(userId, approvalId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "没有权限审批此变更请求");
+        }
         String comment = payload == null ? null : String.valueOf(payload.get("comment"));
         boolean success = inboxService.approve(userId, approvalId, comment);
         return Result.success(Map.of("success", success));
@@ -108,6 +113,9 @@ public class InboxController {
     public Result<Map<String, Object>> rejectInboxItem(@PathVariable Long approvalId,
                                                         @RequestBody(required = false) Map<String, Object> payload) {
         Long userId = currentUserId();
+        if (!permissionService.canApproveChangeRequest(userId, approvalId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "没有权限审批此变更请求");
+        }
         String comment = payload == null ? null : String.valueOf(payload.get("comment"));
         boolean success = inboxService.reject(userId, approvalId, comment);
         return Result.success(Map.of("success", success));
@@ -119,6 +127,11 @@ public class InboxController {
     public Result<Map<String, Object>> reassignInboxItem(@PathVariable Long approvalId,
                                                           @RequestBody(required = false) Map<String, Object> payload) {
         Long userId = currentUserId();
+        // 仅当前审批人（inboxService.reassign 内部校验 reviewerId == userId）或项目管理员可转交
+        if (!permissionService.canApproveChangeRequest(userId, approvalId)
+                && !permissionService.canAccessChangeRequest(userId, approvalId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "没有权限转交此审批");
+        }
         Long targetAssigneeId = payload == null ? null : toLong(payload.get("targetAssigneeId"));
         String comment = payload == null ? null : String.valueOf(payload.get("comment"));
         boolean success = inboxService.reassign(userId, approvalId, targetAssigneeId, comment);

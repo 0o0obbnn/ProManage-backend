@@ -4,6 +4,7 @@ import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IInboxService;
+import com.promanage.service.IPermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class InboxControllerTest {
 
     @Mock
     private IInboxService inboxService;
+
+    @Mock
+    private IPermissionService permissionService;
 
     @InjectMocks
     private InboxController inboxController;
@@ -90,6 +94,7 @@ class InboxControllerTest {
     void shouldApproveInboxApprovalItem() throws Exception {
         try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
             securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
+            when(permissionService.canApproveChangeRequest(eq(1L), eq(12L))).thenReturn(true);
             when(inboxService.approve(eq(1L), eq(12L), any())).thenReturn(true);
 
             mockMvc.perform(post("/api/v1/inbox/approvals/12/approve")

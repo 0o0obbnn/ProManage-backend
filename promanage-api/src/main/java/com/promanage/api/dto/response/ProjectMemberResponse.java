@@ -1,5 +1,6 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.enums.UserStatus;
 import com.promanage.common.sensitive.Sensitive;
 import com.promanage.common.sensitive.SensitiveType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -61,8 +62,8 @@ public class ProjectMemberResponse {
     @Schema(description = "加入时间", example = "2025-01-10T09:00:00")
     private LocalDateTime joinedAt;
 
-    @Schema(description = "成员状态：0-禁用，1-正常", example = "1")
-    private Integer status;
+    @Schema(description = "成员状态: DISABLED/ACTIVE/LOCKED", example = "ACTIVE")
+    private UserStatus status;
 
     @Schema(description = "备注", example = "负责后端开发")
     private String remark;

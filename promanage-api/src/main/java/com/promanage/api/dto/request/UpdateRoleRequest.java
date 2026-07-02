@@ -1,5 +1,6 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.RoleStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -30,6 +31,6 @@ public class UpdateRoleRequest {
     @Schema(description = "排序号", example = "2")
     private Integer sort;
 
-    @Schema(description = "角色状态：0-禁用，1-启用", example = "1")
-    private Integer status;
+    @Schema(description = "状态：DISABLED/ACTIVE（0-禁用，1-启用）", example = "ACTIVE")
+    private RoleStatus status;
 }

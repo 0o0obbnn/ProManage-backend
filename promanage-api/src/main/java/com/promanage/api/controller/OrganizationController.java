@@ -307,4 +307,36 @@ public class OrganizationController {
             @NotBlank(message = "订阅计划不能为空") String plan,
             @NotNull(message = "订阅过期时间不能为空") java.time.LocalDateTime expiresAt) {
     }
+
+
+    @PostMapping("/{id}/members")
+    @PreAuthorize("hasAuthority('org:update')")
+    @Operation(summary = "添加组织成员")
+    public Result<Void> addOrganizationMember(
+            @PathVariable Long id,
+            @RequestBody AddMemberRequest request) {
+        organizationService.addMember(id, request.getUserId(), request.getRoleCode());
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    @PreAuthorize("hasAuthority('org:update')")
+    @Operation(summary = "移除组织成员")
+    public Result<Void> removeOrganizationMember(
+            @PathVariable Long id,
+            @PathVariable Long userId) {
+        organizationService.removeMember(id, userId);
+        return Result.success();
+    }
+
+    // 添加成员请求DTO
+    public static class AddMemberRequest {
+        private Long userId;
+        private String roleCode;
+        
+        public Long getUserId() { return userId; }
+        public void setUserId(Long userId) { this.userId = userId; }
+        public String getRoleCode() { return roleCode; }
+        public void setRoleCode(String roleCode) { this.roleCode = roleCode; }
+    }
 }

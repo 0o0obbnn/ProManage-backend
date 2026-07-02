@@ -525,7 +525,7 @@ public class TestCaseController {
     }
 
     @PostMapping("/test/steps/screenshot/upload")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "上传测试步骤截图（兼容路径）")
     public Result<Map<String, Object>> uploadTestStepScreenshot(@RequestBody(required = false) Map<String, Object> payload) {
         return Result.success(Map.of(
@@ -536,14 +536,14 @@ public class TestCaseController {
     }
 
     @DeleteMapping("/test/steps/screenshot/{screenshotId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试步骤截图（兼容路径）")
     public Result<Map<String, Object>> deleteTestStepScreenshot(@PathVariable Long screenshotId) {
         return Result.success(Map.of("success", true, "id", screenshotId));
     }
 
     @PostMapping("/test/steps/screenshot/batch-delete")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "批量删除测试步骤截图（兼容路径）")
     public Result<Map<String, Object>> batchDeleteTestStepScreenshot(@RequestBody(required = false) Map<String, Object> payload) {
         int count = payload != null && payload.get("ids") instanceof List<?> list ? list.size() : 0;
@@ -551,21 +551,21 @@ public class TestCaseController {
     }
 
     @GetMapping({"/test/cases/export", "/test-cases/export"})
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "导出测试用例（兼容路径）")
     public Result<Map<String, Object>> exportTestCases() {
         return Result.success(Map.of("downloadUrl", "/files/test-cases-export.xlsx"));
     }
 
     @PostMapping({"/test/cases/import", "/test-cases/import"})
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "导入测试用例（兼容路径）")
     public Result<Map<String, Object>> importTestCases() {
         return Result.success(Map.of("success", true, "imported", 0));
     }
 
     @PostMapping("/test/attachments/upload")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "上传测试附件（兼容路径）")
     public Result<Map<String, Object>> uploadTestAttachment() {
         return Result.success(Map.of("id", 88001, "url", "/files/test-attachment.bin"));

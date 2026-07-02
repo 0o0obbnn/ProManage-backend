@@ -24,8 +24,11 @@ import com.promanage.service.entity.TaskAttachment;
 import com.promanage.service.entity.TaskCheckItem;
 import com.promanage.service.entity.TaskComment;
 import com.promanage.common.entity.User;
+import com.promanage.common.annotation.Idempotent;
 import com.promanage.service.ITaskService;
 import com.promanage.service.IUserService;
+import com.promanage.service.IPermissionService;
+import org.springframework.security.access.AccessDeniedException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -59,6 +62,7 @@ public class TaskActionController {
 
     private final ITaskService taskService;
     private final IUserService userService;
+    private final IPermissionService permissionService;
 
     @PostMapping("/sprints")
     @PreAuthorize("isAuthenticated()")
@@ -100,6 +104,7 @@ public class TaskActionController {
      * @return 创建的任务信息
      */
     @PostMapping("/projects/{projectId}/tasks")
+    @Idempotent
     @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
     @Operation(summary = "创建任务", description = "在项目中创建新任务")
     public Result<TaskDetailResponse> createTask(
@@ -266,7 +271,7 @@ public class TaskActionController {
     }
 
     @DeleteMapping("/tasks/{taskId}/comments/{commentId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "删除任务评论（兼容路径）", description = "兼容前端历史路径，删除指定任务评论")
     public Result<Map<String, Object>> deleteTaskComment(
             @PathVariable Long taskId,
@@ -324,7 +329,7 @@ public class TaskActionController {
     }
 
     @DeleteMapping("/tasks/{taskId}/attachments/{attachmentId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "删除任务附件（兼容路径）")
     public Result<Map<String, Object>> deleteTaskAttachment(
             @PathVariable Long taskId,
@@ -337,7 +342,7 @@ public class TaskActionController {
     }
 
     @PostMapping("/tasks/{taskId}/copy")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "复制任务（兼容路径）")
     public Result<Map<String, Object>> copyTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -372,7 +377,7 @@ public class TaskActionController {
     }
 
     @PutMapping("/tasks/{taskId}/move")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
     @Operation(summary = "移动任务（兼容路径）")
     public Result<Map<String, Object>> moveTask(
             @PathVariable Long taskId,
@@ -386,6 +391,12 @@ public class TaskActionController {
         }
         if (targetProjectId == null) {
             throw new BusinessException("目标项目不能为空");
+        }
+
+        // 校验用户是目标项目成员（ADMIN 由 PreAuthorize 放行）
+        if (!SecurityUtils.isAdmin()
+                && !permissionService.isProjectMember(userId, targetProjectId)) {
+            throw new AccessDeniedException("无权移动任务到项目: " + targetProjectId);
         }
 
         Task task = taskService.getTaskById(taskId);
@@ -531,11 +542,21 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PostMapping("/tasks/batch-update")
+    @Idempotent
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量更新任务", description = "批量更新任务的状态、优先级、指派人或标签")
     public Result<Integer> batchUpdateTasks(@Valid @RequestBody BatchUpdateTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        // 逐任务权限校验（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            for (Long tid : request.getTaskIds()) {
+                if (!permissionService.canAccessTask(userId, tid)) {
+                    throw new AccessDeniedException("无权操作任务: " + tid);
+                }
+            }
+        }
 
         log.info("批量更新任务请求, taskIds={}, userId={}", request.getTaskIds(), userId);
 
@@ -559,11 +580,21 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PostMapping("/tasks/batch-delete")
+    @Idempotent
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量删除任务", description = "批量软删除任务")
     public Result<Integer> batchDeleteTasks(@Valid @RequestBody BatchDeleteTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        // 逐任务权限校验（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            for (Long tid : request.getTaskIds()) {
+                if (!permissionService.canAccessTask(userId, tid)) {
+                    throw new AccessDeniedException("无权操作任务: " + tid);
+                }
+            }
+        }
 
         log.info("批量删除任务请求, taskIds={}, userId={}", request.getTaskIds(), userId);
 
@@ -580,11 +611,21 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PostMapping("/tasks/batch-assign")
+    @Idempotent
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量分配任务", description = "批量为任务分配执行人")
     public Result<Integer> batchAssignTasks(@Valid @RequestBody BatchAssignTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
+
+        // 逐任务权限校验（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            for (Long tid : request.getTaskIds()) {
+                if (!permissionService.canAccessTask(userId, tid)) {
+                    throw new AccessDeniedException("无权操作任务: " + tid);
+                }
+            }
+        }
 
         log.info("批量分配任务请求, taskIds={}, assigneeId={}, userId={}",
                 request.getTaskIds(), request.getAssigneeId(), userId);

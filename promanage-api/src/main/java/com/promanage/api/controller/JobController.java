@@ -1,7 +1,9 @@
 package com.promanage.api.controller;
 
+import com.promanage.common.annotation.Idempotent;
 import com.promanage.common.domain.Result;
 import com.promanage.common.enums.JobStatus;
+import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Job;
 import com.promanage.service.job.JobService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,18 +25,30 @@ import java.time.LocalDateTime;
 /**
  * 作业 API（ADR0006）
  * <p>
- * 治理版作业查询/取消端点。提交端点由各业务资源自带（POST /resource/action → 202+jobId）。
+ * 异步作业提交（202+jobId）、查询、取消。
  * </p>
  *
  * @author ProManage Team
  */
-@Tag(name = "作业", description = "异步作业查询/取消（ADR0006）")
+@Tag(name = "作业", description = "异步作业提交/查询/取消（ADR0006）")
 @RestController
 @RequestMapping("/api/v1/jobs")
 @RequiredArgsConstructor
 public class JobController {
 
     private final JobService jobService;
+
+    @Operation(summary = "提交异步作业", description = "提交后返回 202 ACCEPTED + jobId + Location，客户端轮询 GET /jobs/{jobId} 查状态")
+    @PostMapping
+    @Idempotent
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Result<JobResponse>> submitJob(@RequestBody JobSubmitRequest request) {
+        Long userId = SecurityUtils.getCurrentUserIdOrThrow();
+        Job job = jobService.submit(request.getType(), request.getPayload(), userId, resolveOrgId(userId));
+        return ResponseEntity.accepted()
+                .location(URI.create("/api/v1/jobs/" + job.getJobId()))
+                .body(Result.success(JobResponse.of(job)));
+    }
 
     @Operation(summary = "查询作业状态")
     @GetMapping("/{jobId}")
@@ -49,6 +64,22 @@ public class JobController {
     public Result<JobResponse> cancel(@PathVariable String jobId) {
         Job job = jobService.cancel(jobId);
         return Result.success(JobResponse.of(job));
+    }
+
+    /** 从用户上下文解析组织 ID（默认 1L，测试环境兼容） */
+    private Long resolveOrgId(Long userId) {
+        try {
+            return 1L; // 治理版默认租户；转型期接 TenantContext
+        } catch (Exception e) {
+            return 1L;
+        }
+    }
+
+    /** 作业提交请求 DTO */
+    @Data
+    public static class JobSubmitRequest {
+        private String type;
+        private String payload;
     }
 
     /** 作业响应 DTO（对齐 ADR0006 §6 查询契约） */

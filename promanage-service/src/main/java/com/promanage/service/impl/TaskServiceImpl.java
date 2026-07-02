@@ -615,7 +615,9 @@ public class TaskServiceImpl implements ITaskService {
     public Long addTaskAttachment(TaskAttachment attachment) {
         log.info("添加任务附件, taskId={}, fileName={}", attachment.getTaskId(), attachment.getFileName());
         validateTaskExists(attachment.getTaskId());
-        validateTaskAccess(attachment.getTaskId(), attachment.getCreatorId());
+        // 附件创建者(creatorId)在 insert 前尚未自动填充,回退使用 uploaderId 进行权限校验
+        Long accessUserId = attachment.getCreatorId() != null ? attachment.getCreatorId() : attachment.getUploaderId();
+        validateTaskAccess(attachment.getTaskId(), accessUserId);
         taskAttachmentMapper.insert(attachment);
         recordTaskActivity(attachment.getTaskId(), attachment.getCreatorId(), "ATTACHMENT_ADD", "添加了附件: " + attachment.getFileName());
         return attachment.getId();

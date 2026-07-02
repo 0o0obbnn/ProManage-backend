@@ -32,17 +32,16 @@ if grep -rnzoE "catch *\([^)]*\) *\{\s*\}" \
   FAIL=1
 fi
 
-# --- 非阻断警告项（M1-07/08 后转阻断） ---
+# --- 阻断项（M1-07/08 已清理 mock，安全转阻断） ---
 
-# 3. mock/硬编码残留（当前 BugController 有已知 mock，M1-07/08 清理后转阻断）
-echo "检查 mock/硬编码残留（当前仅警告，M1-07/08 后转阻断）..."
+# 3. mock/硬编码残留（M1-07/08 后转阻断）
+echo "检查 mock/硬编码残留..."
 MOCK_COUNT=$(grep -rniE "prepopulate|mock data|// *TODO.*impl|hardcod" \
    promanage-backend/*/src/main/java \
-   --include="*.java" 2>/dev/null | wc -l | tr -d ' ')
+   --include="*.java" 2>/dev/null | wc -l | tr -d ' ' || true)
 if [ "$MOCK_COUNT" -gt 0 ]; then
-  echo "⚠️  WARN: 发现 $MOCK_COUNT 处 mock/硬编码残留（M1-07/08 清理后将转阻断）"
-  # 当前不 fail；M1-07/08 完成后取消下行注释转阻断
-  # FAIL=1
+  echo "❌ FAIL: 发现 $MOCK_COUNT 处 mock/硬编码残留"
+  FAIL=1
 fi
 
 # --- 汇总 ---

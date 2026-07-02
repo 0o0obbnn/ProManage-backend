@@ -44,6 +44,6 @@ public class UpdatePermissionRequest {
     @Schema(description = "图标", example = "icon-user")
     private String icon;
 
-    @Schema(description = "权限状态 (0-正常, 1-禁用)", example = "0")
+    @Schema(description = "权限状态：DISABLED/ACTIVE（0-正常, 1-禁用）。保留 Integer 因 PermissionController 直接 setStatus(request.getStatus()) 写入 Integer 实体，待 M2-07b 统一", example = "0")
     private Integer status;
 }

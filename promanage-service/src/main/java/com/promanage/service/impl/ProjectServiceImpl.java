@@ -260,7 +260,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
         Project project = projectDtoMapper.toEntity(request);
         project.setOrganizationId(organizationId);
-        project.setStatus(request.getStatus() != null ? request.getStatus() : 1);
+        project.setStatus(request.getStatus() != null ? request.getStatus().getCode() : 1);
         project.setCreatorId(operatorId);
         project.setUpdaterId(operatorId);
         project.setCreateTime(LocalDateTime.now());

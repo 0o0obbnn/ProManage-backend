@@ -89,6 +89,9 @@ public class TaskTimeTrackingDTO {
      *   <li>2 - 已完成</li>
      *   <li>3 - 已暂停</li>
      * </ul>
+     * <p>
+     * 注：此为工时记录状态（与 TaskStatus 枚举语义不同，TaskStatus 为 TODO/IN_PROGRESS/TESTING/DONE/...），保留 Integer。
+     * </p>
      */
     @Schema(description = "状态 (0-未开始, 1-进行中, 2-已完成, 3-已暂停)", example = "1")
     private Integer status;

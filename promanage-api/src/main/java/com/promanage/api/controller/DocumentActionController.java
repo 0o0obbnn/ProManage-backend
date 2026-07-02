@@ -57,6 +57,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -107,13 +108,21 @@ public class DocumentActionController {
     public Result<Map<String, Object>> batchDeleteDocuments(@RequestBody(required = false) Map<String, Object> payload) {
         Long currentUserId = currentUserId();
         List<Long> ids = readIdList(payload, "ids");
+        // 逐文档权限校验（ADMIN 放行）
+        if (!SecurityUtils.isAdmin()) {
+            for (Long docId : ids) {
+                if (!permissionService.canAccessDocument(currentUserId, docId)) {
+                    throw new AccessDeniedException("无权操作文档: " + docId);
+                }
+            }
+        }
         int affected = ids.isEmpty() ? 0 : documentService.batchDelete(ids, currentUserId);
         return Result.success(Map.of("success", true, "affectedCount", affected));
     }
 
     @PutMapping("/documents/{documentId}/tags")
     @Operation(summary = "更新文档标签（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> updateDocumentTags(@PathVariable Long documentId,
                                                           @RequestBody(required = false) Map<String, Object> payload) {
         List<String> tags = readStringList(payload, "tags");
@@ -126,7 +135,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/{documentId}/versions")
     @Operation(summary = "创建文档版本（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> createDocumentVersion(@PathVariable Long documentId,
                                                              @RequestBody(required = false) Map<String, Object> payload) {
         Long currentUserId = currentUserId();
@@ -150,9 +159,10 @@ public class DocumentActionController {
 
     @PutMapping("/documents/{documentId}/move")
     @Operation(summary = "移动文档（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> moveDocument(@PathVariable Long documentId,
                                                     @RequestBody(required = false) Map<String, Object> payload) {
+        Long currentUserId = currentUserId();
         Long folderId = firstNonNullLong(
                 readLong(payload, "targetFolderId"),
                 readLong(payload, "folderId")
@@ -160,16 +170,27 @@ public class DocumentActionController {
         if (folderId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "targetFolderId/folderId 不能为空");
         }
+
+        // 校验目标文件夹所属项目的成员权限（ADMIN 由 PreAuthorize 放行）
+        if (!SecurityUtils.isAdmin()) {
+            DocumentFolder targetFolder = documentFolderService.getFolderById(folderId);
+            Long targetProjectId = targetFolder != null ? targetFolder.getProjectId() : null;
+            if (targetProjectId == null
+                    || !permissionService.isProjectMember(currentUserId, targetProjectId)) {
+                throw new AccessDeniedException("无权移动文档到目标文件夹: " + folderId);
+            }
+        }
+
         UpdateDocumentRequest request = new UpdateDocumentRequest();
         request.setFolderId(folderId);
         request.setChangelog("move document");
-        documentService.updateDocument(documentId, request, currentUserId());
+        documentService.updateDocument(documentId, request, currentUserId);
         return Result.success(Map.of("success", true, "documentId", documentId, "folderId", folderId));
     }
 
     @PostMapping("/documents/{documentId}/share")
     @Operation(summary = "分享文档（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> shareDocument(@PathVariable Long documentId,
                                                      @RequestBody(required = false) Map<String, Object> payload) {
         Map<String, Object> share = payload == null ? Map.of() : payload;
@@ -178,7 +199,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/{documentId}/copy")
     @Operation(summary = "复制文档（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
     public Result<Map<String, Object>> copyDocument(@PathVariable Long documentId) {
         Long currentUserId = currentUserId();
         Document source = documentService.getById(documentId, currentUserId, true);

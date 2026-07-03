@@ -18,6 +18,11 @@
     <name>ProManage API</name>
     <description>ProManage API Layer - REST Controllers and DTOs</description>
 
+    <properties>
+        <!-- 默认跳过 OpenAPI spec 导出，避免普通 mvn test 卡住；导出时用 -DskipOpenapiExport=false -->
+        <skipOpenapiExport>true</skipOpenapiExport>
+    </properties>
+
     <dependencies>
         <!-- Internal Modules -->
         <dependency>
@@ -171,7 +176,45 @@
                             <goal>repackage</goal>
                         </goals>
                     </execution>
+                    <execution>
+                        <id>pre-integration-test</id>
+                        <goals>
+                            <goal>start</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipOpenapiExport}</skip>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>post-integration-test</id>
+                        <goals>
+                            <goal>stop</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipOpenapiExport}</skip>
+                        </configuration>
+                    </execution>
                 </executions>
+            </plugin>
+            <!-- SpringDoc OpenAPI Maven Plugin: 在 integration-test 阶段启动应用并导出 spec 为构建期制品 -->
+            <plugin>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-maven-plugin</artifactId>
+                <version>1.4</version>
+                <executions>
+                    <execution>
+                        <id>integration-test</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <apiDocsUrl>http://localhost:8080/v3/api-docs</apiDocsUrl>
+                    <outputFileName>openapi.json</outputFileName>
+                    <outputDir>${project.basedir}/src/main/resources</outputDir>
+                    <skip>${skipOpenapiExport}</skip>
+                </configuration>
             </plugin>
         </plugins>
     </build>

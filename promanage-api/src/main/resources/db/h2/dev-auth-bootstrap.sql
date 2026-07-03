@@ -415,14 +415,31 @@ KEY(role_id, permission_id) VALUES
 
     (59, 9, 1, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (60, 9, 3, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (61, 9, 4, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    (61, 9, 4, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+
+    -- Notification permissions (notification:view=16, notification:update=17) for all business roles
+    -- These are baseline capabilities every authenticated user needs (unread count, mark-as-read)
+    (300, 3, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (301, 3, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (302, 4, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (303, 4, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (304, 5, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (305, 5, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (306, 6, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (307, 6, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (308, 7, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (309, 7, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (310, 8, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (311, 8, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (312, 9, 16, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (313, 9, 17, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Reset H2 identity generators to avoid primary key collisions with explicit seed IDs
 ALTER TABLE tb_user ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE tb_role ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE tb_permission ALTER COLUMN id RESTART WITH 100;
 ALTER TABLE tb_user_role ALTER COLUMN id RESTART WITH 100;
-ALTER TABLE tb_role_permission ALTER COLUMN id RESTART WITH 200;
+ALTER TABLE tb_role_permission ALTER COLUMN id RESTART WITH 400;
 
 -- Core Project tables
 CREATE TABLE IF NOT EXISTS tb_project (
@@ -962,5 +979,33 @@ CREATE TABLE IF NOT EXISTS tb_test_execution (
     creator_id BIGINT,
     updater_id BIGINT,
     version BIGINT NOT NULL DEFAULT 1
+);
+
+-- Missing event outbox tables supporting local H2 integration debugging (ADR0005)
+CREATE SEQUENCE IF NOT EXISTS tb_event_outbox_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807;
+
+CREATE TABLE IF NOT EXISTS tb_event_outbox (
+    id              bigint DEFAULT nextval('tb_event_outbox_id_seq') NOT NULL PRIMARY KEY,
+    event_id        varchar(64)  NOT NULL,
+    aggregate_type  varchar(64)  NOT NULL,
+    aggregate_id    bigint       NOT NULL,
+    event_type      varchar(128) NOT NULL,
+    payload         text         NOT NULL,
+    status          integer      DEFAULT 0 NOT NULL,
+    retry_count     integer      DEFAULT 0 NOT NULL,
+    next_retry_at   timestamp,
+    organization_id bigint       DEFAULT 1,
+    created_at      timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at      timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_outbox_event_id ON tb_event_outbox(event_id);
+CREATE INDEX IF NOT EXISTS idx_outbox_status ON tb_event_outbox(status, next_retry_at);
+
+CREATE TABLE IF NOT EXISTS tb_event_consumed (
+    event_id    varchar(64)  NOT NULL,
+    consumer    varchar(128) NOT NULL,
+    consumed_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (event_id, consumer)
 );
 

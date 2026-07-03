@@ -176,6 +176,24 @@
                             <goal>repackage</goal>
                         </goals>
                     </execution>
+                    <execution>
+                        <id>pre-integration-test</id>
+                        <goals>
+                            <goal>start</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipOpenapiExport}</skip>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>post-integration-test</id>
+                        <goals>
+                            <goal>stop</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipOpenapiExport}</skip>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <!-- SpringDoc OpenAPI Maven Plugin: 在 integration-test 阶段启动应用并导出 spec 为构建期制品 -->

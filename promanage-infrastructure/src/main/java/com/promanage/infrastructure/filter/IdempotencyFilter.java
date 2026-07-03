@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
@@ -51,7 +52,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private final ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider;
 
     public IdempotencyFilter(ObjectProvider<IdempotencyStore> storeProvider,
-                             ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider) {
+                             @Qualifier("requestMappingHandlerMapping") ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider) {
         this.storeProvider = storeProvider;
         this.handlerMappingProvider = handlerMappingProvider;
         if (storeProvider.getIfAvailable() == null) {

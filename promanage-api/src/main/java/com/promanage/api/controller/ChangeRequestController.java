@@ -153,6 +153,10 @@ public class ChangeRequestController {
         changeRequest.setEstimatedEffort(request.getEstimatedEffort());
         changeRequest.setImplementationDate(request.getImplementationDate());
         changeRequest.setTags(request.getTags());
+        changeRequest.setRollbackPlan(request.getRollbackPlan());
+        changeRequest.setTestStrategy(request.getTestStrategy());
+        changeRequest.setImpactAnalysis(request.getImpactAnalysis());
+        changeRequest.setChangeType(request.getChangeType());
         changeRequest.setProjectId(projectId);
 
         Long changeRequestId = changeRequestService.createChangeRequest(changeRequest);
@@ -262,6 +266,18 @@ public class ChangeRequestController {
         }
         if (request.getTags() != null) {
             changeRequest.setTags(request.getTags());
+        }
+        if (request.getRollbackPlan() != null) {
+            changeRequest.setRollbackPlan(request.getRollbackPlan());
+        }
+        if (request.getTestStrategy() != null) {
+            changeRequest.setTestStrategy(request.getTestStrategy());
+        }
+        if (request.getImpactAnalysis() != null) {
+            changeRequest.setImpactAnalysis(request.getImpactAnalysis());
+        }
+        if (request.getChangeType() != null) {
+            changeRequest.setChangeType(request.getChangeType());
         }
 
         changeRequestService.updateChangeRequest(changeRequest);
@@ -554,6 +570,10 @@ public class ChangeRequestController {
                 .actualEffort(changeRequest.getActualEffort())
                 .implementationDate(changeRequest.getImplementationDate())
                 .tags(changeRequest.getTags())
+                .rollbackPlan(changeRequest.getRollbackPlan())
+                .testStrategy(changeRequest.getTestStrategy())
+                .impactAnalysis(changeRequest.getImpactAnalysis())
+                .changeType(changeRequest.getChangeType())
                 .submittedAt(changeRequest.getSubmittedAt())
                 .approvedAt(changeRequest.getApprovedAt())
                 .implementedAt(changeRequest.getImplementedAt())

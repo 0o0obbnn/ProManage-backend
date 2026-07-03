@@ -91,6 +91,18 @@ public class ChangeRequestResponse {
     @Schema(description = "标签，多个标签用逗号分隔", example = "UI,用户体验,前端")
     private String tags;
 
+    @Schema(description = "回滚计划", example = "1.恢复数据库备份 2.切回旧版本镜像")
+    private String rollbackPlan;
+
+    @Schema(description = "测试策略", example = "在预发环境演练升级+回滚全流程")
+    private String testStrategy;
+
+    @Schema(description = "影响分析", example = "影响核心交易链路，需低峰期执行")
+    private String impactAnalysis;
+
+    @Schema(description = "变更类型", example = "DATABASE")
+    private String changeType;
+
     @Schema(description = "提交时间", example = "2025-10-01T09:00:00")
     private LocalDateTime submittedAt;
 

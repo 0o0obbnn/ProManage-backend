@@ -109,6 +109,30 @@ public class ChangeRequest extends BaseEntity {
     private String tags;
 
     /**
+     * 回滚计划
+     */
+    @Schema(description = "回滚计划", example = "1.恢复数据库备份 2.切回旧版本镜像")
+    private String rollbackPlan;
+
+    /**
+     * 测试策略
+     */
+    @Schema(description = "测试策略", example = "在预发环境演练升级+回滚全流程")
+    private String testStrategy;
+
+    /**
+     * 影响分析
+     */
+    @Schema(description = "影响分析", example = "影响核心交易链路，需低峰期执行")
+    private String impactAnalysis;
+
+    /**
+     * 变更类型
+     */
+    @Schema(description = "变更类型", example = "DATABASE")
+    private String changeType;
+
+    /**
      * 提交时间
      */
     @Schema(description = "提交时间")

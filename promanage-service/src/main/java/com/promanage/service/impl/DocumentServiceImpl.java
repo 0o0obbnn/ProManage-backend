@@ -617,10 +617,15 @@ public class DocumentServiceImpl implements IDocumentService {
         update.setPriority(request.getPriority());
         documentMapper.updateById(update);
 
+        // 应用状态变更（若请求包含 status 字段）
+        if (request.getStatus() != null) {
+            updateStatus(documentId, request.getStatus(), updaterId);
+        }
+
         if (contentChanged) {
             documentVersionService.autoCreateVersion(
-                    documentId,
-                    request.getChangelog(),
+                documentId,
+                request.getChangelog(),
                     updaterId
             );
         }

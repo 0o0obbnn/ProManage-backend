@@ -594,8 +594,9 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "没有权限重新打开此变更请求");
         }
 
-        if (!ChangeRequestStatus.CLOSED.getCode().equals(changeRequest.getStatus())) {
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "只有已关闭状态的变更请求可以重新打开");
+        if (!(ChangeRequestStatus.CLOSED.getCode().equals(changeRequest.getStatus())
+                || ChangeRequestStatus.REJECTED.getCode().equals(changeRequest.getStatus()))) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "只有已关闭或已驳回状态的变更请求可以重新打开");
         }
 
         changeRequest.setStatus(ChangeRequestStatus.DRAFT.getCode());

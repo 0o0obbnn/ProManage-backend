@@ -1,6 +1,7 @@
 package com.promanage.api.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.promanage.common.enums.DocumentStatus;
 import com.promanage.common.enums.Priority;
 import com.promanage.service.entity.Document;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,8 +46,8 @@ public class DocumentResponse {
     @Schema(description = "文档类型：PRD, Design, API, Test, Other", example = "PRD")
     private String type;
 
-    @Schema(description = "文档状态：DRAFT, UNDER_REVIEW, APPROVED, ARCHIVED, DEPRECATED", example = "APPROVED")
-    private String status;
+    @Schema(description = "文档状态", example = "APPROVED")
+    private DocumentStatus status;
 
     @JsonProperty("project_id")
     @Schema(description = "所属项目ID", example = "1")
@@ -147,7 +148,7 @@ public class DocumentResponse {
                 .slug(null)
                 .summary(document.getSummary())
                 .type(document.getType())
-                .status(document.getStatus() != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()) != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()).name() : String.valueOf(document.getStatus()) : null)
+                .status(document.getStatus() != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()) : null)
                 .projectId(document.getProjectId())
                 .folderId(document.getFolderId())
                 .fileUrl(document.getFileUrl())

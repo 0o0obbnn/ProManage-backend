@@ -395,6 +395,31 @@ public class ChangeRequestController {
     }
 
     /**
+     * 重新打开变更请求（REJECTED/CLOSED → DRAFT）
+     *
+     * @param changeRequestId 变更请求ID
+     * @return 操作结果
+     */
+    @PostMapping("/change-requests/{changeRequestId}/reopen")
+    @PreAuthorize("hasAuthority('change:update')")
+    @Operation(summary = "重新打开变更请求", description = "将已驳回或已关闭的变更请求退回草稿状态")
+    public Result<Void> reopenChangeRequest(@PathVariable Long changeRequestId) {
+        Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException("请先登录"));
+
+        log.info("重新打开变更请求, changeRequestId={}, userId={}", changeRequestId, userId);
+
+        if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
+            throw new BusinessException("没有权限重新打开此变更请求");
+        }
+
+        changeRequestService.reopenChangeRequest(changeRequestId, userId);
+
+        log.info("重新打开变更请求成功, changeRequestId={}", changeRequestId);
+        return Result.success();
+    }
+
+    /**
      * 审批变更请求
      *
      * @param changeRequestId 变更请求ID

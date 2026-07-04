@@ -1,5 +1,6 @@
 package com.promanage.service.dto.request;
 
+import com.promanage.common.enums.DocumentStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -93,8 +94,8 @@ public class UpdateDocumentRequest {
      * 可选项，文档状态
      * </p>
      */
-    @Schema(description = "文档状态：DRAFT, UNDER_REVIEW, APPROVED, ARCHIVED, DEPRECATED", example = "UNDER_REVIEW")
-    private String status;
+    @Schema(description = "文档状态", example = "UNDER_REVIEW")
+    private DocumentStatus status;
 
     /**
      * 审核人ID

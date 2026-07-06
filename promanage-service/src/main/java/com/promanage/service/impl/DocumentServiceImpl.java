@@ -18,7 +18,7 @@ import com.promanage.service.entity.Document;
 import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.entity.Project;
-import com.promanage.service.infrastructure.minio.MinioService;
+import com.promanage.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentAccessLogService;
 import com.promanage.service.IDocumentFavoriteService;

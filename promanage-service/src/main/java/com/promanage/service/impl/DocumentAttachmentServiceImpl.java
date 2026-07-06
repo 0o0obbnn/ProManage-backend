@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.DocumentAttachment;
-import com.promanage.service.infrastructure.minio.MinioService;
+import com.promanage.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentAttachmentMapper;
 import com.promanage.service.IDocumentAttachmentService;
 import lombok.RequiredArgsConstructor;

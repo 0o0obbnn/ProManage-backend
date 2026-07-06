@@ -1,4 +1,4 @@
-package com.promanage.service.infrastructure.minio;
+package com.promanage.infrastructure.minio;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;

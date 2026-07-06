@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableAsync
 @EnableScheduling
 @EnableTransactionManagement
-@EnableConfigurationProperties(com.promanage.service.infrastructure.minio.MinioProperties.class)
+@EnableConfigurationProperties(com.promanage.infrastructure.minio.MinioProperties.class)
 public class ProManageApplication {
 
     public static void main(String[] args) {

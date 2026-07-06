@@ -1,4 +1,4 @@
-package com.promanage.service.infrastructure.minio;
+package com.promanage.infrastructure.minio;
 
 import io.minio.MinioClient;
 import lombok.extern.slf4j.Slf4j;

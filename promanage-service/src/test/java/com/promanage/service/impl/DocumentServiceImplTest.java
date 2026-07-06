@@ -11,7 +11,7 @@ import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
-import com.promanage.service.infrastructure.minio.MinioService;
+import com.promanage.infrastructure.minio.MinioService;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.IDocumentAccessLogService;
 import com.promanage.service.IDocumentFavoriteService;

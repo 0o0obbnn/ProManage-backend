@@ -1,4 +1,4 @@
-package com.promanage.service.infrastructure.minio;
+package com.promanage.infrastructure.minio;
 
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MakeBucketArgs;

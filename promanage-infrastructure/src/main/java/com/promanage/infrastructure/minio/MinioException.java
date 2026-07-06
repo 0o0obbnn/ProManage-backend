@@ -1,4 +1,4 @@
-package com.promanage.service.infrastructure.minio;
+package com.promanage.infrastructure.minio;
 
 /**
  * Exception thrown when a MinIO operation fails.

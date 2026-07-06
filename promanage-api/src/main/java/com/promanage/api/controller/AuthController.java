@@ -157,6 +157,9 @@ public class AuthController {
                 .userInfo(userResponse)
                 .build();
 
+        // B2: 多端挤退 — 旧设备 token 立即失效
+        tokenBlacklistService.invalidatePreviousSession(user.getId(), token);
+
         log.info("用户登录成功, username={}, userId={}", user.getUsername(), user.getId());
         return Result.success(response);
     }

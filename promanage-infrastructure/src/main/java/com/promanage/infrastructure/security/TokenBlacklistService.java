@@ -27,6 +27,7 @@ public class TokenBlacklistService {
 
     private static final String BLACKLIST_PREFIX = "blacklist:token:";
     private static final String BLACKLIST_SET_PREFIX = "blacklist:user:";
+    private static final String ACTIVE_SESSION_PREFIX = "session:active:";
 
     /**
      * Blacklist a JWT token
@@ -69,6 +70,41 @@ public class TokenBlacklistService {
         } catch (Exception e) {
             log.error("Failed to blacklist token", e);
             throw new RuntimeException("Token blacklisting failed", e);
+        }
+    }
+
+    /**
+     * B2: 多端挤退 — 将用户当前活跃的旧 token 加入黑名单，设置新 token 为活跃。
+     * <p>
+     * 用 session:active:{userId} 追踪用户当前唯一活跃 token。
+     * 新登录时：读取旧 token → 黑名单 → 设置新 token 为活跃。
+     * JwtAuthenticationFilter 已检查 isBlacklisted() → 旧 token 请求被拒。
+     *
+     * @param userId   用户ID
+     * @param newToken 新登录生成的 JWT
+     */
+    public void invalidatePreviousSession(Long userId, String newToken) {
+        if (userId == null || newToken == null || newToken.trim().isEmpty()) {
+            return;
+        }
+        try {
+            String sessionKey = ACTIVE_SESSION_PREFIX + userId;
+            String previousToken = redisTemplate.opsForValue().get(sessionKey);
+
+            if (previousToken != null && !previousToken.equals(newToken)) {
+                // 复用现有 blacklistToken 逻辑，将旧 token 加入黑名单
+                blacklistToken(previousToken);
+                log.info("多端挤退: 用户 {} 旧会话已失效", userId);
+            }
+
+            // 设置新 token 为活跃（TTL = JWT 过期时间）
+            long expirationTime = jwtTokenProvider.getExpirationDateFromToken(newToken).getTime();
+            long ttl = Math.max(expirationTime - System.currentTimeMillis(), 0);
+            if (ttl > 0) {
+                redisTemplate.opsForValue().set(sessionKey, newToken, ttl, TimeUnit.MILLISECONDS);
+            }
+        } catch (Exception e) {
+            log.error("多端挤退处理失败, userId={}", userId, e);
         }
     }
 

@@ -1,6 +1,7 @@
 package com.promanage.api.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.api.dto.response.MyChangeRequestsResponse;
 import com.promanage.api.dto.response.PendingActionsResponse;
 import com.promanage.api.dto.response.PendingActionsResponse.PendingItem;
@@ -267,60 +268,57 @@ public class WorkspaceController {
             @RequestParam(defaultValue = "20") Integer pageSize) {
         Long userId = currentUserId();
 
+        // 数据库分页：对"我创建的"与"待我审批的"两个数据源分别按同一 page/pageSize 分页查询，
+        // 再合并当前页数据并排序；总量 = 两个数据源的 count 之和。
+        // relation 完全由 creatorId 决定（creatorId == 当前用户 => CREATED，否则 PENDING_APPROVAL），
+        // 与原内存分页逻辑等价，无需依赖全量待审批集合。
+        Page<ChangeRequest> pageParam = new Page<>(page, pageSize);
+
         // 1. 我创建的变更请求 (creatorId = userId)
         LambdaQueryWrapper<ChangeRequest> createdWrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getCreatorId, userId)
                 .eq(ChangeRequest::getDeleted, false)
                 .orderByDesc(ChangeRequest::getCreateTime);
+        Page<ChangeRequest> createdPage = changeRequestMapper.selectPage(pageParam, createdWrapper);
 
-        List<ChangeRequest> createdByMe = changeRequestMapper.selectList(createdWrapper);
-
-        // 2. 待我审批的变更请求
-        // Find project IDs where the user is the owner (and therefore a project admin)
+        // 2. 待我审批的变更请求（同一 page/pageSize）
         List<Long> ownedProjectIds = getOwnedProjectIds(userId);
-
-        List<ChangeRequest> pendingMyApproval = List.of();
-        if (!ownedProjectIds.isEmpty()) {
+        Page<ChangeRequest> approvalPage;
+        if (ownedProjectIds.isEmpty()) {
+            approvalPage = new Page<>(page, pageSize);
+            approvalPage.setTotal(0);
+            approvalPage.setRecords(java.util.Collections.emptyList());
+        } else {
             LambdaQueryWrapper<ChangeRequest> approvalWrapper = new LambdaQueryWrapper<ChangeRequest>()
                     .in(ChangeRequest::getProjectId, ownedProjectIds)
                     .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
                     .eq(ChangeRequest::getDeleted, false)
                     .orderByDesc(ChangeRequest::getCreateTime);
-            pendingMyApproval = changeRequestMapper.selectList(approvalWrapper);
+            approvalPage = changeRequestMapper.selectPage(new Page<>(page, pageSize), approvalWrapper);
         }
 
-        // 3. Merge and deduplicate
-        Map<Long, ChangeRequest> merged = new java.util.LinkedHashMap<>();
-        for (ChangeRequest cr : createdByMe) {
-            merged.put(cr.getId(), cr);
+        // 3. 合并当前页并去重（同时出现在两个数据源的 CR 只保留一次，优先保留"我创建的"记录）
+        Map<Long, ChangeRequest> mergedPage = new java.util.LinkedHashMap<>();
+        for (ChangeRequest cr : createdPage.getRecords()) {
+            mergedPage.put(cr.getId(), cr);
         }
-        for (ChangeRequest cr : pendingMyApproval) {
-            if (!merged.containsKey(cr.getId())) {
-                merged.put(cr.getId(), cr);
-            }
+        for (ChangeRequest cr : approvalPage.getRecords()) {
+            mergedPage.putIfAbsent(cr.getId(), cr);
         }
 
-        // 4. Batch resolve project names
-        List<Long> allProjectIds = merged.values().stream()
+        // 4. 批量解析项目名称（仅针对当前页）
+        List<Long> pageProjectIds = mergedPage.values().stream()
                 .map(ChangeRequest::getProjectId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> projectNameMap = resolveProjectNames(allProjectIds);
+        Map<Long, String> projectNameMap = resolveProjectNames(pageProjectIds);
 
-        // 5. Determine relation and build response
-        List<MyChangeRequestsResponse> allItems = new ArrayList<>();
-        for (ChangeRequest cr : merged.values()) {
-            String relation = "CREATED";
-            // If this CR is in the pending approval set and was NOT created by me, mark as PENDING_APPROVAL
-            // If created by me AND also pending my approval, show CREATED (user created it)
-            boolean isPendingApproval = pendingMyApproval.stream()
-                    .anyMatch(p -> p.getId().equals(cr.getId()));
-            if (isPendingApproval && !userId.equals(cr.getCreatorId())) {
-                relation = "PENDING_APPROVAL";
-            }
-
-            allItems.add(MyChangeRequestsResponse.builder()
+        // 5. 构建响应并确定 relation（creatorId == 当前用户 => CREATED，否则 PENDING_APPROVAL）
+        List<MyChangeRequestsResponse> pageItems = new ArrayList<>();
+        for (ChangeRequest cr : mergedPage.values()) {
+            String relation = userId.equals(cr.getCreatorId()) ? "CREATED" : "PENDING_APPROVAL";
+            pageItems.add(MyChangeRequestsResponse.builder()
                     .id(cr.getId())
                     .title(cr.getTitle())
                     .status(cr.getStatus())
@@ -331,21 +329,18 @@ public class WorkspaceController {
                     .build());
         }
 
-        // 6. Sort by createTime descending
-        allItems.sort((a, b) -> {
+        // 6. 当前页按 createTime 倒序
+        pageItems.sort((a, b) -> {
             if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
             if (a.getCreatedAt() == null) return 1;
             if (b.getCreatedAt() == null) return -1;
             return b.getCreatedAt().compareTo(a.getCreatedAt());
         });
 
-        // 7. Manual pagination
-        int total = allItems.size();
-        int fromIndex = Math.min((page - 1) * pageSize, total);
-        int toIndex = Math.min(fromIndex + pageSize, total);
-        List<MyChangeRequestsResponse> pageList = allItems.subList(fromIndex, toIndex);
+        // 7. 总量 = 两个数据源的 count 之和
+        long total = createdPage.getTotal() + approvalPage.getTotal();
 
-        return Result.success(PageResult.of(pageList, (long) total, page, pageSize));
+        return Result.success(PageResult.of(pageItems, total, page, pageSize));
     }
 
     @GetMapping("/v1/workspaces/subscription-feed")

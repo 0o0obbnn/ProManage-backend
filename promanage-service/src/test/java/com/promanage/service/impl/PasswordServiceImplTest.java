@@ -16,7 +16,14 @@ class PasswordServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        passwordService = new PasswordServiceImpl();
+        // 使用子类重写 HIBP 检查，避免单元测试依赖外网 API。
+        // 隔离网络后，所有 validatePasswordStrength 行为可确定性地验证。
+        passwordService = new PasswordServiceImpl() {
+            @Override
+            protected boolean isBreachedPassword(String password) {
+                return false;
+            }
+        };
     }
 
     @Nested
@@ -74,7 +81,8 @@ class PasswordServiceImplTest {
         @Test
         @DisplayName("checkPasswordStrength returns strong for strong password")
         void checkPasswordStrength_shouldReturnStrong() {
-            var result = passwordService.checkPasswordStrength("kX9#mP2$vL5");
+            // 长度 15 (≥ RECOMMENDED_LENGTH=15) + 4 种字符类型 → 满分 100
+            var result = passwordService.checkPasswordStrength("kX9#mP2$vL5qR8n");
             assertThat(result.getLevel()).isEqualTo("strong");
             assertThat(result.getPercent()).isEqualTo(100);
         }
@@ -160,11 +168,12 @@ class PasswordServiceImplTest {
         }
 
         @Test
-        @DisplayName("should reject password with insufficient complexity")
-        void shouldRejectLowComplexity() {
-            assertThatThrownBy(() -> passwordService.validatePasswordStrength("abcdefghij", 8, 32))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("至少3种");
+        @DisplayName("should accept low-complexity password (NIST 800-63B: complexity not forced)")
+        void shouldAcceptLowComplexity() {
+            // NIST SP 800-63B Rev4 不再强制字符复杂度。
+            // "mysecretword" 全小写（单类型），长度 13 ≥ minLength，无连续/重复字符，
+            // 不在弱密码列表中；HIBP 在测试环境（无外网）会降级返回 false，不阻断。
+            passwordService.validatePasswordStrength("mysecretword", 8, 32);
         }
 
         @Test

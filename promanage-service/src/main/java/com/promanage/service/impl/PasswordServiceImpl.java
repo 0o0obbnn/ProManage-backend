@@ -29,8 +29,8 @@ public class PasswordServiceImpl implements IPasswordService {
     private static final Pattern SPECIAL_CHAR_PATTERN = Pattern.compile("[!@#$%^&*(),.?\":{}|<>\\[\\]_+\\-=;'/\\\\~`]");
 
     // 最低密码要求
-    private static final int MIN_LENGTH = 6;
-    private static final int RECOMMENDED_LENGTH = 8;
+    private static final int MIN_LENGTH = 12;        // OWASP ASVS V2.1.1 L1
+    private static final int RECOMMENDED_LENGTH = 15; // NIST SP 800-63B Rev4 单因素推荐
 
     @Override
     public PasswordStrengthResponse checkPasswordStrength(String password) {
@@ -156,11 +156,8 @@ public class PasswordServiceImpl implements IPasswordService {
             complexity++;
         }
 
-        // 至少包含3种类型的字符
-        if (complexity < 3) {
-            throw new BusinessException(ResultCode.PARAM_ERROR,
-                "密码必须包含大小写字母、数字、特殊字符中的至少3种");
-        }
+        // NIST SP 800-63B Rev4: 不再强制复杂度（complexity 仅用于强度评分，见 checkPasswordStrength）
+        // 移除 "密码必须包含至少3种字符类型" 的强制要求
 
         // 检查常见弱密码
         String[] weakPasswords = {
@@ -193,7 +190,60 @@ public class PasswordServiceImpl implements IPasswordService {
                 "密码不能包含过多重复字符");
         }
 
+        // NIST SP 800-63B Rev4: 检查泄露密码库
+        if (isBreachedPassword(password)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR,
+                "该密码已在已知泄露中出现过，请选择其他密码");
+        }
+
         log.debug("密码强度验证通过");
+    }
+
+    /**
+     * NIST SP 800-63B Rev4: 检查密码是否在已知泄露中出现过。
+     * 使用 HIBP (Have I Been Pwned) API 的 k-anonymity 模式：
+     * 仅发送 SHA-1 哈希前5位，服务端返回所有匹配的后缀。
+     * 降级策略：API 不可用时不阻断注册（返回 false）。
+     *
+     * @param password 密码
+     * @return true 如果密码已泄露
+     */
+    protected boolean isBreachedPassword(String password) {
+        try {
+            String sha1 = sha1Hex(password);
+            String prefix = sha1.substring(0, 5);
+            String suffix = sha1.substring(5);
+            // k-anonymity: 只发送前5位，服务端返回所有匹配的 suffix
+            java.net.URL url = new java.net.URL("https://api.pwnedpasswords.com/range/" + prefix);
+            try (java.io.InputStream is = url.openStream()) {
+                String response = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                return response.contains(suffix);
+            }
+        } catch (Exception e) {
+            log.warn("HIBP API不可用，跳过泄露密码检查: {}", e.getMessage());
+            return false; // 降级：API 不可用时不阻断注册
+        }
+    }
+
+    /**
+     * 计算字符串的 SHA-1 哈希（大写十六进制）。
+     * 使用 JDK 内置 MessageDigest（项目未引入 commons-codec）。
+     *
+     * @param input 输入字符串
+     * @return 40 位大写十六进制 SHA-1
+     */
+    private String sha1Hex(String input) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+            byte[] hash = md.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) {
+                sb.append(String.format("%02X", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /**

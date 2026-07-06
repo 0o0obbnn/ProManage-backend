@@ -75,7 +75,7 @@ promanage:
         websocket-enabled: true
         digest-frequency-days: 1
       security:
-        password-min-length: 8
+        password-min-length: 12
         password-require-special-char: true
         session-timeout-minutes: 60
         two-factor-auth-enabled: false

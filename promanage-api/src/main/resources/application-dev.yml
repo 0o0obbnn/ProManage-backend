@@ -105,7 +105,7 @@ jwt:
 # User Configuration
 user:
   default-role-id: 2  # 默认角色ID (普通用户)
-  password-min-length: 8
+  password-min-length: 12
   password-max-length: 32
   username-min-length: 4
   username-max-length: 20

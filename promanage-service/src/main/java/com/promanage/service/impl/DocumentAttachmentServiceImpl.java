@@ -14,8 +14,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 文档附件服务实现
@@ -29,6 +31,11 @@ import java.util.List;
 public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService {
 
     private static final long MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024; // 50MB
+
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+        "png", "jpg", "jpeg", "gif", "zip", "txt", "csv", "md"
+    );
 
     private final DocumentAttachmentMapper documentAttachmentMapper;
 
@@ -52,13 +59,15 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
 
         String originalName = file.getOriginalFilename();
         String safeName = sanitizeFileName(originalName);
-
-        String filePath = resolveAttachmentPath(documentId, file, safeName);
+        String ext = getFileExtension(originalName);
+        // OWASP: 应用生成 UUID 文件名（不信任用户原名）
+        String storedFileName = java.util.UUID.randomUUID().toString() + "." + ext;
+        String filePath = resolveAttachmentPath(documentId, file, storedFileName);
 
         DocumentAttachment attachment = new DocumentAttachment();
         attachment.setDocumentId(documentId);
-        attachment.setFileName(safeName);
-        attachment.setFilePath(filePath);
+        attachment.setFileName(safeName);        // 显示用原名（已净化）
+        attachment.setFilePath(filePath);         // 存储路径用 UUID
         attachment.setFileSize(file.getSize());
         attachment.setMimeType(file.getContentType());
         attachment.setUploaderId(uploaderId);
@@ -72,7 +81,7 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
     }
 
     /**
-     * 校验上传文件：非空 + 大小限制
+     * 校验上传文件：非空 + 大小限制 + 扩展名白名单 + Magic Number
      */
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -82,6 +91,28 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
             throw new BusinessException(ResultCode.PARAM_ERROR,
                     "附件大小超出限制（最大 " + (MAX_ATTACHMENT_SIZE / 1024 / 1024) + "MB）");
         }
+        String originalName = file.getOriginalFilename();
+        if (originalName == null || originalName.isBlank()) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文件名不能为空");
+        }
+        // OWASP: 扩展名白名单校验
+        String ext = getFileExtension(originalName).toLowerCase();
+        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "不支持的文件类型: " + ext);
+        }
+        // OWASP: Magic Number 校验（不信任 Content-Type）
+        try {
+            if (!FileTypeSignature.validate(file, ext)) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "文件内容与扩展名不匹配（Magic Number 校验失败）");
+            }
+        } catch (IOException e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文件读取失败");
+        }
+    }
+
+    private String getFileExtension(String filename) {
+        int dotIdx = filename.lastIndexOf('.');
+        return dotIdx >= 0 ? filename.substring(dotIdx + 1) : "";
     }
 
     /**

@@ -43,8 +43,8 @@ mybatis-plus:
     db-config:
       id-type: auto
       logic-delete-field: deleted
-      logic-delete-value: 1
-      logic-not-delete-value: 0
+      logic-delete-value: true
+      logic-not-delete-value: false
 
 # Logging Configuration for test
 logging:
@@ -75,6 +75,6 @@ promanage:
       scheduled-enabled: false
   security:
     cors:
-      allowed-origins: "*"
+      allowed-origins: http://localhost:3000,http://localhost:5173
     jwt:
       secret: VGVjaG5pY2FsU2VjcmV0S2V5UGxlYXNlQ2hhbmdlTWV0b09uZVBsZWFzZUxvbmdlclNlY3JldEtleUZvckRldk9ubHk=

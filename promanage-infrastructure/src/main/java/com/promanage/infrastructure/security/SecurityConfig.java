@@ -2,6 +2,7 @@ package com.promanage.infrastructure.security;
 
 import com.promanage.infrastructure.filter.RateLimitFilter;
 import com.promanage.infrastructure.filter.SecurityHeadersFilter;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,6 +55,26 @@ public class SecurityConfig {
 
     @Value("${promanage.security.cors.allowed-origins}")
     private String[] allowedOrigins;
+
+    /**
+     * Fail-fast validation: CORS allowed-origins must not contain "*".
+     * <p>
+     * Combining {@code setAllowedOriginPatterns} with {@code allowCredentials(true)} and a
+     * wildcard origin violates the CORS specification (MDN) and is flagged by OWASP.
+     * Misconfiguration here would cause application startup to fail loudly rather than
+     * silently exposing a permissive CORS policy.
+     * </p>
+     */
+    @PostConstruct
+    public void validateCorsConfig() {
+        for (String origin : allowedOrigins) {
+            if ("*".equals(origin)) {
+                throw new IllegalStateException(
+                    "安全配置错误: CORS allowed-origins 不允许 '*'（配合 allowCredentials(true) 违反 CORS 规范）。"
+                    + "请在 application-*.yml 中配置精确域名。");
+            }
+        }
+    }
 
     /**
      * Public endpoints that don't require authentication

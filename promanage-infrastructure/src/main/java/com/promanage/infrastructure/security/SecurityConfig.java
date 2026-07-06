@@ -135,12 +135,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/projects/public/**").permitAll()
 
                         // Admin-only endpoints
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/system/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/v1/system/**").hasRole("SUPER_ADMIN")
 
                         // Manager and Admin can access certain endpoints
-                        .requestMatchers("/api/v1/projects/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/api/v1/workspaces/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/api/v1/projects/*/settings/**").hasAnyRole("SUPER_ADMIN", "ORGANIZATION_ADMIN", "PROJECT_ADMIN")
+                        .requestMatchers("/api/v1/workspaces/*/settings/**").hasAnyRole("SUPER_ADMIN", "ORGANIZATION_ADMIN", "PROJECT_ADMIN")
 
                         // All other requests require authentication
                         .anyRequest().authenticated()

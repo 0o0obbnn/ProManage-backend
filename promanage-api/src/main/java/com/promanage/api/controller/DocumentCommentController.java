@@ -38,7 +38,7 @@ public class DocumentCommentController {
 
     @GetMapping("/documents/{documentId}/comments")
     @Operation(summary = "获取文档评论", description = "获取文档评论列表（含批注建议）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<List<Map<String, Object>>> getDocumentComments(@PathVariable Long documentId) {
         log.info("获取文档评论请求, documentId={}", documentId);
         try {
@@ -90,7 +90,7 @@ public class DocumentCommentController {
     @PostMapping("/documents/{documentId}/comments")
     @Operation(summary = "新增文档评论或批注建议",
                description = "commentType=NORMAL 时为普通评论；commentType=SUGGESTION 时为批注建议，需同时提供 originalText、suggestedText")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> addDocumentComment(
             @PathVariable Long documentId,
             @RequestBody(required = false) Map<String, Object> payload) {
@@ -163,7 +163,7 @@ public class DocumentCommentController {
 
     @DeleteMapping("/documents/{documentId}/comments/{commentId}")
     @Operation(summary = "删除文档评论（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> deleteDocumentComment(@PathVariable Long documentId,
                                                              @PathVariable Long commentId) {
         Long userId = currentUserId();

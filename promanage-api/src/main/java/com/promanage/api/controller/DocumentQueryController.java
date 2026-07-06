@@ -65,7 +65,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/{documentId}")
     @Operation(summary = "获取文档详情", description = "根据文档ID获取文档详细信息")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public Result<DocumentDetailResponse> getDocument(@PathVariable Long documentId) {
         log.info("获取文档详情请求, documentId={}", documentId);
 
@@ -80,7 +80,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/stats")
     @Operation(summary = "获取文档统计信息", description = "获取系统或指定项目的文档统计数据")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public Result<Map<String, Object>> getDocumentStats(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档统计信息请求, projectId={}", projectId);
         Map<String, Object> stats = analyticsService.getDocumentStats(projectId);
@@ -89,7 +89,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/tags")
     @Operation(summary = "获取文档标签列表", description = "获取系统或指定项目的文档标签名称列表")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public Result<List<String>> getDocumentTags(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档标签列表请求, projectId={}", projectId);
         List<com.promanage.service.entity.Tag> tags = tagService.getTagsByProjectId(projectId);
@@ -102,7 +102,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/{documentId}/download-info")
     @Operation(summary = "获取文档下载信息", description = "返回文档下载地址和元数据")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:view') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<DocumentDownloadInfoResponse> getDownloadInfo(@PathVariable Long documentId) {
         Long currentUserId = currentUserId();
         DocumentDownloadInfo info = documentService.getDownloadInfo(documentId, currentUserId);
@@ -111,7 +111,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/{documentId}/download")
     @Operation(summary = "下载文档", description = "下载或跳转到文档文件地址")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:view') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public void downloadDocument(@PathVariable Long documentId, jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
         Long currentUserId = currentUserId();
         documentService.downloadDocument(documentId, currentUserId, response);
@@ -119,7 +119,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/folders")
     @Operation(summary = "获取文档文件夹列表", description = "获取文档的文件夹列表")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public Result<PageResult<DocumentFolderResponse>> getDocumentFolders(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) Long parentId,
@@ -157,7 +157,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/folders/tree")
     @Operation(summary = "获取文档文件夹树", description = "获取文档的文件夹组织结构树")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public Result<List<IDocumentFolderService.DocumentFolderTreeNode>> getDocumentFolderTree(
             @RequestParam(required = false) Long projectId) {
 
@@ -175,7 +175,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents")
     @Operation(summary = "获取所有文档列表", description = "获取当前用户可访问的所有文档列表，支持过滤和搜索")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listAllDocuments(@RequestParam(defaultValue = "1") Integer page,
                                                                                            @RequestParam(defaultValue = "20") Integer size,
                                                                                            @RequestParam(required = false) Long projectId,
@@ -228,7 +228,7 @@ public class DocumentQueryController {
 
     @GetMapping("/projects/{projectId}/documents")
     @Operation(summary = "获取项目文档列表", description = "获取指定项目下的文档列表")
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:view') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listDocumentsByProject(@PathVariable Long projectId,
                                                                                                  @RequestParam(defaultValue = "1") Integer page,
                                                                                                  @RequestParam(defaultValue = "20") Integer size,
@@ -278,7 +278,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/search")
     @Operation(summary = "高级搜索文档", description = "支持多种过滤条件的文档搜索")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> searchDocuments(@RequestParam(defaultValue = "1") Integer page,
                                                                                           @RequestParam(defaultValue = "20") Integer size,
                                                                                           @RequestParam(required = false) Long projectId,

@@ -54,7 +54,7 @@ public class SubTaskController {
     }
 
     @GetMapping("/tasks/{taskId}/subtasks")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取子任务列表")
     public Result<List<SubTaskResponse>> getSubTasks(@PathVariable Long taskId) {
         log.info("获取子任务列表, taskId={}", taskId);
@@ -66,7 +66,7 @@ public class SubTaskController {
     }
 
     @PostMapping("/tasks/{taskId}/subtasks")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "创建子任务")
     public Result<SubTaskResponse> createSubTask(
             @PathVariable Long taskId,
@@ -100,7 +100,7 @@ public class SubTaskController {
     }
 
     @PutMapping("/subtasks/{id}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新子任务")
     public Result<SubTaskResponse> updateSubTask(
             @PathVariable Long id,
@@ -134,7 +134,7 @@ public class SubTaskController {
     }
 
     @DeleteMapping("/subtasks/{id}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除子任务")
     public Result<Void> deleteSubTask(@PathVariable Long id) {
         log.info("删除子任务, id={}", id);
@@ -145,7 +145,7 @@ public class SubTaskController {
     }
 
     @PutMapping("/subtasks/{id}/toggle")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "切换子任务完成状态")
     public Result<SubTaskResponse> toggleSubTaskComplete(
             @PathVariable Long id,

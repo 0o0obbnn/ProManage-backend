@@ -65,7 +65,7 @@ public class TaskActionController {
     private final IPermissionService permissionService;
 
     @PostMapping("/sprints")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:create')")
     @Operation(summary = "创建迭代（兼容路径）")
     public Result<Map<String, Object>> createSprint(@RequestBody(required = false) Map<String, Object> payload) {
         Map<String, Object> sprint = new LinkedHashMap<>();
@@ -77,7 +77,7 @@ public class TaskActionController {
     }
 
     @PutMapping("/sprints/{sprintId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:update')")
     @Operation(summary = "更新迭代（兼容路径）")
     public Result<Map<String, Object>> updateSprint(
             @PathVariable Long sprintId,
@@ -90,7 +90,7 @@ public class TaskActionController {
     }
 
     @DeleteMapping("/sprints/{sprintId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:delete')")
     @Operation(summary = "删除迭代（兼容路径）")
     public Result<Map<String, Object>> deleteSprint(@PathVariable Long sprintId) {
         return Result.success(Map.of("success", true, "id", sprintId));
@@ -105,7 +105,7 @@ public class TaskActionController {
      */
     @PostMapping("/projects/{projectId}/tasks")
     @Idempotent
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:create') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
     @Operation(summary = "创建任务", description = "在项目中创建新任务")
     public Result<TaskDetailResponse> createTask(
             @PathVariable Long projectId,
@@ -150,7 +150,7 @@ public class TaskActionController {
      * @return 更新后的任务信息
      */
     @PutMapping("/tasks/{taskId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务", description = "更新任务信息")
     public Result<TaskDetailResponse> updateTask(
             @PathVariable Long taskId,
@@ -220,7 +220,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @DeleteMapping("/tasks/{taskId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务", description = "软删除任务")
     public Result<Void> deleteTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -242,7 +242,7 @@ public class TaskActionController {
      * @return 创建的评论信息
      */
     @PostMapping("/tasks/{taskId}/comments")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "添加任务评论", description = "为任务添加评论")
     public Result<TaskCommentResponse> addTaskComment(
             @PathVariable Long taskId,
@@ -271,7 +271,7 @@ public class TaskActionController {
     }
 
     @DeleteMapping("/tasks/{taskId}/comments/{commentId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务评论（兼容路径）", description = "兼容前端历史路径，删除指定任务评论")
     public Result<Map<String, Object>> deleteTaskComment(
             @PathVariable Long taskId,
@@ -289,7 +289,7 @@ public class TaskActionController {
     }
 
     @PostMapping("/tasks/{taskId}/attachments")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "上传任务附件（兼容路径）")
     public Result<Map<String, Object>> addTaskAttachment(
             @PathVariable Long taskId,
@@ -329,7 +329,7 @@ public class TaskActionController {
     }
 
     @DeleteMapping("/tasks/{taskId}/attachments/{attachmentId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务附件（兼容路径）")
     public Result<Map<String, Object>> deleteTaskAttachment(
             @PathVariable Long taskId,
@@ -342,7 +342,7 @@ public class TaskActionController {
     }
 
     @PostMapping("/tasks/{taskId}/copy")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:create') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "复制任务（兼容路径）")
     public Result<Map<String, Object>> copyTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -377,7 +377,7 @@ public class TaskActionController {
     }
 
     @PutMapping("/tasks/{taskId}/move")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "移动任务（兼容路径）")
     public Result<Map<String, Object>> moveTask(
             @PathVariable Long taskId,
@@ -418,7 +418,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PutMapping("/tasks/{taskId}/status")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务状态", description = "更新任务状态")
     public Result<Void> updateTaskStatus(
             @PathVariable Long taskId,
@@ -443,7 +443,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PutMapping("/tasks/{taskId}/assign")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "分配任务", description = "为任务分配执行人")
     public Result<Void> assignTask(
             @PathVariable Long taskId,
@@ -468,7 +468,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PutMapping("/tasks/{taskId}/progress")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务进度", description = "更新任务完成进度")
     public Result<Void> updateTaskProgress(
             @PathVariable Long taskId,
@@ -493,7 +493,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @PostMapping("/tasks/{taskId}/dependencies")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:create') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "添加任务依赖", description = "为任务添加前置任务依赖关系")
     public Result<Void> addTaskDependency(
             @PathVariable Long taskId,
@@ -518,7 +518,7 @@ public class TaskActionController {
      * @return 操作结果
      */
     @DeleteMapping("/tasks/{taskId}/dependencies/{dependencyTaskId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务依赖", description = "删除任务的前置任务依赖关系")
     public Result<Void> removeTaskDependency(
             @PathVariable Long taskId,
@@ -543,7 +543,7 @@ public class TaskActionController {
      */
     @PostMapping("/tasks/batch-update")
     @Idempotent
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:update') and isAuthenticated()")
     @Operation(summary = "批量更新任务", description = "批量更新任务的状态、优先级、指派人或标签")
     public Result<Integer> batchUpdateTasks(@Valid @RequestBody BatchUpdateTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -581,7 +581,7 @@ public class TaskActionController {
      */
     @PostMapping("/tasks/batch-delete")
     @Idempotent
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:delete') and isAuthenticated()")
     @Operation(summary = "批量删除任务", description = "批量软删除任务")
     public Result<Integer> batchDeleteTasks(@Valid @RequestBody BatchDeleteTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -612,7 +612,7 @@ public class TaskActionController {
      */
     @PostMapping("/tasks/batch-assign")
     @Idempotent
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:update') and isAuthenticated()")
     @Operation(summary = "批量分配任务", description = "批量为任务分配执行人")
     public Result<Integer> batchAssignTasks(@Valid @RequestBody BatchAssignTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()

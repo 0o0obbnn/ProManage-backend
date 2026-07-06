@@ -98,7 +98,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/task/{taskId}")
     @Operation(summary = "根据任务ID获取时间追踪记录", description = "获取指定任务的所有时间追踪记录")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     public Result<List<TaskTimeTrackingDTO>> getTimeTrackingByTaskId(
             @Parameter(description = "任务ID") @PathVariable Long taskId) {
 
@@ -380,7 +380,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/total-hours/task/{taskId}")
     @Operation(summary = "获取任务总工时", description = "获取指定任务的总工时")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     public Result<Double> getTotalHoursByTask(@Parameter(description = "任务ID") @PathVariable Long taskId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));
@@ -435,7 +435,7 @@ public class TaskTimeTrackingController {
      */
     @GetMapping("/total-hours/project/{projectId}")
     @Operation(summary = "获取项目总工时", description = "获取指定项目的总工时")
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN')")
     public Result<Double> getTotalHoursByProject(@Parameter(description = "项目ID") @PathVariable Long projectId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException("请先登录"));

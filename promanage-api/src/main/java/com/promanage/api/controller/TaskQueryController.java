@@ -69,7 +69,7 @@ public class TaskQueryController {
      * @return 列表
      */
     @GetMapping({"/projects/{projectId}/tasks", "/tasks"})
-    @PreAuthorize("(#pathProjectId == null && #queryProjectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #pathProjectId != null ? #pathProjectId : #queryProjectId) || hasRole('ADMIN')")
+    @PreAuthorize("(#pathProjectId == null && #queryProjectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #pathProjectId != null ? #pathProjectId : #queryProjectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取项目任务列表", description = "获取指定项目的任务列表")
     public Result<PageResult<TaskResponse>> getTasks(
             @PathVariable(value = "projectId", required = false) Long pathProjectId,
@@ -132,7 +132,7 @@ public class TaskQueryController {
     }
 
     @GetMapping("/tasks/stats")
-    @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('ADMIN')")
+    @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务统计（兼容路径）")
     public Result<Map<String, Object>> getTaskStats(
             @RequestParam(required = false) Long projectId,
@@ -178,7 +178,7 @@ public class TaskQueryController {
     }
 
     @GetMapping("/tasks/tags")
-    @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('ADMIN')")
+    @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务标签列表（兼容路径）")
     public Result<List<String>> getTaskTags(
             @RequestParam(required = false) Long projectId,
@@ -212,7 +212,7 @@ public class TaskQueryController {
      * @return 任务详情
      */
     @GetMapping("/tasks/{taskId}")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务详情", description = "获取任务的详细信息")
     public Result<TaskDetailResponse> getTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -240,7 +240,7 @@ public class TaskQueryController {
      * @return 评论列表
      */
     @GetMapping("/tasks/{taskId}/comments")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务评论", description = "获取任务的评论列表")
     public Result<PageResult<TaskCommentResponse>> getTaskComments(
             @PathVariable Long taskId,
@@ -270,7 +270,7 @@ public class TaskQueryController {
     }
 
     @GetMapping("/tasks/{taskId}/attachments")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务附件列表（兼容路径）")
     public Result<List<Map<String, Object>>> getTaskAttachments(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
@@ -324,7 +324,7 @@ public class TaskQueryController {
      * @return 依赖任务列表
      */
     @GetMapping("/tasks/{taskId}/dependencies")
-    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务依赖列表", description = "获取任务的所有前置任务（依赖关系）")
     public Result<List<TaskResponse>> getTaskDependencies(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()

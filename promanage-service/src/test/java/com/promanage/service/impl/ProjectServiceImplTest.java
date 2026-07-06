@@ -10,6 +10,7 @@ import com.promanage.service.IProjectActivityService;
 import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.ProjectMemberMapper;
+import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ChangeRequestMapper;
@@ -30,6 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,6 +51,8 @@ class ProjectServiceImplTest {
     private ProjectMapper projectMapper;
     @Mock
     private ProjectMemberMapper projectMemberMapper;
+    @Mock
+    private RoleMapper roleMapper;
     @Mock
     private IUserService userService;
     @Mock
@@ -176,13 +182,15 @@ class ProjectServiceImplTest {
         user.setUsername("jdoe");
         user.setRealName("John Doe");
         user.setEmail("john@example.com");
-        given(userService.getById(55L)).willReturn(user);
+        Map<Long, User> userMap = new HashMap<>();
+        userMap.put(55L, user);
+        given(userService.getByIds(any())).willReturn(userMap);
 
         Role role = new Role();
         role.setId(7L);
         role.setRoleName("Developer");
         role.setRoleCode("PROJECT_DEV");
-        given(roleService.getById(7L)).willReturn(role);
+        given(roleMapper.selectBatchIds(any())).willReturn(Collections.singletonList(role));
 
         PageResult<ProjectMemberDTO> result = projectService.listProjectMembers(projectId, requesterId, 1, 20, null);
 
@@ -229,7 +237,15 @@ class ProjectServiceImplTest {
         given(projectMapper.selectById(projectId)).willReturn(project);
         given(roleService.getById(roleId)).willReturn(role);
         given(projectMemberMapper.selectOne(any())).willReturn(member);
-        given(userService.getById(targetUserId)).willReturn(user);
+        // toMemberDto 单条查询走批量接口（updateProjectMemberRole 已将 member.roleId 更新为 roleId=9L）
+        Map<Long, User> userMap = new HashMap<>();
+        userMap.put(targetUserId, user);
+        given(userService.getByIds(any())).willReturn(userMap);
+        Role memberRole = new Role();
+        memberRole.setId(roleId);
+        memberRole.setRoleName("Tester");
+        memberRole.setRoleCode("PROJECT_TESTER");
+        given(roleMapper.selectBatchIds(any())).willReturn(Collections.singletonList(memberRole));
 
         ProjectMemberDTO result = projectService.updateProjectMemberRole(projectId, targetUserId, roleId, operatorId);
 

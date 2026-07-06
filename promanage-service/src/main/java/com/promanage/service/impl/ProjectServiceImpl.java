@@ -25,6 +25,7 @@ import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.ProjectMemberMapper;
+import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.IPermissionService;
 import com.promanage.service.IRoleService;
@@ -39,6 +40,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -60,6 +62,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     private final ProjectMapper projectMapper;
     private final ProjectMemberMapper projectMemberMapper;
+    private final RoleMapper roleMapper;
     private final IUserService userService;
     private final IRoleService roleService;
     private final IPermissionService permissionService;
@@ -152,7 +155,21 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
     }
 
+    /**
+     * 单条查询场景的 toMemberDto（不构成 N+1，直接查 user + role）。
+     * 列表场景请使用 {@link #toMemberDto(ProjectMember, Map, Map)} 配合批量预加载。
+     */
     private ProjectMemberDTO toMemberDto(ProjectMember member) {
+        Map<Long, User> userMap = member.getUserId() == null
+                ? Collections.emptyMap()
+                : userService.getByIds(Collections.singletonList(member.getUserId()));
+        Map<Long, Role> roleMap = member.getRoleId() == null
+                ? Collections.emptyMap()
+                : loadRolesByIds(Collections.singletonList(member.getRoleId()));
+        return toMemberDto(member, userMap, roleMap);
+    }
+
+    private ProjectMemberDTO toMemberDto(ProjectMember member, Map<Long, User> userMap, Map<Long, Role> roleMap) {
         ProjectMemberDTO dto = new ProjectMemberDTO();
         dto.setId(member.getId());
         dto.setProjectId(member.getProjectId());
@@ -160,19 +177,44 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         dto.setRoleId(member.getRoleId());
         dto.setJoinTime(member.getJoinTime());
         dto.setStatus(member.getStatus());
-        User user = userService.getById(member.getUserId());
-        if (user != null) {
-            dto.setUsername(user.getUsername());
-            dto.setRealName(user.getRealName());
-            dto.setEmail(user.getEmail());
-            dto.setAvatar(user.getAvatar());
+        if (member.getUserId() != null) {
+            User user = userMap.get(member.getUserId());
+            if (user != null) {
+                dto.setUsername(user.getUsername());
+                dto.setRealName(user.getRealName());
+                dto.setEmail(user.getEmail());
+                dto.setAvatar(user.getAvatar());
+            }
         }
-        Role role = roleService.getById(member.getRoleId());
-        if (role != null) {
-            dto.setRoleName(role.getRoleName());
-            dto.setRoleCode(role.getRoleCode());
+        if (member.getRoleId() != null) {
+            Role role = roleMap.get(member.getRoleId());
+            if (role != null) {
+                dto.setRoleName(role.getRoleName());
+                dto.setRoleCode(role.getRoleCode());
+            }
         }
         return dto;
+    }
+
+    /**
+     * 批量查询角色并返回 ID -> Role 映射。
+     * IRoleService 未提供批量查询，这里直接走 RoleMapper（继承 MyBatis-Plus BaseMapper）。
+     */
+    private Map<Long, Role> loadRolesByIds(List<Long> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> uniqueIds = roleIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (uniqueIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Role> roles = roleMapper.selectBatchIds(uniqueIds);
+        return roles.stream()
+                .filter(r -> r != null && !r.getDeleted())
+                .collect(Collectors.toMap(Role::getId, r -> r));
     }
 
     private void ensureOwnerMembership(Project project, Long operatorId) {
@@ -195,10 +237,21 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
     }
 
+    /**
+     * 单条查询场景的 enrich（不构成 N+1，直接查 owner）。
+     * 列表场景请使用 {@link #enrichDto(Project, Map)} 配合批量预加载。
+     */
     private ProjectDTO enrichDto(Project project) {
+        Map<Long, User> ownerMap = project.getOwnerId() == null
+                ? Collections.emptyMap()
+                : userService.getByIds(Collections.singletonList(project.getOwnerId()));
+        return enrichDto(project, ownerMap);
+    }
+
+    private ProjectDTO enrichDto(Project project, Map<Long, User> ownerMap) {
         ProjectDTO dto = projectDtoMapper.toDto(project);
         if (project.getOwnerId() != null) {
-            User owner = userService.getById(project.getOwnerId());
+            User owner = ownerMap.get(project.getOwnerId());
             if (owner != null) {
                 dto.setOwnerName(owner.getRealName());
             }
@@ -226,8 +279,20 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         wrapper.orderByDesc(Project::getUpdateTime);
 
         IPage<Project> pageResult = projectMapper.selectPage(new Page<>(currentPage, size), wrapper);
-        List<ProjectDTO> dtoList = pageResult.getRecords().stream()
-                .map(this::enrichDto)
+        List<Project> records = pageResult.getRecords();
+
+        // 批量预加载 owner，避免 N+1 查询
+        List<Long> ownerIds = records.stream()
+                .map(Project::getOwnerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, User> ownerMap = ownerIds.isEmpty()
+                ? Collections.emptyMap()
+                : userService.getByIds(ownerIds);
+
+        List<ProjectDTO> dtoList = records.stream()
+                .map(p -> enrichDto(p, ownerMap))
                 .collect(Collectors.toList());
         return PageResult.of(dtoList, pageResult.getTotal(), currentPage, size);
     }
@@ -380,8 +445,27 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         wrapper.orderByAsc(ProjectMember::getJoinTime);
 
         IPage<ProjectMember> memberPage = projectMemberMapper.selectPage(new Page<>(currentPage, size), wrapper);
-        List<ProjectMemberDTO> dtoList = memberPage.getRecords().stream()
-                .map(this::toMemberDto)
+        List<ProjectMember> records = memberPage.getRecords();
+
+        // 批量预加载 user + role，避免 N+1 查询
+        List<Long> userIds = records.stream()
+                .map(ProjectMember::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, User> userMap = userIds.isEmpty()
+                ? Collections.emptyMap()
+                : userService.getByIds(userIds);
+
+        List<Long> roleIds = records.stream()
+                .map(ProjectMember::getRoleId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, Role> roleMap = loadRolesByIds(roleIds);
+
+        List<ProjectMemberDTO> dtoList = records.stream()
+                .map(m -> toMemberDto(m, userMap, roleMap))
                 .collect(Collectors.toList());
         return PageResult.of(dtoList, memberPage.getTotal(), currentPage, size);
     }

@@ -58,7 +58,7 @@ public abstract class BaseEntity implements Serializable {
     @TableLogic
     @TableField(value = "deleted")
     @Schema(description = "逻辑删除标志", example = "false")
-    private Boolean deleted;
+    private Boolean deleted = false;
 
     /**
      * 删除人ID
@@ -133,14 +133,4 @@ public abstract class BaseEntity implements Serializable {
         this.updaterId = updatedBy;
     }
 
-    /**
-     * 兼容旧字段: deleted
-     */
-    public Boolean getDeleted() {
-        return deleted != null && deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
-    }
 }

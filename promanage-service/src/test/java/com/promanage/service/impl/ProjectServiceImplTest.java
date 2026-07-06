@@ -324,11 +324,11 @@ class ProjectServiceImplTest {
         verify(projectMapper).updateById(projectCaptor.capture());
         assertThat(projectCaptor.getValue().getStatus()).isEqualTo(3);
 
-        // 验证级联锁定：taskMapper.update 被调用，且 Task.status=4（已锁定）
+        // 验证级联锁定：taskMapper.update 被调用，且 Task.status=BLOCKED(5)（可恢复锁定）
         ArgumentCaptor<Task> taskCaptor = ArgumentCaptor.forClass(Task.class);
         verify(taskMapper).update(taskCaptor.capture(), any());
         Task locked = taskCaptor.getValue();
-        assertThat(locked.getStatus()).isEqualTo(4);
+        assertThat(locked.getStatus()).isEqualTo(com.promanage.common.enums.TaskStatus.BLOCKED.getCode()); // 5=BLOCKED
         assertThat(locked.getUpdaterId()).isEqualTo(operatorId);
         assertThat(locked.getUpdateTime()).isNotNull();
 

@@ -591,9 +591,9 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         project.setUpdaterId(actorId);
         project.setUpdateTime(LocalDateTime.now());
         projectMapper.updateById(project);
-        // B3: 级联锁定所有未完成任务（status=4 已锁定/已取消，排除已完成 status=3）
+        // B3: 级联锁定所有未完成任务（BLOCKED=5，可恢复；不用 CANCELLED=4 因为那是终态）
         Task lockUpdate = new Task();
-        lockUpdate.setStatus(4);
+        lockUpdate.setStatus(com.promanage.common.enums.TaskStatus.BLOCKED.getCode()); // 5=BLOCKED
         lockUpdate.setUpdaterId(actorId);
         lockUpdate.setUpdateTime(LocalDateTime.now());
         taskMapper.update(lockUpdate, new LambdaQueryWrapper<Task>()

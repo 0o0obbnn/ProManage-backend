@@ -49,7 +49,7 @@ public class DocumentVersionController {
     @GetMapping("/documents/{documentId}/versions")
     @Operation(summary = "获取文档版本历史", description = "获取文档的所有版本信息")
     @RequirePermission("document:view")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentVersionResponse>>> getDocumentVersions(
             @PathVariable Long documentId,
             @RequestParam(defaultValue = "1") Integer page,
@@ -184,7 +184,7 @@ public class DocumentVersionController {
     @GetMapping("/documents/{documentId}/versions/diff")
     @Operation(summary = "比较文档版本差异", description = "比较两个文档版本的内容差异，返回逐行变更明细和汇总统计")
     @RequirePermission("document:view")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<VersionDiffResponse> diffVersions(@PathVariable Long documentId,
                                                      @RequestParam("from") String fromVersion,
                                                      @RequestParam("to") String toVersion) {

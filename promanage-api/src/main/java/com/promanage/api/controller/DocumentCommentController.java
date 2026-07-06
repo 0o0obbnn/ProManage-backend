@@ -124,7 +124,7 @@ public class DocumentCommentController {
     @PostMapping("/comments/{commentId}/accept")
     @Operation(summary = "采纳批注建议",
                description = "将文档中 originalText 自动替换为 suggestedText，并自动创建新版本记录")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:update')")
     public Result<Map<String, Object>> acceptAnnotation(@PathVariable Long commentId) {
         Long currentUserId = currentUserId();
         // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）
@@ -144,7 +144,7 @@ public class DocumentCommentController {
     @PostMapping("/comments/{commentId}/undo-accept")
     @Operation(summary = "撤销批注采纳",
                description = "将已采纳的批注回滚，文档内容还原，并将批注状态重置为 PENDING")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:update')")
     public Result<Map<String, Object>> undoAcceptAnnotation(@PathVariable Long commentId) {
         Long currentUserId = currentUserId();
         // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）

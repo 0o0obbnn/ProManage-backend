@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.stream.Collectors;
 
 /**
  * JWT Token Provider
@@ -159,22 +158,23 @@ public class JwtTokenProvider {
     /**
      * Generate JWT token with username and authentication details
      *
+     * <p>NOTE: authorities are NOT embedded in the JWT. The {@link JwtAuthenticationFilter}
+     * reloads authorities from the database on every request via {@code loadUserByUsername}.
+     * This ensures permission changes take effect immediately without token re-issuance,
+     * at the cost of one DB query per request (mitigated by {@code @Cacheable} on
+     * PermissionServiceImpl). Embedding authorities in the JWT would create a stale-permission
+     * window between permission changes and token expiration.</p>
+     *
      * @param username Username
-     * @param authentication Authentication object containing authorities
+     * @param authentication Authentication object (authorities intentionally ignored)
      * @return JWT token string
      */
     public String generateToken(String username, Authentication authentication) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
-        // Extract authorities (roles/permissions)
-        String authorities = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.joining(","));
-
         return Jwts.builder()
                 .subject(username)
-                .claim(CLAIM_KEY_AUTHORITIES, authorities)
                 .issuer(jwtIssuer)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -197,9 +197,13 @@ public class JwtTokenProvider {
     /**
      * Generate JWT token with username, user ID, and organization ID
      *
+     * <p>NOTE: authorities parameter is accepted for backward compatibility but
+     * intentionally NOT embedded in the token. See {@link #generateToken(String, Authentication)}
+     * for rationale.</p>
+     *
      * @param username Username
      * @param userId User ID
-     * @param authorities User authorities/roles
+     * @param authorities User authorities/roles (ignored — reloaded from DB per request)
      * @param organizationId Organization ID (for multi-tenancy)
      * @return JWT token string
      */
@@ -210,7 +214,6 @@ public class JwtTokenProvider {
         JwtBuilder builder = Jwts.builder()
                 .subject(username)
                 .claim(CLAIM_KEY_USER_ID, userId)
-                .claim(CLAIM_KEY_AUTHORITIES, authorities)
                 .issuer(jwtIssuer)
                 .issuedAt(now)
                 .expiration(expiryDate);
@@ -307,9 +310,13 @@ public class JwtTokenProvider {
     /**
      * Extract authorities from JWT token
      *
+     * @deprecated Authorities are no longer embedded in the JWT token.
+     *             This method always returns null for newly issued tokens.
+     *             Use {@code UserDetailsService.loadUserByUsername()} to get current authorities.
      * @param token JWT token
-     * @return Comma-separated authorities string
+     * @return Comma-separated authorities string (null for new tokens)
      */
+    @Deprecated
     public String getAuthoritiesFromToken(String token) {
         try {
             Claims claims = getClaimsFromToken(token);

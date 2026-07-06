@@ -49,7 +49,7 @@ public class DocumentRelationController {
 
     @GetMapping("/documents/{documentId}/relations")
     @Operation(summary = "获取文档关联", description = "返回文档的显式关联关系和基于标签的推荐关联")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<List<DocumentRelationResponse>> listRelations(@PathVariable Long documentId,
                                                                 @RequestParam(name = "limit", defaultValue = "10") Integer limit) {
         Long currentUserId = currentUserId();
@@ -117,7 +117,7 @@ public class DocumentRelationController {
 
     @PostMapping("/documents/{documentId}/relations")
     @Operation(summary = "创建文档关联", description = "创建并持久化文档之间的显式关联关系")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentRelationResponse>> createRelation(@PathVariable Long documentId,
                                                                            @Valid @RequestBody CreateDocumentRelationRequest request) {
         Long currentUserId = currentUserId();
@@ -154,7 +154,7 @@ public class DocumentRelationController {
 
     @DeleteMapping("/documents/{documentId}/relations/{relationId}")
     @Operation(summary = "删除文档关联", description = "删除指定的文档关联关系")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<Void>> deleteRelation(@PathVariable Long documentId,
                                                         @PathVariable Long relationId) {
         Long currentUserId = currentUserId();

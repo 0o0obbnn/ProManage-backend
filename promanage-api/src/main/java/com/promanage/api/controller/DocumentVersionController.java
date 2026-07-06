@@ -144,7 +144,7 @@ public class DocumentVersionController {
 
     @PostMapping("/documents/{documentId}/versions/{version}/restore")
     @Operation(summary = "恢复文档版本", description = "将文档恢复到指定版本")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentDetailResponse>> restoreDocumentVersion(@PathVariable Long documentId,
                                                                                 @PathVariable String version) {
         Long currentUserId = currentUserId();
@@ -155,7 +155,7 @@ public class DocumentVersionController {
 
     @PostMapping("/documents/{documentId}/versions/{versionId}/rollback")
     @Operation(summary = "回滚文档版本 (兼容接口)", description = "回滚文档到指定版本，支持数据库 ID 或版本号")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentDetailResponse>> rollbackDocumentVersion(
             @PathVariable Long documentId,
             @PathVariable String versionId) {

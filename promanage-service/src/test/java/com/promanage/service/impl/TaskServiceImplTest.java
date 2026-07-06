@@ -424,4 +424,111 @@ class TaskServiceImplTest {
         // Then
         verify(taskCheckItemMapper, times(1)).deleteById(1L);
     }
+
+    // ============ B4: 子任务关闭拦截 ============
+
+    /**
+     * 辅助：构造一个存在且有权限的任务（reporterId=1L, status=TODO）
+     */
+    private Task buildAccessibleTask(Long id) {
+        Task t = new Task();
+        t.setId(id);
+        t.setDeleted(false);
+        t.setReporterId(1L);
+        t.setAssigneeId(1L);
+        t.setStatus(0); // TODO
+        return t;
+    }
+
+    @Test
+    void shouldBlockCloseMainTask_whenSubtasksOpen() {
+        // Given: 主任务 + 一个未完成子任务（status=IN_PROGRESS=1）
+        Task main = buildAccessibleTask(1L);
+        Task sub1 = new Task();
+        sub1.setId(2L);
+        sub1.setStatus(1); // 未完成
+        Task sub2 = new Task();
+        sub2.setId(3L);
+        sub2.setStatus(3); // 已完成
+
+        when(taskMapper.selectById(1L)).thenReturn(main);
+        when(taskMapper.selectList(any())).thenReturn(java.util.Arrays.asList(sub1, sub2));
+
+        // When & Then: 关闭主任务(status=3) 应抛 BusinessException
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> taskService.updateTaskStatus(1L, 3, 1L));
+        assertTrue(ex.getMessage().contains("未完成的子任务"));
+        // 不应执行更新
+        verify(taskMapper, never()).updateById((Task) any());
+    }
+
+    @Test
+    void shouldAllowCloseMainTask_whenAllSubtasksDone() {
+        // Given: 主任务 + 所有子任务已完成
+        Task main = buildAccessibleTask(1L);
+        Task sub1 = new Task();
+        sub1.setId(2L);
+        sub1.setStatus(3); // 已完成
+
+        when(taskMapper.selectById(1L)).thenReturn(main);
+        when(taskMapper.selectList(any())).thenReturn(java.util.Arrays.asList(sub1));
+        when(taskMapper.updateById((Task) any())).thenReturn(1);
+
+        // When: 正常关闭
+        taskService.updateTaskStatus(1L, 3, 1L);
+
+        // Then: 更新被执行
+        verify(taskMapper, times(1)).updateById((Task) any());
+    }
+
+    // ============ B5: 前置依赖阻塞 ============
+
+    @Test
+    void shouldBlockInProgress_whenDependencyIncomplete() {
+        // Given: 主任务(TODO) 依赖一个未完成的前置任务
+        Task main = buildAccessibleTask(1L);
+        Task dep = new Task();
+        dep.setId(2L);
+        dep.setStatus(1); // 前置依赖未完成
+
+        TaskDependency depRel = new TaskDependency();
+        depRel.setPrerequisiteTaskId(2L);
+        depRel.setDependentTaskId(1L);
+
+        when(taskMapper.selectById(1L)).thenReturn(main);
+        when(taskMapper.selectList(any())).thenReturn(java.util.Collections.emptyList()); // 无子任务
+        when(taskDependencyMapper.selectList(any())).thenReturn(java.util.Arrays.asList(depRel));
+        when(taskMapper.selectById(2L)).thenReturn(dep);
+
+        // When & Then: 转 IN_PROGRESS(1) 应被拦截
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> taskService.updateTaskStatus(1L, 1, 1L));
+        assertTrue(ex.getMessage().contains("未完成的前置依赖任务"));
+        verify(taskMapper, never()).updateById((Task) any());
+    }
+
+    @Test
+    void shouldAllowInProgress_whenAllDependenciesComplete() {
+        // Given: 主任务(TODO)，依赖的前置任务全部已完成
+        Task main = buildAccessibleTask(1L);
+        Task dep = new Task();
+        dep.setId(2L);
+        dep.setStatus(3); // 前置依赖已完成
+
+        TaskDependency depRel = new TaskDependency();
+        depRel.setPrerequisiteTaskId(2L);
+        depRel.setDependentTaskId(1L);
+
+        when(taskMapper.selectById(1L)).thenReturn(main);
+        when(taskMapper.selectList(any())).thenReturn(java.util.Collections.emptyList()); // 无子任务
+        when(taskDependencyMapper.selectList(any())).thenReturn(java.util.Arrays.asList(depRel));
+        when(taskMapper.selectById(2L)).thenReturn(dep);
+        when(taskMapper.updateById((Task) any())).thenReturn(1);
+
+        // When: 转 IN_PROGRESS(1) 正常执行
+        taskService.updateTaskStatus(1L, 1, 1L);
+
+        // Then
+        verify(taskMapper, times(1)).updateById((Task) any());
+    }
 }

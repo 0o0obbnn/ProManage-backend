@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.common.result.PageResult;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectMember;
@@ -14,6 +15,7 @@ import com.promanage.service.entity.TaskCheckItem;
 import com.promanage.service.entity.TaskComment;
 import com.promanage.service.entity.TaskDependency;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.TaskStatus;
 import com.promanage.service.entity.Document;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.ProjectMemberMapper;
@@ -226,6 +228,37 @@ public class TaskServiceImpl implements ITaskService {
 
         Task existingTask = taskMapper.selectById(taskId);
         validateStatusTransition(existingTask.getStatus(), status);
+
+        // B4: 关闭主任务（DONE）前检查子任务是否全部完成（DDD 聚合根不变量）
+        if (TaskStatus.DONE.getCode().equals(status)) {
+            List<Task> subtasks = listSubtasks(taskId);
+            List<Task> openSubtasks = subtasks.stream()
+                    .filter(s -> !TaskStatus.DONE.getCode().equals(s.getStatus()))
+                    .collect(java.util.stream.Collectors.toList());
+            if (!openSubtasks.isEmpty()) {
+                throw new BusinessException(ResultCode.OPERATION_FAILED,
+                        "存在 " + openSubtasks.size() + " 个未完成的子任务，无法关闭主任务");
+            }
+        }
+
+        // B5: 转 IN_PROGRESS 前检查前置依赖任务是否全部完成（DDD 聚合根不变量）
+        if (TaskStatus.IN_PROGRESS.getCode().equals(status)
+                && !TaskStatus.IN_PROGRESS.getCode().equals(existingTask.getStatus())) {
+            List<TaskDependency> deps = taskDependencyMapper.selectList(
+                    new LambdaQueryWrapper<TaskDependency>()
+                            .eq(TaskDependency::getDependentTaskId, taskId));
+            List<Long> blockedBy = deps.stream()
+                    .map(TaskDependency::getPrerequisiteTaskId)
+                    .filter(depId -> {
+                        Task dep = taskMapper.selectById(depId);
+                        return dep != null && !TaskStatus.DONE.getCode().equals(dep.getStatus());
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+            if (!blockedBy.isEmpty()) {
+                throw new BusinessException(ResultCode.OPERATION_FAILED,
+                        "存在 " + blockedBy.size() + " 个未完成的前置依赖任务，无法开始");
+            }
+        }
 
         Task task = new Task();
         task.setId(taskId);

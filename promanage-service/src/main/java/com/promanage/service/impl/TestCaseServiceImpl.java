@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.service.IBugService;
 import com.promanage.service.entity.TestCase;
 import com.promanage.service.entity.TestExecution;
 import com.promanage.service.mapper.TestCaseMapper;
@@ -48,6 +49,8 @@ public class TestCaseServiceImpl implements ITestCaseService {
     private final IProjectService projectService;
     private final ObjectMapper objectMapper;
     private final TestCaseImportExportHelper importExportHelper;
+    // B9: 测试 FAIL 自动建 Bug（循环依赖时 Spring 会自动用 @Lazy，此处无需手动注解）
+    private final IBugService bugService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -199,8 +202,8 @@ public class TestCaseServiceImpl implements ITestCaseService {
                                 String[] attachments, Long executorId) {
         log.info("Executing test case: {} by user: {}", testCaseId, executorId);
 
-        // Validate test case exists
-        getTestCaseById(testCaseId);
+        // Validate test case exists（同时保留引用，供 B9 自动建 Bug 取 projectId）
+        TestCase tc = getTestCaseById(testCaseId);
 
         // Map result string to integer
         Integer resultCode = mapResultStringToCode(result);
@@ -255,6 +258,20 @@ public class TestCaseServiceImpl implements ITestCaseService {
         }
 
         testCaseMapper.updateById(updateCase);
+
+        // B9: 测试 FAIL 自动创建 Bug（失败不阻断用例执行主流程）
+        if (resultCode == RESULT_FAIL) {
+            try {
+                bugService.createBugFromTestFailure(
+                        testCaseId,
+                        execution.getId(),
+                        failureReason,
+                        executorId,
+                        tc.getProjectId());
+            } catch (Exception e) {
+                log.error("B9: 测试失败自动创建Bug异常, testCaseId={}", testCaseId, e);
+            }
+        }
 
         log.info("Test case {} executed successfully with result: {}", testCaseId, result);
     }

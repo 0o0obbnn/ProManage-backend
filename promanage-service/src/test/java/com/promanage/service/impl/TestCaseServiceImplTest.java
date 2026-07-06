@@ -11,6 +11,7 @@ import com.promanage.service.mapper.TestCaseMapper;
 import com.promanage.service.mapper.TestExecutionMapper;
 import com.promanage.service.IProjectService;
 import com.promanage.service.ITestCaseService;
+import com.promanage.service.IBugService;
 import com.promanage.service.impl.TestCaseImportExportHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +53,9 @@ class TestCaseServiceImplTest {
 
     @Mock
     private TestCaseImportExportHelper importExportHelper;
+
+    @Mock
+    private IBugService bugService;
 
     @InjectMocks
     private TestCaseServiceImpl testCaseService;
@@ -260,9 +265,12 @@ class TestCaseServiceImplTest {
 
         // then
         verify(testExecutionMapper).insert((TestExecution) any());
-        verify(testCaseMapper).updateById(argThat((TestCase tc) -> 
+        verify(testCaseMapper).updateById(argThat((TestCase tc) ->
             tc.getStatus() == 4 && tc.getFailureReason() != null
         ));
+        // B9: 测试 FAIL 应自动触发创建 Bug（传 testCaseId/projectId；executionId 在单测中未被 MyBatis 回填）
+        verify(bugService).createBugFromTestFailure(eq(TEST_CASE_ID), any(),
+                eq("按钮点击无响应"), eq(USER_ID), eq(PROJECT_ID));
     }
 
     @Test

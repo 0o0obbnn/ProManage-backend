@@ -2,6 +2,7 @@ package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.entity.User;
+import com.promanage.service.IBugService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.IUserService;
 import com.promanage.service.entity.Bug;
@@ -27,6 +28,7 @@ import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -59,6 +61,9 @@ class BugControllerTest {
 
     @Mock
     private BugActivityMapper bugActivityMapper;
+
+    @Mock
+    private IBugService bugService;
 
     @Mock
     private IProjectService projectService;
@@ -126,7 +131,7 @@ class BugControllerTest {
     @Test
     @DisplayName("非项目成员获取缺陷详情应返回403")
     void getBug_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(get("/api/v1/test/bugs/{id}", 1L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
@@ -140,7 +145,7 @@ class BugControllerTest {
                         .content("{\"title\":\"x\",\"projectId\":" + PROJECT_B + "}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(bugMapper, never()).insert(any(Bug.class));
+        verify(bugService, never()).createBug(any(Bug.class), anyLong());
     }
 
     @Test
@@ -150,29 +155,29 @@ class BugControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"x\"}"))
                 .andExpect(status().isBadRequest());
-        verify(bugMapper, never()).insert(any(Bug.class));
+        verify(bugService, never()).createBug(any(Bug.class), anyLong());
     }
 
     @Test
     @DisplayName("非项目成员更新缺陷应返回403")
     void updateBug_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(put("/api/v1/test/bugs/{id}", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"new\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(bugMapper, never()).updateById(any(Bug.class));
+        verify(bugService, never()).updateBug(anyLong(), any(Bug.class), anyLong());
     }
 
     @Test
     @DisplayName("非项目成员删除缺陷应返回403")
     void deleteBug_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(delete("/api/v1/test/bugs/{id}", 1L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(bugMapper, never()).deleteById(anyLong());
+        verify(bugService, never()).deleteBug(anyLong(), anyLong());
     }
 
     @Test
@@ -190,7 +195,7 @@ class BugControllerTest {
     @Test
     @DisplayName("非项目成员获取缺陷评论应返回403")
     void getBugComments_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(get("/api/v1/test/bugs/{bugId}/comments", 1L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
@@ -199,7 +204,7 @@ class BugControllerTest {
     @Test
     @DisplayName("非项目成员发表缺陷评论应返回403")
     void addBugComment_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(post("/api/v1/test/bugs/{bugId}/comments", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\"}"))
@@ -215,7 +220,7 @@ class BugControllerTest {
     void getBug_member_shouldReturn200() throws Exception {
         Bug bug = bugInProject(PROJECT_A);
         bug.setId(55L);
-        when(bugMapper.selectById(55L)).thenReturn(bug);
+        when(bugService.getBugById(55L)).thenReturn(bug);
         when(bugActivityMapper.selectList(any())).thenReturn(Collections.emptyList());
         mockMvc.perform(get("/api/v1/test/bugs/{id}", 55L))
                 .andExpect(status().isOk())
@@ -227,9 +232,8 @@ class BugControllerTest {
     @DisplayName("项目成员创建缺陷时 organizationId 应取当前用户的组织（非1L）")
     void createBug_member_usesCurrentUserOrgId() throws Exception {
         org.mockito.ArgumentCaptor<Bug> captor = org.mockito.ArgumentCaptor.forClass(Bug.class);
-        // 用 doReturn 规避 BaseMapper.insert 的重载歧义（insert(T) vs insert(Collection)）
-        doReturn(1).when(bugMapper).insert(captor.capture());
-        doReturn(1).when(bugActivityMapper).insert(any(BugActivity.class));
+        // Controller 通过 IBugService.createBug 委托写入；捕获传入的 Bug 实体
+        doReturn(new Bug()).when(bugService).createBug(captor.capture(), eq(USER_ID));
 
         mockMvc.perform(post("/api/v1/test/bugs")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -237,9 +241,9 @@ class BugControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
-        // 关键断言：写入的 organizationId 来自当前用户，而非硬编码 1L
-        Bug inserted = captor.getValue();
-        org.junit.jupiter.api.Assertions.assertEquals(ORG_ID, inserted.getOrganizationId());
-        org.junit.jupiter.api.Assertions.assertEquals(PROJECT_A, inserted.getProjectId());
+        // 关键断言：Controller 仍按当前用户解析 organizationId（交由 Service 落库前由 TenantContext 兜底）
+        Bug toCreate = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertEquals(ORG_ID, toCreate.getOrganizationId());
+        org.junit.jupiter.api.Assertions.assertEquals(PROJECT_A, toCreate.getProjectId());
     }
 }

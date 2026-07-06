@@ -8,10 +8,12 @@ import com.promanage.common.enums.BugStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.service.IBugService;
 import com.promanage.service.IProjectService;
 import com.promanage.service.IUserService;
 import com.promanage.service.entity.Bug;
 import com.promanage.service.entity.BugActivity;
+// TODO: 评论/批量删除仍直接访问 Mapper，待后续迁移到 BugService（保留过渡）
 import com.promanage.service.mapper.BugActivityMapper;
 import com.promanage.service.mapper.BugMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,6 +55,8 @@ import java.util.stream.Collectors;
 @Tag(name = "缺陷管理", description = "缺陷管理接口")
 public class BugController {
 
+    private final IBugService bugService;
+    // TODO: 迁移到 BugService —— 评论子资源查询/批量删除仍直接使用 Mapper（过渡保留）
     private final BugMapper bugMapper;
     private final BugActivityMapper bugActivityMapper;
     private final IProjectService projectService;
@@ -200,7 +204,7 @@ public class BugController {
     @Operation(summary = "获取缺陷详情")
     public Result<BugCompat> getBug(@PathVariable Long id) {
         log.info("获取缺陷详情: id={}", id);
-        Bug bug = bugMapper.selectById(id);
+        Bug bug = bugService.getBugById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
@@ -240,19 +244,15 @@ public class BugController {
         }
         bug.setOrganizationId(orgId);
 
-        bugMapper.insert(bug);
+        bugService.createBug(bug, currentUserId);
 
-        // 记录初始状态变更（OPEN）
+        // 兼容前端契约：返回时补一条虚拟的创建活动用于状态历史展示
         BugActivity created = new BugActivity();
         created.setBugId(bug.getId());
         created.setAction("STATUS_CHANGE");
         created.setToValue(BugStatus.OPEN.getApiValue());
         created.setComment("创建缺陷");
         created.setActorId(currentUserId);
-        created.setOrganizationId(orgId);
-        created.setCreatedAt(LocalDateTime.now());
-        bugActivityMapper.insert(created);
-
         return Result.success(toCompat(bug, List.of(created)));
     }
 
@@ -261,25 +261,26 @@ public class BugController {
     @Operation(summary = "更新缺陷")
     public Result<BugCompat> updateBug(@PathVariable Long id, @RequestBody BugCompat request) {
         log.info("更新缺陷: id={}", id);
-        Bug bug = bugMapper.selectById(id);
-        if (bug == null) {
+        Bug existing = bugService.getBugById(id);
+        if (existing == null) {
             throw new BusinessException("缺陷不存在");
         }
-        assertProjectMember(bug.getProjectId(), currentUserId());
+        assertProjectMember(existing.getProjectId(), currentUserId());
 
-        if (request.getTitle() != null) bug.setTitle(request.getTitle());
-        if (request.getDescription() != null) bug.setDescription(request.getDescription());
-        if (request.getSeverity() != null) bug.setSeverity(toSeverityCode(request.getSeverity()));
-        if (request.getPriority() != null) bug.setPriority(toPriorityCode(request.getPriority()));
-        if (request.getStepsToReproduce() != null) bug.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
-        if (request.getExpectedBehavior() != null) bug.setExpectedResult(request.getExpectedBehavior());
-        if (request.getActualBehavior() != null) bug.setActualResult(request.getActualBehavior());
+        Bug update = new Bug();
+        if (request.getTitle() != null) update.setTitle(request.getTitle());
+        if (request.getDescription() != null) update.setDescription(request.getDescription());
+        if (request.getSeverity() != null) update.setSeverity(toSeverityCode(request.getSeverity()));
+        if (request.getPriority() != null) update.setPriority(toPriorityCode(request.getPriority()));
+        if (request.getStepsToReproduce() != null) update.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
+        if (request.getExpectedBehavior() != null) update.setExpectedResult(request.getExpectedBehavior());
+        if (request.getActualBehavior() != null) update.setActualResult(request.getActualBehavior());
         if (request.getAssignee() != null && request.getAssignee().getId() != null) {
-            bug.setAssigneeId(request.getAssignee().getId());
+            update.setAssigneeId(request.getAssignee().getId());
         }
 
-        bugMapper.updateById(bug);
-        return Result.success(toCompat(bug));
+        Bug updated = bugService.updateBug(id, update, currentUserId());
+        return Result.success(toCompat(updated));
     }
 
     @PutMapping("/{id}/status")
@@ -289,34 +290,15 @@ public class BugController {
         log.info("更改缺陷状态: id={}, targetStatus={}", id, request.getStatus());
         Long currentUserId = currentUserId();
 
-        Bug bug = bugMapper.selectById(id);
-        if (bug == null) {
+        Bug existing = bugService.getBugById(id);
+        if (existing == null) {
             throw new BusinessException("缺陷不存在");
         }
-        assertProjectMember(bug.getProjectId(), currentUserId);
+        assertProjectMember(existing.getProjectId(), currentUserId);
 
-        // 状态机校验：非法转移抛 BusinessException
-        BugStatus current = BugStatus.fromCode(bug.getStatus());
-        if (current == null) {
-            throw new BusinessException("当前缺陷状态异常: " + bug.getStatus());
-        }
-        BugStatus target = BugStatus.fromApiValue(request.getStatus());
-        current.requireTransitionTo(target); // throws on illegal transition
-
-        bug.setStatus(target.getCode());
-        bugMapper.updateById(bug);
-
-        // 记录状态变更历史
-        BugActivity change = new BugActivity();
-        change.setBugId(bug.getId());
-        change.setAction("STATUS_CHANGE");
-        change.setFromValue(current.getApiValue());
-        change.setToValue(target.getApiValue());
-        change.setComment(request.getComment() != null ? request.getComment() : "修改状态");
-        change.setActorId(currentUserId);
-        change.setOrganizationId(currentOrgId(currentUserId));
-        change.setCreatedAt(LocalDateTime.now());
-        bugActivityMapper.insert(change);
+        // 状态转换 + 状态机校验 + 活动记录统一由 Service 处理（非法转移抛 BusinessException）
+        Integer targetCode = toStatusCode(request.getStatus());
+        Bug bug = bugService.updateBugStatus(id, targetCode, currentUserId);
 
         return Result.success(toCompat(bug, listActivities(bug.getId())));
     }
@@ -326,12 +308,12 @@ public class BugController {
     @Operation(summary = "删除缺陷")
     public Result<Void> deleteBug(@PathVariable Long id) {
         log.info("删除缺陷: id={}", id);
-        Bug bug = bugMapper.selectById(id);
+        Bug bug = bugService.getBugById(id);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }
         assertProjectMember(bug.getProjectId(), currentUserId());
-        bugMapper.deleteById(id);
+        bugService.deleteBug(id, currentUserId());
         return Result.success();
     }
 
@@ -429,7 +411,7 @@ public class BugController {
      * 加载缺陷，不存在则抛 BusinessException。
      */
     private Bug requireBug(Long bugId) {
-        Bug bug = bugMapper.selectById(bugId);
+        Bug bug = bugService.getBugById(bugId);
         if (bug == null) {
             throw new BusinessException("缺陷不存在");
         }

@@ -36,6 +36,11 @@ public class AuthServiceImpl implements IAuthService {
     private final PasswordEncoder passwordEncoder;
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
+    // B1: 账号锁定相关常量（NIST SP 800-63B + OWASP）
+    private static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
+    private static final String LOGIN_LOCK_PREFIX = "auth:login:lock:";
+    private static final int MAX_LOGIN_ATTEMPTS = 5;
+    private static final int LOCK_DURATION_MINUTES = 30;
     private final IEmailService emailService;
 
     public AuthServiceImpl(IUserService userService,
@@ -58,18 +63,29 @@ public class AuthServiceImpl implements IAuthService {
 
     @Override
     public User authenticate(String email, String password) {
+        // B1: 检查账号是否被锁定（NIST SP 800-63B 账号级锁定）
+        if (isRedisAvailable()) {
+            String lockKey = LOGIN_LOCK_PREFIX + email;
+            if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
+                log.warn("账号已锁定, email={}", email);
+                throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
+            }
+        }
+
         log.info("用户认证, email={}", email);
 
         // 按邮箱查询用户
         User user = userService.getByEmail(email);
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, email={}", email);
+            recordLoginFailure(email);
             throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
         }
 
         // 验证密码
         if (!passwordEncoder.matches(password, user.getPassword())) {
             log.warn("密码错误, email={}", email);
+            recordLoginFailure(email);
             throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
         }
 
@@ -83,8 +99,39 @@ public class AuthServiceImpl implements IAuthService {
             throw new BusinessException(ResultCode.FORBIDDEN, message);
         }
 
+        // B1: 认证成功，重置失败计数器（NIST 800-63B: 成功后清除失败记录）
+        if (isRedisAvailable()) {
+            try {
+                redisTemplate.delete(LOGIN_FAIL_PREFIX + email);
+            } catch (Exception e) {
+                log.warn("Redis重置失败计数异常: {}", e.getMessage());
+            }
+        }
+
         log.info("用户认证成功, email={}, userId={}", email, user.getId());
         return user;
+    }
+
+    /**
+     * B1: 记录登录失败次数，达到阈值时锁定账号。
+     */
+    private void recordLoginFailure(String email) {
+        if (!isRedisAvailable()) return;
+        try {
+            String failKey = LOGIN_FAIL_PREFIX + email;
+            Long failCount = redisTemplate.opsForValue().increment(failKey);
+            if (failCount != null) {
+                redisTemplate.expire(failKey, LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                if (failCount >= MAX_LOGIN_ATTEMPTS) {
+                    String lockKey = LOGIN_LOCK_PREFIX + email;
+                    redisTemplate.opsForValue().set(lockKey, "1",
+                            LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                    log.warn("账号已锁定 {} 分钟, email={}", LOCK_DURATION_MINUTES, email);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Redis记录登录失败异常, 降级跳过: {}", e.getMessage());
+        }
     }
 
     @Override

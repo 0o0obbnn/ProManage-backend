@@ -207,6 +207,88 @@ class AuthServiceImplTest {
                 .hasMessageContaining("验证码无效或已过期");
     }
 
+    // ==================== B1: Account lockout (NIST SP 800-63B) ====================
+
+    @Test
+    @DisplayName("B1: after 5 consecutive failures the account is locked even with correct password")
+    void shouldLockAccountAfterFiveFailures() {
+        String email = "locktest@example.com";
+        String wrongPassword = "WrongPwd123";
+        String correctPassword = "CorrectPwd123";
+        String failKey = "auth:login:fail:" + email;
+        String lockKey = "auth:login:lock:" + email;
+
+        // user exists, password does NOT match (simulating wrong password attempts)
+        when(userService.getByEmail(email)).thenReturn(testUser);
+        when(passwordEncoder.matches(wrongPassword, testUser.getPassword())).thenReturn(false);
+
+        // stub Redis operations: increment fail counter, set TTL, and create lock key at 5th attempt
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        // first 4 attempts: count < 5, no lock set
+        when(valueOperations.increment(failKey)).thenReturn(1L, 2L, 3L, 4L, 5L);
+
+        // trigger 5 failed authentications
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> authService.authenticate(email, wrongPassword))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("邮箱或密码错误");
+        }
+
+        // verify lock key was set on the 5th attempt
+        verify(valueOperations).set(eq(lockKey), eq("1"), eq(30L), eq(java.util.concurrent.TimeUnit.MINUTES));
+
+        // 6th attempt: lock key now exists → blocked BEFORE password is checked.
+        // hasKey returns true, so authenticate() throws immediately.
+        when(redisTemplate.hasKey(lockKey)).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.authenticate(email, correctPassword))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("邮箱或密码错误");
+
+        // password encoder should NOT be consulted when account is locked
+        verify(passwordEncoder, never()).matches(correctPassword, testUser.getPassword());
+    }
+
+    @Test
+    @DisplayName("B1: successful login resets the failure counter (delete called)")
+    void shouldResetCounterOnSuccess() {
+        String email = "resetsuccess@example.com";
+        String password = "CorrectPwd123";
+
+        // user exists (enabled, status=1) and password matches → success path
+        User user = createTestUser();
+        when(userService.getByEmail(email)).thenReturn(user);
+        when(passwordEncoder.matches(password, user.getPassword())).thenReturn(true);
+
+        // hasKey(lockKey) returns null by default (unstubbed Boolean) → not locked
+        User result = authService.authenticate(email, password);
+
+        assertThat(result).isNotNull();
+        // failure counter must be cleared after success
+        verify(redisTemplate).delete("auth:login:fail:" + email);
+    }
+
+    @Test
+    @DisplayName("B1: authentication proceeds normally when Redis is unavailable (graceful degradation)")
+    void shouldDegradeWhenRedisUnavailable() throws Exception {
+        // authService WITHOUT redisTemplate injected → isRedisAvailable() returns false
+        AuthServiceImpl authServiceNoRedis = new AuthServiceImpl(userService, passwordEncoder, emailService);
+
+        String email = "noredis@example.com";
+        String password = "CorrectPwd123";
+
+        User user = createTestUser();
+        when(userService.getByEmail(email)).thenReturn(user);
+        when(passwordEncoder.matches(password, user.getPassword())).thenReturn(true);
+
+        // should NOT throw and should NOT touch Redis at all
+        User result = authServiceNoRedis.authenticate(email, password);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getUsername()).isEqualTo("testuser");
+        verifyNoInteractions(redisTemplate);
+    }
+
     // ==================== User status semantics (Bug 1 + Bug 2) ====================
 
     /**

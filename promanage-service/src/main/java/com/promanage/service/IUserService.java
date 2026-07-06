@@ -30,6 +30,18 @@ public interface IUserService {
     User getById(Long id);
 
     /**
+     * 根据ID查询用户（原始查询，无权限校验）。
+     * <p>
+     * 与 {@link #getById(Long)} 不同，本方法不做"仅本人或超级管理员"的权限校验，
+     * 且用户不存在时返回 {@code null} 而非抛出异常。适用于审计日志、聚合视图等
+     * 需要解析任意用户信息（可能为已删除用户）的场景，等价于 {@code UserMapper.selectById}。
+     *
+     * @param id 用户ID
+     * @return 用户实体，不存在时返回 null
+     */
+    User findById(Long id);
+
+    /**
      * 批量根据ID查询用户
      * <p>
      * 用于避免N+1查询问题，一次性查询多个用户

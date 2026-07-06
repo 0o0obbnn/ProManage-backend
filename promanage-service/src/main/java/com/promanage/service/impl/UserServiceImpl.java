@@ -130,6 +130,14 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
+    public User findById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        return userMapper.selectById(id);
+    }
+
+    @Override
     public Map<Long, User> getByIds(List<Long> ids) {
         log.info("批量查询用户, ids={}", ids);
 

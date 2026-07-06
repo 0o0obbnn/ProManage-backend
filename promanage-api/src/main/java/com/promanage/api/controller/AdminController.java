@@ -2,6 +2,7 @@ package com.promanage.api.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.domain.Result;
 import com.promanage.common.entity.User;
 import com.promanage.service.dto.response.PermissionResponse;
@@ -9,10 +10,10 @@ import com.promanage.service.dto.response.PermissionTreeResponse;
 import com.promanage.service.entity.AuditLog;
 import com.promanage.service.entity.Permission;
 import com.promanage.service.entity.Role;
-import com.promanage.service.mapper.AuditLogMapper;
-import com.promanage.service.mapper.UserMapper;
+import com.promanage.service.IAuditLogService;
 import com.promanage.service.IPermissionService;
 import com.promanage.service.IRoleService;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -40,12 +41,11 @@ import java.util.Set;
 @Tag(name = "管理员视图兼容接口", description = "前端 admin 视图对齐后的真实路由")
 public class AdminController {
 
-    private static final com.fasterxml.jackson.databind.ObjectMapper OBJECT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
-
     private final IRoleService roleService;
     private final IPermissionService permissionService;
-    private final AuditLogMapper auditLogMapper;
-    private final UserMapper userMapper;
+    private final IAuditLogService auditLogService;
+    private final IUserService userService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping("/roles")
     @PreAuthorize("hasAuthority('permission:view')")
@@ -117,7 +117,7 @@ public class AdminController {
             wrapper.le(AuditLog::getOccurredAt, LocalDateTime.parse(endAt));
         }
 
-        Page<AuditLog> pageResult = auditLogMapper.selectPage(pageParam, wrapper);
+        Page<AuditLog> pageResult = auditLogService.queryAuditLogs(pageParam, wrapper);
         List<Map<String, Object>> list = pageResult.getRecords().stream().map(this::toAuditItem).toList();
         return Result.success(toPageResult(list, safePage, safePageSize, pageResult.getTotal()));
     }
@@ -126,7 +126,7 @@ public class AdminController {
     @PreAuthorize("hasAuthority('audit:view')")
     @Operation(summary = "审计日志详情")
     public Result<Map<String, Object>> getAuditLogDetail(@PathVariable Long logId) {
-        AuditLog auditLog = auditLogMapper.selectById(logId);
+        AuditLog auditLog = auditLogService.getAuditLogById(logId);
         if (auditLog == null) {
             return Result.error(404, "审计日志不存在");
         }
@@ -199,7 +199,7 @@ public class AdminController {
     private Map<String, Object> toAuditItem(AuditLog log) {
         String actorName = "system";
         if (log.getActorId() != null) {
-            User actor = userMapper.selectById(log.getActorId());
+            User actor = userService.findById(log.getActorId());
             if (actor != null && actor.getUsername() != null && !actor.getUsername().isBlank()) {
                 actorName = actor.getUsername();
             }
@@ -251,7 +251,7 @@ public class AdminController {
             return null;
         }
         try {
-            return OBJECT_MAPPER.readValue(payload, Object.class);
+            return objectMapper.readValue(payload, Object.class);
         } catch (Exception e) {
             return payload;
         }

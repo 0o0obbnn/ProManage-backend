@@ -1,5 +1,7 @@
 package com.promanage.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.promanage.service.entity.AuditLog;
 import com.promanage.service.mapper.AuditLogMapper;
 import com.promanage.service.IAuditLogService;
@@ -21,5 +23,15 @@ public class AuditLogServiceImpl implements IAuditLogService {
             return;
         }
         auditLogMapper.insert(auditLog);
+    }
+
+    @Override
+    public Page<AuditLog> queryAuditLogs(Page<AuditLog> pageParam, LambdaQueryWrapper<AuditLog> wrapper) {
+        return auditLogMapper.selectPage(pageParam, wrapper);
+    }
+
+    @Override
+    public AuditLog getAuditLogById(Long id) {
+        return auditLogMapper.selectById(id);
     }
 }

@@ -27,35 +27,35 @@ public class AnalyticsController {
     private final IUserService userService;
 
     @GetMapping("/analytics/active-metrics")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('project:view')")
     @Operation(summary = "获取北极星活跃度指标 (WAU/WAT)")
     public Result<Map<String, Integer>> getActiveMetrics() {
         return Result.success(activeMetricsScheduler.getMetricsForOrg(currentOrgId()));
     }
 
     @GetMapping("/analytics/dashboard")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('project:view')")
     @Operation(summary = "仪表盘统计")
     public Result<Map<String, Object>> dashboard(@RequestParam(required = false) Long projectId) {
         return Result.success(analyticsService.getDashboardStats(projectId, currentOrgId()));
     }
 
     @GetMapping("/analytics/documents")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('project:view')")
     @Operation(summary = "文档统计")
     public Result<Map<String, Object>> documents(@RequestParam(required = false) Long projectId) {
         return Result.success(analyticsService.getDocumentStats(projectId, currentOrgId()));
     }
 
     @GetMapping("/analytics/tasks")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('project:view')")
     @Operation(summary = "任务统计")
     public Result<Map<String, Object>> tasks(@RequestParam(required = false) Long projectId) {
         return Result.success(analyticsService.getTaskStats(projectId, currentOrgId()));
     }
 
     @GetMapping("/analytics/test-cases/reusability")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('project:view')")
     @Operation(summary = "测试用例复用统计")
     public Result<Map<String, Object>> testCaseReusability(@RequestParam(required = false) Long projectId) {
         return Result.success(analyticsService.getTestCaseReusability(projectId, currentOrgId()));

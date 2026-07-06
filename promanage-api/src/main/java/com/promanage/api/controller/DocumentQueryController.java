@@ -65,7 +65,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/{documentId}")
     @Operation(summary = "获取文档详情", description = "根据文档ID获取文档详细信息")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<DocumentDetailResponse> getDocument(@PathVariable Long documentId) {
         log.info("获取文档详情请求, documentId={}", documentId);
 
@@ -80,7 +80,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/stats")
     @Operation(summary = "获取文档统计信息", description = "获取系统或指定项目的文档统计数据")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<Map<String, Object>> getDocumentStats(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档统计信息请求, projectId={}", projectId);
         Map<String, Object> stats = analyticsService.getDocumentStats(projectId);
@@ -89,7 +89,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/tags")
     @Operation(summary = "获取文档标签列表", description = "获取系统或指定项目的文档标签名称列表")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<List<String>> getDocumentTags(@RequestParam(name = "projectId", required = false) Long projectId) {
         log.info("获取文档标签列表请求, projectId={}", projectId);
         List<com.promanage.service.entity.Tag> tags = tagService.getTagsByProjectId(projectId);
@@ -119,7 +119,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/folders")
     @Operation(summary = "获取文档文件夹列表", description = "获取文档的文件夹列表")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<PageResult<DocumentFolderResponse>> getDocumentFolders(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) Long parentId,
@@ -157,7 +157,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/folders/tree")
     @Operation(summary = "获取文档文件夹树", description = "获取文档的文件夹组织结构树")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public Result<List<IDocumentFolderService.DocumentFolderTreeNode>> getDocumentFolderTree(
             @RequestParam(required = false) Long projectId) {
 
@@ -175,7 +175,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents")
     @Operation(summary = "获取所有文档列表", description = "获取当前用户可访问的所有文档列表，支持过滤和搜索")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listAllDocuments(@RequestParam(defaultValue = "1") Integer page,
                                                                                            @RequestParam(defaultValue = "20") Integer size,
                                                                                            @RequestParam(required = false) Long projectId,
@@ -278,7 +278,7 @@ public class DocumentQueryController {
 
     @GetMapping("/documents/search")
     @Operation(summary = "高级搜索文档", description = "支持多种过滤条件的文档搜索")
-    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view')")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> searchDocuments(@RequestParam(defaultValue = "1") Integer page,
                                                                                           @RequestParam(defaultValue = "20") Integer size,
                                                                                           @RequestParam(required = false) Long projectId,

@@ -69,7 +69,7 @@ public class SearchController {
      * @return 搜索结果
      */
     @GetMapping
-    @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "全局搜索", description = "在文档、项目、任务中进行全局搜索")
     public Result<PageResult<SearchResponse>> globalSearch(
             @Parameter(description = "搜索关键词", required = false) @RequestParam(required = false) String q,
@@ -132,7 +132,7 @@ public class SearchController {
      * @return 搜索建议列表
      */
     @GetMapping("/suggestions")
-    @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索建议", description = "根据关键词提供搜索建议")
     public Result<List<SearchSuggestionResponse>> getSuggestions(
             @Parameter(description = "搜索前缀", required = false) @RequestParam(name = "prefix", required = false) String prefix,
@@ -170,7 +170,7 @@ public class SearchController {
      * @return 文档搜索结果
      */
     @GetMapping("/documents")
-    @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索文档", description = "在文档中进行搜索")
     public Result<PageResult<DocumentResponse>> searchDocuments(
             @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
@@ -204,7 +204,7 @@ public class SearchController {
      * @return 项目搜索结果
      */
     @GetMapping("/projects")
-    @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索项目", description = "在项目中进行搜索")
     public Result<PageResult<ProjectDTO>> searchProjects(
             @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
@@ -230,7 +230,7 @@ public class SearchController {
      * @return 任务搜索结果
      */
     @GetMapping("/tasks")
-    @PreAuthorize("hasAuthority('search:read') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索任务", description = "在任务中进行搜索")
     public Result<PageResult<TaskResponse>> searchTasks(
             @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
@@ -256,7 +256,7 @@ public class SearchController {
     }
 
     @GetMapping("/changes")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "变更搜索（兼容路径）")
     public Result<Map<String, Object>> searchChanges(
             @RequestParam(required = false) String keyword,

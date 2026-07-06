@@ -572,14 +572,14 @@ public class TestCaseController {
     }
 
     @GetMapping("/test/tags")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "测试标签（兼容路径）")
     public Result<List<String>> getTestTags() {
         return Result.success(List.of("smoke", "regression", "auth", "api"));
     }
 
     @GetMapping("/test/modules")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "测试模块（兼容路径）")
     public Result<List<Map<String, Object>>> getTestModules() {
         Map<String, Object> authModule = new LinkedHashMap<>();

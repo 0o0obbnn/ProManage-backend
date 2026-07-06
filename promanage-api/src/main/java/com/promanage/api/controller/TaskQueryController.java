@@ -112,7 +112,7 @@ public class TaskQueryController {
     }
 
     @GetMapping("/sprints")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:view')")
     @Operation(summary = "迭代列表（兼容路径）")
     public Result<List<Map<String, Object>>> getSprints() {
         Map<String, Object> sprint = new LinkedHashMap<>();
@@ -291,7 +291,7 @@ public class TaskQueryController {
     }
 
     @GetMapping("/tasks/{taskId}/activities")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('task:view')")
     @Operation(summary = "任务活动列表（兼容路径）")
     public Result<Map<String, Object>> getTaskActivities(
             @PathVariable Long taskId,

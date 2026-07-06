@@ -19,9 +19,12 @@ spring:
     redis:
       enabled: false
 
-  # Flyway Configuration (disabled for tests using H2)
+  # Flyway Configuration (H2 兼容 schema，对齐 service 模块 test-migration 模式)
   flyway:
-    enabled: false
+    enabled: true
+    locations: classpath:db/test-migration
+    clean-disabled: false
+    baseline-on-migrate: false
 
   # Mail Configuration for test
   mail:

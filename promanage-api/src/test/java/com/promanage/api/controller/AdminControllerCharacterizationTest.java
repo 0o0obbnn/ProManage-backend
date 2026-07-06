@@ -40,7 +40,7 @@ class AdminControllerCharacterizationTest {
     private MockMvc mockMvc;
 
     @Test
-    @WithMockUser(roles = {"SUPER_ADMIN"}, authorities = {"permission:view"})
+    @WithMockUser(authorities = {"ROLE_SUPER_ADMIN", "permission:view"})
     @DisplayName("GET /api/v1/admin/roles 返回200 + Result信封")
     void getRoleListReturnsResultEnvelope() throws Exception {
         mockMvc.perform(get("/api/v1/admin/roles"))

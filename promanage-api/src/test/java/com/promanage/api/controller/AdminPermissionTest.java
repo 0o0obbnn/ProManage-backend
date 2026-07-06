@@ -7,10 +7,10 @@ import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.SecurityConfig;
 import com.promanage.infrastructure.security.TokenBlacklistService;
+import com.promanage.service.IAuditLogService;
 import com.promanage.service.IPermissionService;
 import com.promanage.service.IRoleService;
-import com.promanage.service.mapper.AuditLogMapper;
-import com.promanage.service.mapper.UserMapper;
+import com.promanage.service.IUserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
         properties = "spring.main.lazy-initialization=true"
 )
-@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class, com.promanage.api.exception.GlobalExceptionHandler.class})
 @DisplayName("管理员端点权限码越权403回归测试")
 class AdminPermissionTest {
 
@@ -80,10 +80,10 @@ class AdminPermissionTest {
     private IPermissionService permissionService;
 
     @MockitoBean
-    private AuditLogMapper auditLogMapper;
+    private IAuditLogService auditLogService;
 
     @MockitoBean
-    private UserMapper userMapper;
+    private IUserService userService;
 
     @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
@@ -168,7 +168,7 @@ class AdminPermissionTest {
     @Test
     @DisplayName("持有 audit:view 访问审计日志列表应返回200")
     void listAuditLogs_withAuditView_shouldReturn200() throws Exception {
-        when(auditLogMapper.selectPage(any(), any())).thenReturn(new Page<>());
+        when(auditLogService.queryAuditLogs(any(), any())).thenReturn(new Page<>());
 
         mockMvc.perform(get("/api/v1/admin/audit-logs")
                         .param("page", "1")
@@ -179,22 +179,22 @@ class AdminPermissionTest {
     }
 
     /**
-     * 构造一个持有 ROLE_ADMIN（通过 /api/v1/admin/** URL 级 hasRole("ADMIN") 校验）
+     * 构造一个持有 ROLE_SUPER_ADMIN（通过 /api/v1/admin/** URL 级 hasRole("SUPER_ADMIN") 校验）
      * 但缺少指定权限码的认证主体，用于验证方法级 @PreAuthorize 拒绝。
      */
     private Authentication adminWithout(String missingCode) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
         // 故意不带 missingCode
         return buildAuth(authorities);
     }
 
     /**
-     * 构造一个持有 ROLE_ADMIN + 指定权限码的认证主体，用于正向 200 校验。
+     * 构造一个持有 ROLE_SUPER_ADMIN + 指定权限码的认证主体，用于正向 200 校验。
      */
     private Authentication adminWith(String code) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
         authorities.add(new SimpleGrantedAuthority(code));
         return buildAuth(authorities);
     }

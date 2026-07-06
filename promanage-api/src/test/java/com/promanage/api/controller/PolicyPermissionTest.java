@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
         properties = "spring.main.lazy-initialization=true"
 )
-@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class, com.promanage.api.exception.GlobalExceptionHandler.class})
 @DisplayName("安全策略端点权限码越权403回归测试")
 class PolicyPermissionTest {
 
@@ -171,21 +171,21 @@ class PolicyPermissionTest {
     }
 
     /**
-     * 构造一个持有 ROLE_ADMIN（通过 /api/v1/admin/** URL 级 hasRole("ADMIN") 校验）
+     * 构造一个持有 ROLE_SUPER_ADMIN（通过 /api/v1/admin/** URL 级 hasRole("SUPER_ADMIN") 校验）
      * 但缺少指定权限码的认证主体，用于验证方法级 @PreAuthorize 拒绝。
      */
     private Authentication adminWithout(String missingCode) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
         return buildAuth(authorities);
     }
 
     /**
-     * 构造一个持有 ROLE_ADMIN + 指定权限码的认证主体，用于正向 200 校验。
+     * 构造一个持有 ROLE_SUPER_ADMIN + 指定权限码的认证主体，用于正向 200 校验。
      */
     private Authentication adminWith(String code) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
         authorities.add(new SimpleGrantedAuthority(code));
         return buildAuth(authorities);
     }

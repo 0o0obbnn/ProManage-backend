@@ -85,7 +85,7 @@ public class DocumentActionController {
 
     @PostMapping("/projects/{projectId}/documents")
     @Operation(summary = "创建文档", description = "在指定项目中创建新文档")
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:create') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
     public ResponseEntity<Result<DocumentDetailResponse>> createDocument(@PathVariable Long projectId,
                                                                          @Valid @RequestBody CreateDocumentRequest request) {
         log.info("创建文档请求, projectId={}, title={}", projectId, request.getTitle());
@@ -104,7 +104,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/batch-delete")
     @Operation(summary = "批量删除文档（兼容路径）")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:delete')")
     public Result<Map<String, Object>> batchDeleteDocuments(@RequestBody(required = false) Map<String, Object> payload) {
         Long currentUserId = currentUserId();
         List<Long> ids = readIdList(payload, "ids");
@@ -122,7 +122,7 @@ public class DocumentActionController {
 
     @PutMapping("/documents/{documentId}/tags")
     @Operation(summary = "更新文档标签（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> updateDocumentTags(@PathVariable Long documentId,
                                                           @RequestBody(required = false) Map<String, Object> payload) {
         List<String> tags = readStringList(payload, "tags");
@@ -135,7 +135,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/{documentId}/versions")
     @Operation(summary = "创建文档版本（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> createDocumentVersion(@PathVariable Long documentId,
                                                              @RequestBody(required = false) Map<String, Object> payload) {
         Long currentUserId = currentUserId();
@@ -147,7 +147,7 @@ public class DocumentActionController {
 
     @PostMapping(value = "/documents/{documentId}/versions", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "上传文档新版本")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<DocumentVersionResponse> uploadVersion(
             @PathVariable Long documentId,
             @RequestParam("file") MultipartFile file,
@@ -159,7 +159,7 @@ public class DocumentActionController {
 
     @PutMapping("/documents/{documentId}/move")
     @Operation(summary = "移动文档（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> moveDocument(@PathVariable Long documentId,
                                                     @RequestBody(required = false) Map<String, Object> payload) {
         Long currentUserId = currentUserId();
@@ -190,7 +190,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/{documentId}/share")
     @Operation(summary = "分享文档（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> shareDocument(@PathVariable Long documentId,
                                                      @RequestBody(required = false) Map<String, Object> payload) {
         Map<String, Object> share = payload == null ? Map.of() : payload;
@@ -199,7 +199,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/{documentId}/copy")
     @Operation(summary = "复制文档（兼容路径）")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:create') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> copyDocument(@PathVariable Long documentId) {
         Long currentUserId = currentUserId();
         Document source = documentService.getById(documentId, currentUserId, true);
@@ -222,7 +222,7 @@ public class DocumentActionController {
 
     @GetMapping("/documents/{documentId}/preview")
     @Operation(summary = "获取文档预览", description = "将文档内容渲染为HTML预览，支持markdown、html、rich_text、text类型，二进制类型返回不支持标识")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:view') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<DocumentPreviewResponse> previewDocument(@PathVariable Long documentId) {
         log.info("获取文档预览请求, documentId={}", documentId);
 
@@ -244,7 +244,7 @@ public class DocumentActionController {
 
     @PostMapping("/projects/{projectId}/documents/upload")
     @Operation(summary = "上传文档文件", description = "上传文档文件并创建文档记录")
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:create') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
     public ResponseEntity<Result<DocumentDetailResponse>> uploadDocument(
             @PathVariable Long projectId,
             @RequestParam("file") MultipartFile file,
@@ -267,7 +267,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/upload")
     @Operation(summary = "上传文档文件 (全局)", description = "上传文档文件并创建文档记录，支持从 Form 参数读取项目 ID")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:create') and isAuthenticated()")
     public ResponseEntity<Result<DocumentDetailResponse>> uploadDocumentGlobal(
             @RequestParam(name = "projectId", required = false) Long projectId,
             @RequestParam(name = "project_id", required = false) Long projectIdSnake,
@@ -306,7 +306,7 @@ public class DocumentActionController {
 
     @PutMapping("/documents/{documentId}")
     @Operation(summary = "更新文档", description = "更新指定文档的信息")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentDetailResponse>> updateDocument(@PathVariable Long documentId,
                                                                          @Valid @RequestBody UpdateDocumentRequest request) {
         log.info("更新文档请求, documentId={}", documentId);
@@ -322,7 +322,7 @@ public class DocumentActionController {
 
     @PutMapping("/documents/{documentId}/autosave")
     @Operation(summary = "自动保存文档", description = "在线编辑时自动保存文档内容，不创建版本记录，不强制要求 changelog")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentDetailResponse>> autosaveDocument(@PathVariable Long documentId,
                                                                            @Valid @RequestBody AutosaveRequest request) {
         log.info("自动保存文档请求, documentId={}", documentId);
@@ -338,7 +338,7 @@ public class DocumentActionController {
 
     @DeleteMapping("/documents/{documentId}")
     @Operation(summary = "删除文档", description = "删除指定文档")
-    @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:delete') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> deleteDocument(@PathVariable Long documentId) {
         log.info("删除文档请求, documentId={}", documentId);
 
@@ -351,7 +351,7 @@ public class DocumentActionController {
 
     @PostMapping("/documents/folders")
     @Operation(summary = "创建文档文件夹", description = "创建新的文档文件夹")
-    @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #request.projectId) or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('document:create') and (@permissionService.isProjectMember(authentication.principal.id, #request.projectId) or hasRole('SUPER_ADMIN'))")
     public Result<DocumentFolderResponse> createDocumentFolder(
             @Valid @RequestBody CreateDocumentFolderRequest request) {
 
@@ -376,7 +376,7 @@ public class DocumentActionController {
 
     @PutMapping("/documents/folders/{folderId}")
     @Operation(summary = "更新文档文件夹", description = "更新指定文档文件夹的信息")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:update') and isAuthenticated()")
     public Result<DocumentFolderResponse> updateDocumentFolder(@PathVariable Long folderId,
                                                                @Valid @RequestBody UpdateDocumentFolderRequest request) {
         log.info("更新文档文件夹请求, folderId={}", folderId);
@@ -409,7 +409,7 @@ public class DocumentActionController {
 
     @DeleteMapping("/documents/folders/{folderId}")
     @Operation(summary = "删除文档文件夹", description = "删除指定文档文件夹")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:delete') and isAuthenticated()")
     public Result<Void> deleteDocumentFolder(@PathVariable Long folderId) {
         log.info("删除文档文件夹请求, folderId={}", folderId);
 
@@ -702,7 +702,7 @@ public class DocumentActionController {
      */
     @GetMapping("/documents/files/{filename:.+}")
     @Operation(summary = "获取文档文件", description = "流式传输本地存储的文档文件")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('document:view') and isAuthenticated()")
     public void serveLocalFile(@PathVariable String filename, HttpServletResponse response) throws IOException {
         // Prevent path traversal
         String sanitized = Paths.get(filename).getFileName().toString();

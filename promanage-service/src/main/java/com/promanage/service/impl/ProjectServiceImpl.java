@@ -20,6 +20,7 @@ import com.promanage.service.IProjectService;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Role;
+import com.promanage.service.entity.Task;
 import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ProjectDtoMapper;
@@ -590,6 +591,16 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         project.setUpdaterId(actorId);
         project.setUpdateTime(LocalDateTime.now());
         projectMapper.updateById(project);
+        // B3: 级联锁定所有未完成任务（status=4 已锁定/已取消，排除已完成 status=3）
+        Task lockUpdate = new Task();
+        lockUpdate.setStatus(4);
+        lockUpdate.setUpdaterId(actorId);
+        lockUpdate.setUpdateTime(LocalDateTime.now());
+        taskMapper.update(lockUpdate, new LambdaQueryWrapper<Task>()
+                .eq(Task::getProjectId, projectId)
+                .ne(Task::getStatus, 3) // 排除已完成
+                .eq(Task::getDeleted, false));
+        log.info("项目 {} 归档，已锁定未完成任务", projectId);
         projectActivityService.recordActivity(projectId, actorId, "PROJECT_ARCHIVED", "归档项目");
     }
 
@@ -606,6 +617,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         if (!Objects.equals(project.getStatus(), 3)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目未处于归档状态");
         }
+        // B3 注意：归档时任务被锁定(status=4)，取消归档不自动恢复——需 PM 手动评估
         project.setStatus(1);
         project.setUpdaterId(actorId);
         project.setUpdateTime(LocalDateTime.now());

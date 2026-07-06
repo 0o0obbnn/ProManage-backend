@@ -20,6 +20,7 @@ import com.promanage.service.IUserService;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Role;
+import com.promanage.service.entity.Task;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -298,5 +299,39 @@ class ProjectServiceImplTest {
         assertThatThrownBy(() -> projectService.updateProjectMemberRole(projectId, targetUserId, roleId, operatorId))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("无权操作该项目");
+    }
+
+    @Test
+    void shouldLockTasksOnArchive() {
+        Long projectId = 100L;
+        Long operatorId = 30L;
+
+        // 超级管理员绕过权限校验
+        given(permissionService.isSuperAdmin(operatorId)).willReturn(true);
+
+        Project project = new Project();
+        project.setId(projectId);
+        project.setOrganizationId(1L);
+        project.setOwnerId(operatorId);
+        project.setStatus(1);
+        given(projectMapper.selectById(projectId)).willReturn(project);
+        given(taskMapper.update(any(), any())).willReturn(0);
+
+        projectService.archive(projectId, operatorId);
+
+        // 验证项目被归档（status=3）
+        ArgumentCaptor<Project> projectCaptor = ArgumentCaptor.forClass(Project.class);
+        verify(projectMapper).updateById(projectCaptor.capture());
+        assertThat(projectCaptor.getValue().getStatus()).isEqualTo(3);
+
+        // 验证级联锁定：taskMapper.update 被调用，且 Task.status=4（已锁定）
+        ArgumentCaptor<Task> taskCaptor = ArgumentCaptor.forClass(Task.class);
+        verify(taskMapper).update(taskCaptor.capture(), any());
+        Task locked = taskCaptor.getValue();
+        assertThat(locked.getStatus()).isEqualTo(4);
+        assertThat(locked.getUpdaterId()).isEqualTo(operatorId);
+        assertThat(locked.getUpdateTime()).isNotNull();
+
+        verify(projectActivityService).recordActivity(projectId, operatorId, "PROJECT_ARCHIVED", "归档项目");
     }
 }

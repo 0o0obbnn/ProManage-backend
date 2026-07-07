@@ -89,19 +89,26 @@ public class TokenBlacklistService {
         }
         try {
             String sessionKey = ACTIVE_SESSION_PREFIX + userId;
-            String previousToken = redisTemplate.opsForValue().get(sessionKey);
 
-            if (previousToken != null && !previousToken.equals(newToken)) {
-                // 复用现有 blacklistToken 逻辑，将旧 token 加入黑名单
-                blacklistToken(previousToken);
-                log.info("多端挤退: 用户 {} 旧会话已失效", userId);
-            }
+            // C1 修复: 原子 getAndSet —— 拿到旧值的同时写入新值，消除并发竞态
+            String previousToken = redisTemplate.opsForValue().getAndSet(sessionKey, newToken);
 
-            // 设置新 token 为活跃（TTL = JWT 过期时间）
+            // 设置新 token 的 TTL（getAndSet 不带 TTL）
             long expirationTime = jwtTokenProvider.getExpirationDateFromToken(newToken).getTime();
             long ttl = Math.max(expirationTime - System.currentTimeMillis(), 0);
             if (ttl > 0) {
-                redisTemplate.opsForValue().set(sessionKey, newToken, ttl, TimeUnit.MILLISECONDS);
+                redisTemplate.expire(sessionKey, ttl, TimeUnit.MILLISECONDS);
+            }
+
+            // H3 修复: 先写新 token（已完成），再尽力黑名单旧 token
+            // 即使 blacklistToken 失败，新 token 已登记为活跃，不影响追踪
+            if (previousToken != null && !previousToken.equals(newToken)) {
+                try {
+                    blacklistToken(previousToken);
+                    log.info("多端挤退: 用户 {} 旧会话已失效", userId);
+                } catch (Exception e) {
+                    log.warn("旧 token 黑名单失败（不影响新登录）, userId={}", userId, e);
+                }
             }
         } catch (Exception e) {
             log.error("多端挤退处理失败, userId={}", userId, e);

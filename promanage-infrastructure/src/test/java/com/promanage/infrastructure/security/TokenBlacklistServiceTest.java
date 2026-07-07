@@ -65,7 +65,7 @@ class TokenBlacklistServiceTest {
     @DisplayName("新登录时旧 token 被加入黑名单")
     void shouldBlacklistPreviousToken_whenNewLogin() {
         // session:active:{userId} 持有旧 token
-        when(valueOps.get(SESSION_KEY)).thenReturn(OLD_TOKEN);
+        when(valueOps.getAndSet(SESSION_KEY, NEW_TOKEN)).thenReturn(OLD_TOKEN);
 
         // blacklistToken(OLD_TOKEN) 需要的 jwt 数据
         when(jwtTokenProvider.getUsernameFromToken(OLD_TOKEN)).thenReturn("tester");
@@ -82,26 +82,28 @@ class TokenBlacklistServiceTest {
         // 旧 token 被加入黑名单: blacklist:token:{hash(old)} 被设置
         verify(valueOps).set(eq("blacklist:token:" + hashOf(OLD_TOKEN)), eq("1"), anyLong(), eq(TimeUnit.MILLISECONDS));
         // 新 token 被设置为活跃
-        verify(valueOps).set(eq(SESSION_KEY), eq(NEW_TOKEN), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(valueOps).getAndSet(SESSION_KEY, NEW_TOKEN);
+        verify(redisTemplate).expire(eq(SESSION_KEY), anyLong(), eq(TimeUnit.MILLISECONDS));
     }
 
     @Test
     @DisplayName("调用后新 token 被设为活跃会话")
     void shouldSetNewTokenAsActive() {
-        when(valueOps.get(SESSION_KEY)).thenReturn(null);
+        when(valueOps.getAndSet(SESSION_KEY, NEW_TOKEN)).thenReturn(null);
 
         long newExp = System.currentTimeMillis() + 120_000L;
         when(jwtTokenProvider.getExpirationDateFromToken(NEW_TOKEN)).thenReturn(new Date(newExp));
 
         tokenBlacklistService.invalidatePreviousSession(USER_ID, NEW_TOKEN);
 
-        verify(valueOps).set(eq(SESSION_KEY), eq(NEW_TOKEN), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(valueOps).getAndSet(SESSION_KEY, NEW_TOKEN);
+        verify(redisTemplate).expire(eq(SESSION_KEY), anyLong(), eq(TimeUnit.MILLISECONDS));
     }
 
     @Test
     @DisplayName("无旧 session 时只设新 token，不加入黑名单")
     void shouldNotBlacklistWhenNoPreviousSession() {
-        when(valueOps.get(SESSION_KEY)).thenReturn(null);
+        when(valueOps.getAndSet(SESSION_KEY, NEW_TOKEN)).thenReturn(null);
 
         long newExp = System.currentTimeMillis() + 120_000L;
         when(jwtTokenProvider.getExpirationDateFromToken(NEW_TOKEN)).thenReturn(new Date(newExp));
@@ -112,13 +114,14 @@ class TokenBlacklistServiceTest {
         verify(setOps, never()).add(anyString(), anyString());
         verify(valueOps, never()).set(startsWith("blacklist:token:"), anyString(), anyLong(), any());
         // 新 token 仍被设为活跃
-        verify(valueOps).set(eq(SESSION_KEY), eq(NEW_TOKEN), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(valueOps).getAndSet(SESSION_KEY, NEW_TOKEN);
+        verify(redisTemplate).expire(eq(SESSION_KEY), anyLong(), eq(TimeUnit.MILLISECONDS));
     }
 
     @Test
     @DisplayName("同一 token 重复登录不加入黑名单")
     void shouldNotBlacklistSameToken() {
-        when(valueOps.get(SESSION_KEY)).thenReturn(NEW_TOKEN); // previousToken == newToken
+        when(valueOps.getAndSet(SESSION_KEY, NEW_TOKEN)).thenReturn(NEW_TOKEN); // previousToken == newToken
 
         long newExp = System.currentTimeMillis() + 120_000L;
         when(jwtTokenProvider.getExpirationDateFromToken(NEW_TOKEN)).thenReturn(new Date(newExp));
@@ -129,6 +132,7 @@ class TokenBlacklistServiceTest {
         verify(setOps, never()).add(anyString(), anyString());
         verify(valueOps, never()).set(startsWith("blacklist:token:"), anyString(), anyLong(), any());
         // 仍刷新活跃会话
-        verify(valueOps).set(eq(SESSION_KEY), eq(NEW_TOKEN), anyLong(), eq(TimeUnit.MILLISECONDS));
+        verify(valueOps).getAndSet(SESSION_KEY, NEW_TOKEN);
+        verify(redisTemplate).expire(eq(SESSION_KEY), anyLong(), eq(TimeUnit.MILLISECONDS));
     }
 }

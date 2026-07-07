@@ -323,6 +323,9 @@ public class AuthController {
                 user.getOrganizationId()
         );
 
+        // B2: refresh 路径也要更新 session:active，否则挤退在刷新后失效
+        tokenBlacklistService.invalidatePreviousSession(user.getId(), newToken);
+
         // 构建响应
         LoginResponse response = LoginResponse.builder()
                 .token(newToken)

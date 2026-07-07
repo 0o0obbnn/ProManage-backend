@@ -2,7 +2,6 @@ package com.promanage.api.controller;
 
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
-import com.promanage.common.entity.User;
 import com.promanage.common.enums.BugStatus;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
@@ -202,7 +201,6 @@ public class BugController {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
         assertProjectMember(projectId, currentUserId);
-        Long orgId = currentOrgId(currentUserId);
 
         Bug bug = new Bug();
         bug.setTitle(request.getTitle());
@@ -220,8 +218,6 @@ public class BugController {
         } else {
             bug.setAssigneeId(currentUserId);
         }
-        bug.setOrganizationId(orgId);
-
         bugService.createBug(bug, currentUserId);
 
         // 兼容前端契约：返回时补一条虚拟的创建活动用于状态历史展示
@@ -310,7 +306,7 @@ public class BugController {
     public Result<List<BugCommentCompat>> getBugComments(@PathVariable Long bugId) {
         log.info("获取缺陷 {} 的评论列表", bugId);
         Long userId = currentUserId();
-        Bug bug = requireBug(bugId);
+        Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), userId);
         List<BugActivity> comments = bugService.listBugComments(bugId);
         return Result.success(comments.stream().map(this::toCommentCompat).collect(Collectors.toList()));
@@ -322,7 +318,7 @@ public class BugController {
     public Result<BugCommentCompat> addBugComment(@PathVariable Long bugId, @RequestBody CommentCreateRequest request) {
         log.info("发表评论到缺陷 {}: {}", bugId, request.getContent());
         Long currentUserId = currentUserId();
-        Bug bug = requireBug(bugId);
+        Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), currentUserId);
 
         BugActivity comment = bugService.addBugComment(bugId, request.getContent(), currentUserId);
@@ -336,7 +332,7 @@ public class BugController {
     public Result<Void> deleteBugComment(@PathVariable Long bugId, @PathVariable Long commentId) {
         log.info("删除缺陷 {} 的评论 {}", bugId, commentId);
         Long userId = currentUserId();
-        Bug bug = requireBug(bugId);
+        Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), userId);
         bugService.deleteBugComment(commentId);
         return Result.success();
@@ -357,19 +353,6 @@ public class BugController {
      * 解析当前用户所属组织ID，用于写入实体的 organizationId（租户隔离）。
      * 参照 AnalyticsController：取不到时回退到 1L（默认组织）。
      */
-    private Long currentOrgId(Long userId) {
-        User user = userService.getById(userId);
-        return (user != null && user.getOrganizationId() != null) ? user.getOrganizationId() : 1L;
-    }
-
-    /**
-     * 加载缺陷，不存在则抛 BusinessException。
-     */
-    private Bug requireBug(Long bugId) {
-        Bug bug = bugService.getBugById(bugId);
-        return bug;
-    }
-
     /**
      * ABAC 核心：校验当前用户是否为指定项目的成员。
      * 非成员抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})，映射为 HTTP 403。

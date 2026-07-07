@@ -129,12 +129,12 @@ public class AuthServiceImpl implements IAuthService {
             if (failCount != null) {
                 // H1 修复: 仅首次失败设 TTL（固定窗口），避免滑动窗口 DoS
                 if (failCount == 1L) {
-                    redisTemplate.expire(failKey, LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                    redisTemplate.expire(failKey, LOCK_DURATION_MINUTES, TimeUnit.MINUTES);
                 }
                 if (failCount >= MAX_LOGIN_ATTEMPTS) {
                     String lockKey = LOGIN_LOCK_PREFIX + email;
                     redisTemplate.opsForValue().set(lockKey, "1",
-                            LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                            LOCK_DURATION_MINUTES, TimeUnit.MINUTES);
                     log.warn("账号已锁定 {} 分钟, email={}", LOCK_DURATION_MINUTES, email);
                 }
             }

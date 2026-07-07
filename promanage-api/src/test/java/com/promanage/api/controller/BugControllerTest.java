@@ -229,10 +229,9 @@ class BugControllerTest {
     }
 
     @Test
-    @DisplayName("项目成员创建缺陷时 organizationId 应取当前用户的组织（非1L）")
+    @DisplayName("项目成员创建缺陷时 Controller 不设 organizationId（由 Service 从 TenantContext 解析）")
     void createBug_member_usesCurrentUserOrgId() throws Exception {
         org.mockito.ArgumentCaptor<Bug> captor = org.mockito.ArgumentCaptor.forClass(Bug.class);
-        // Controller 通过 IBugService.createBug 委托写入；捕获传入的 Bug 实体
         doReturn(new Bug()).when(bugService).createBug(captor.capture(), eq(USER_ID));
 
         mockMvc.perform(post("/api/v1/test/bugs")
@@ -241,9 +240,9 @@ class BugControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
-        // 关键断言：Controller 仍按当前用户解析 organizationId（交由 Service 落库前由 TenantContext 兜底）
+        // Controller 不设 organizationId——由 BugServiceImpl.createBug 从 TenantContext 解析
         Bug toCreate = captor.getValue();
-        org.junit.jupiter.api.Assertions.assertEquals(ORG_ID, toCreate.getOrganizationId());
+        org.junit.jupiter.api.Assertions.assertNull(toCreate.getOrganizationId());
         org.junit.jupiter.api.Assertions.assertEquals(PROJECT_A, toCreate.getProjectId());
     }
 }

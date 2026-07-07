@@ -50,10 +50,7 @@ public final class FileTypeSignature {
             byte[] header = new byte[expected.length];
             int read = is.read(header);
             if (read < expected.length) return false;
-            for (int i = 0; i < expected.length; i++) {
-                if (header[i] != expected[i]) return false;
-            }
-            return true;
+            return java.util.Arrays.equals(header, expected);
         }
     }
 }

@@ -212,9 +212,9 @@ public class BugServiceImpl implements IBugService {
     }
 
     /**
-     * 记录缺陷活动。返回创建的活动实体。
+     * 记录缺陷活动并返回创建的活动实体。
      */
-    private void recordBugActivity(Long bugId, String action, String fromValue,
+    private BugActivity recordBugActivity(Long bugId, String action, String fromValue,
                                    String toValue, String comment, Long actorId) {
         BugActivity activity = new BugActivity();
         activity.setBugId(bugId);
@@ -226,6 +226,7 @@ public class BugServiceImpl implements IBugService {
         activity.setOrganizationId(currentOrgId());
         activity.setCreatedAt(LocalDateTime.now());
         bugActivityMapper.insert(activity);
+        return activity;
     }
 
     /**
@@ -280,15 +281,7 @@ public class BugServiceImpl implements IBugService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public BugActivity addBugComment(Long bugId, String content, Long authorId) {
-        BugActivity comment = new BugActivity();
-        comment.setBugId(bugId);
-        comment.setAction("COMMENT");
-        comment.setComment(content);
-        comment.setActorId(authorId);
-        comment.setOrganizationId(currentOrgId());
-        comment.setCreatedAt(LocalDateTime.now());
-        bugActivityMapper.insert(comment);
-        return comment;
+        return recordBugActivity(bugId, "COMMENT", null, null, content, authorId);
     }
 
     @Override

@@ -274,9 +274,6 @@ public class TokenBlacklistService {
     }
 
     /**
-     * Blacklist statistics
-     */
-    /**
      * H4 修复: 用 SCAN 替代 KEYS，避免阻塞 Redis。
      */
     private java.util.Set<String> scanKeys(String pattern) {

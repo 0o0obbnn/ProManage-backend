@@ -65,10 +65,16 @@ public class AuthServiceImpl implements IAuthService {
     public User authenticate(String email, String password) {
         // B1: 检查账号是否被锁定（NIST SP 800-63B 账号级锁定）
         if (isRedisAvailable()) {
-            String lockKey = LOGIN_LOCK_PREFIX + email;
-            if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
-                log.warn("账号已锁定, email={}", email);
-                throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
+            try {
+                String lockKey = LOGIN_LOCK_PREFIX + email;
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
+                    log.warn("账号已锁定, email={}", email);
+                    throw new BusinessException(ResultCode.UNAUTHORIZED, "邮箱或密码错误");
+                }
+            } catch (BusinessException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("Redis 锁定检查异常，降级放行: {}", e.getMessage());
             }
         }
 
@@ -121,7 +127,10 @@ public class AuthServiceImpl implements IAuthService {
             String failKey = LOGIN_FAIL_PREFIX + email;
             Long failCount = redisTemplate.opsForValue().increment(failKey);
             if (failCount != null) {
-                redisTemplate.expire(failKey, LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                // H1 修复: 仅首次失败设 TTL（固定窗口），避免滑动窗口 DoS
+                if (failCount == 1L) {
+                    redisTemplate.expire(failKey, LOCK_DURATION_MINUTES, java.util.concurrent.TimeUnit.MINUTES);
+                }
                 if (failCount >= MAX_LOGIN_ATTEMPTS) {
                     String lockKey = LOGIN_LOCK_PREFIX + email;
                     redisTemplate.opsForValue().set(lockKey, "1",

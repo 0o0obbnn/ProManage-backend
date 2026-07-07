@@ -245,10 +245,8 @@ public class TokenBlacklistService {
 
         // For now, just log statistics
         try {
-            var keys = redisTemplate.keys(BLACKLIST_PREFIX + "*");
-            if (keys != null) {
-                log.info("Token blacklist cleanup completed. Active blacklisted tokens: {}", keys.size());
-            }
+            var keys = scanKeys(BLACKLIST_PREFIX + "*");
+            log.info("Token blacklist cleanup completed. Active blacklisted tokens: {}", keys.size());
         } catch (Exception e) {
             log.error("Error during token blacklist cleanup", e);
         }
@@ -261,11 +259,11 @@ public class TokenBlacklistService {
      */
     public BlacklistStatistics getStatistics() {
         try {
-            var tokenKeys = redisTemplate.keys(BLACKLIST_PREFIX + "*");
-            var userKeys = redisTemplate.keys(BLACKLIST_SET_PREFIX + "*");
+            var tokenKeys = scanKeys(BLACKLIST_PREFIX + "*");
+            var userKeys = scanKeys(BLACKLIST_SET_PREFIX + "*");
 
-            long totalBlacklisted = tokenKeys != null ? tokenKeys.size() : 0;
-            long totalUsers = userKeys != null ? userKeys.size() : 0;
+            long totalBlacklisted = tokenKeys.size();
+            long totalUsers = userKeys.size();
 
             return new BlacklistStatistics(totalBlacklisted, totalUsers);
 
@@ -278,6 +276,24 @@ public class TokenBlacklistService {
     /**
      * Blacklist statistics
      */
+    /**
+     * H4 修复: 用 SCAN 替代 KEYS，避免阻塞 Redis。
+     */
+    private java.util.Set<String> scanKeys(String pattern) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        try (org.springframework.data.redis.core.Cursor<byte[]> cursor = redisTemplate.getConnectionFactory()
+                .getConnection().scan(
+                    org.springframework.data.redis.core.ScanOptions.scanOptions()
+                        .match(pattern).count(500).build())) {
+            while (cursor.hasNext()) {
+                keys.add(new String(cursor.next()));
+            }
+        } catch (Exception e) {
+            log.warn("SCAN 失败, pattern={}: {}", pattern, e.getMessage());
+        }
+        return keys;
+    }
+
     public static class BlacklistStatistics {
         private final long totalBlacklistedTokens;
         private final long totalUsersWithBlacklistedTokens;

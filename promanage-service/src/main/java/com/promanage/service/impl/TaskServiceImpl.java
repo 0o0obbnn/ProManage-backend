@@ -271,7 +271,7 @@ public class TaskServiceImpl implements ITaskService {
         task.setUpdaterId((long) userId);
 
         // 如果状态变为已完成，设置完成日期
-        if (status == 3) { // 已完成
+        if (TaskStatus.DONE.getCode().equals(status)) {
             task.setCompletedDate(java.time.LocalDate.now());
         }
 

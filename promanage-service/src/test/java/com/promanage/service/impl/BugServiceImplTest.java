@@ -70,13 +70,12 @@ class BugServiceImplTest {
     }
 
     @Test
-    @DisplayName("getBugById: 不存在时返回 null（由调用方决定是否抛异常）")
-    void shouldReturnNull_whenBugNotFound() {
+    @DisplayName("getBugById: 不存在时抛 DATA_NOT_FOUND")
+    void shouldThrowNotFound_whenBugNotExists() {
         when(bugMapper.selectById(BUG_ID)).thenReturn(null);
 
-        Bug result = bugService.getBugById(BUG_ID);
-
-        assertThat(result).isNull();
+        assertThatThrownBy(() -> bugService.getBugById(BUG_ID))
+                .isInstanceOf(com.promanage.common.exception.BusinessException.class);
     }
 
     // ==================== listBugs ====================

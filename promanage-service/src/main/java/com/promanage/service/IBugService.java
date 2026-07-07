@@ -2,13 +2,16 @@ package com.promanage.service;
 
 import com.promanage.common.result.PageResult;
 import com.promanage.service.entity.Bug;
+import com.promanage.service.entity.BugActivity;
+
+import java.util.List;
 
 /**
- * 缺陷服务接口（B9：测试 FAIL 自动建 Bug + Bug CRUD）。
+ * 缺陷服务接口（B9：测试 FAIL 自动建 Bug + Bug CRUD + 评论/活动）。
  *
  * <p>对 {@code BugController} 原先直接注入 {@code BugMapper}/{@code BugActivityMapper}
- * 的分层问题进行收口：写操作（创建/更新/状态变更/删除）由本服务统一封装，
- * 内部维护 {@link com.promanage.service.entity.BugActivity} 事件记录。</p>
+ * 的分层问题进行收口：所有持久化操作由本服务统一封装，
+ * 内部维护 {@link BugActivity} 事件记录。</p>
  *
  * @author ProManage Team
  * @since M1-08
@@ -84,4 +87,38 @@ public interface IBugService {
      */
     void createBugFromTestFailure(Long testCaseId, Long testExecutionId,
                                   String failureReason, Long creatorId, Long projectId);
+
+    // ===== M3: 列表查询/批量删除/评论/活动 =====
+
+    /**
+     * M3: 高级列表查询（支持 keyword/assigneeId）。
+     */
+    PageResult<Bug> listBugsFiltered(Long projectId, String keyword,
+                                     Long assigneeId, Integer status, Integer severity,
+                                     Integer priority, int page, int pageSize);
+
+    /**
+     * M3: 批量删除（逐个校验存在后逻辑删除）。
+     */
+    void batchDeleteBugs(List<Long> ids, Long operatorId);
+
+    /**
+     * M3: 获取缺陷评论列表（BugActivity action=COMMENT）。
+     */
+    List<BugActivity> listBugComments(Long bugId);
+
+    /**
+     * M3: 发表评论（创建 BugActivity action=COMMENT）。
+     */
+    BugActivity addBugComment(Long bugId, String content, Long authorId);
+
+    /**
+     * M3: 删除评论。
+     */
+    void deleteBugComment(Long commentId);
+
+    /**
+     * M3: 获取缺陷全部活动历史。
+     */
+    List<BugActivity> listBugActivities(Long bugId);
 }

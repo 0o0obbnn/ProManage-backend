@@ -45,9 +45,9 @@ public class BugServiceImpl implements IBugService {
     @Override
     public Bug getBugById(Long id) {
         if (id == null) {
-            return null;
+            throw new BusinessException(ResultCode.PARAM_ERROR, "缺陷ID不能为空");
         }
-        return bugMapper.selectById(id);
+        return requireBug(id); // L2: 不存在抛 DATA_NOT_FOUND，与 requireBug 一致
     }
 
     @Override
@@ -234,5 +234,74 @@ public class BugServiceImpl implements IBugService {
     private Long currentOrgId() {
         Long tid = TenantContext.getTenantId();
         return tid != null ? tid : 1L;
+    }
+
+    // ===== M3: 列表查询/批量删除/评论/活动 =====
+
+    @Override
+    public PageResult<Bug> listBugsFiltered(Long projectId, String keyword,
+                                            Long assigneeId, Integer status, Integer severity,
+                                            Integer priority, int page, int pageSize) {
+        LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
+                .eq(projectId != null, Bug::getProjectId, projectId)
+                .eq(status != null, Bug::getStatus, status)
+                .eq(severity != null, Bug::getSeverity, severity)
+                .eq(priority != null, Bug::getPriority, priority)
+                .eq(assigneeId != null, Bug::getAssigneeId, assigneeId);
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword;
+            wrapper.and(w -> w.like(Bug::getTitle, kw).or().like(Bug::getDescription, kw));
+        }
+        wrapper.orderByDesc(Bug::getId);
+
+        IPage<Bug> pageParam = new Page<>(page, pageSize);
+        IPage<Bug> result = bugMapper.selectPage(pageParam, wrapper);
+        return PageResult.of(result);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchDeleteBugs(List<Long> ids, Long operatorId) {
+        if (ids == null || ids.isEmpty()) return;
+        for (Long id : ids) {
+            deleteBug(id, operatorId); // 复用：校验存在 + 逻辑删除
+        }
+    }
+
+    @Override
+    public List<BugActivity> listBugComments(Long bugId) {
+        return bugActivityMapper.selectList(
+                new LambdaQueryWrapper<BugActivity>()
+                        .eq(BugActivity::getBugId, bugId)
+                        .eq(BugActivity::getAction, "COMMENT")
+                        .orderByAsc(BugActivity::getCreatedAt));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public BugActivity addBugComment(Long bugId, String content, Long authorId) {
+        BugActivity comment = new BugActivity();
+        comment.setBugId(bugId);
+        comment.setAction("COMMENT");
+        comment.setComment(content);
+        comment.setActorId(authorId);
+        comment.setOrganizationId(currentOrgId());
+        comment.setCreatedAt(LocalDateTime.now());
+        bugActivityMapper.insert(comment);
+        return comment;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBugComment(Long commentId) {
+        bugActivityMapper.deleteById(commentId);
+    }
+
+    @Override
+    public List<BugActivity> listBugActivities(Long bugId) {
+        return bugActivityMapper.selectList(
+                new LambdaQueryWrapper<BugActivity>()
+                        .eq(BugActivity::getBugId, bugId)
+                        .orderByAsc(BugActivity::getCreatedAt));
     }
 }

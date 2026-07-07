@@ -183,7 +183,7 @@ class BugControllerTest {
     @Test
     @DisplayName("非项目成员批量删除缺陷应返回403")
     void batchDeleteBugs_notMember_shouldReturn403() throws Exception {
-        when(bugMapper.selectById(1L)).thenReturn(bugInProject(PROJECT_B));
+        when(bugService.getBugById(1L)).thenReturn(bugInProject(PROJECT_B));
         mockMvc.perform(post("/api/v1/test/bugs/batch-delete")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ids\":[1]}"))
@@ -221,7 +221,7 @@ class BugControllerTest {
         Bug bug = bugInProject(PROJECT_A);
         bug.setId(55L);
         when(bugService.getBugById(55L)).thenReturn(bug);
-        when(bugActivityMapper.selectList(any())).thenReturn(Collections.emptyList());
+        when(bugService.listBugActivities(any())).thenReturn(Collections.emptyList());
         mockMvc.perform(get("/api/v1/test/bugs/{id}", 55L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))

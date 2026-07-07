@@ -1,6 +1,5 @@
 package com.promanage.api.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
@@ -13,9 +12,6 @@ import com.promanage.service.IProjectService;
 import com.promanage.service.IUserService;
 import com.promanage.service.entity.Bug;
 import com.promanage.service.entity.BugActivity;
-// TODO: 评论/批量删除仍直接访问 Mapper，待后续迁移到 BugService（保留过渡）
-import com.promanage.service.mapper.BugActivityMapper;
-import com.promanage.service.mapper.BugMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
@@ -56,9 +52,6 @@ import java.util.stream.Collectors;
 public class BugController {
 
     private final IBugService bugService;
-    // TODO: 迁移到 BugService —— 评论子资源查询/批量删除仍直接使用 Mapper（过渡保留）
-    private final BugMapper bugMapper;
-    private final BugActivityMapper bugActivityMapper;
     private final IProjectService projectService;
     private final IUserService userService;
 
@@ -175,27 +168,15 @@ public class BugController {
         }
         assertProjectMember(projectId, userId);
 
-        LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
-                .eq(projectId != null, Bug::getProjectId, projectId)
-                .eq(status != null, Bug::getStatus, toStatusCode(status))
-                .eq(severity != null, Bug::getSeverity, toSeverityCode(severity))
-                .eq(priority != null, Bug::getPriority, toPriorityCode(priority))
-                .eq(assigneeId != null, Bug::getAssigneeId, assigneeId);
-        if (keyword != null && !keyword.isBlank()) {
-            String kw = keyword;
-            wrapper.and(w -> w.like(Bug::getTitle, kw).or().like(Bug::getDescription, kw));
-        }
-        wrapper.orderByDesc(Bug::getId);
+        PageResult<Bug> bugPage = bugService.listBugsFiltered(
+                projectId, keyword, assigneeId,
+                status != null ? toStatusCode(status) : null,
+                severity != null ? toSeverityCode(severity) : null,
+                priority != null ? toPriorityCode(priority) : null,
+                page, pageSize);
 
-        List<Bug> bugs = bugMapper.selectList(wrapper);
-        List<BugCompat> filtered = bugs.stream().map(this::toCompat).collect(Collectors.toList());
-
-        int total = filtered.size();
-        int fromIndex = Math.min((page - 1) * pageSize, total);
-        int toIndex = Math.min(fromIndex + pageSize, total);
-        List<BugCompat> pageData = fromIndex >= toIndex ? Collections.emptyList() : filtered.subList(fromIndex, toIndex);
-
-        PageResult<BugCompat> result = PageResult.of(pageData, (long) total, page, pageSize);
+        List<BugCompat> filtered = bugPage.getList().stream().map(this::toCompat).collect(Collectors.toList());
+        PageResult<BugCompat> result = PageResult.of(filtered, bugPage.getTotal(), page, pageSize);
         return Result.success(result);
     }
 
@@ -205,9 +186,6 @@ public class BugController {
     public Result<BugCompat> getBug(@PathVariable Long id) {
         log.info("获取缺陷详情: id={}", id);
         Bug bug = bugService.getBugById(id);
-        if (bug == null) {
-            throw new BusinessException("缺陷不存在");
-        }
         assertProjectMember(bug.getProjectId(), currentUserId());
         List<BugActivity> activities = listActivities(id);
         return Result.success(toCompat(bug, activities));
@@ -262,9 +240,6 @@ public class BugController {
     public Result<BugCompat> updateBug(@PathVariable Long id, @RequestBody BugCompat request) {
         log.info("更新缺陷: id={}", id);
         Bug existing = bugService.getBugById(id);
-        if (existing == null) {
-            throw new BusinessException("缺陷不存在");
-        }
         assertProjectMember(existing.getProjectId(), currentUserId());
 
         Bug update = new Bug();
@@ -291,9 +266,6 @@ public class BugController {
         Long currentUserId = currentUserId();
 
         Bug existing = bugService.getBugById(id);
-        if (existing == null) {
-            throw new BusinessException("缺陷不存在");
-        }
         assertProjectMember(existing.getProjectId(), currentUserId);
 
         // 状态转换 + 状态机校验 + 活动记录统一由 Service 处理（非法转移抛 BusinessException）
@@ -309,9 +281,6 @@ public class BugController {
     public Result<Void> deleteBug(@PathVariable Long id) {
         log.info("删除缺陷: id={}", id);
         Bug bug = bugService.getBugById(id);
-        if (bug == null) {
-            throw new BusinessException("缺陷不存在");
-        }
         assertProjectMember(bug.getProjectId(), currentUserId());
         bugService.deleteBug(id, currentUserId());
         return Result.success();
@@ -325,13 +294,10 @@ public class BugController {
         Long userId = currentUserId();
         if (request.getIds() != null) {
             for (Long id : request.getIds()) {
-                Bug bug = bugMapper.selectById(id);
-                if (bug == null) {
-                    throw new BusinessException("缺陷不存在: " + id);
-                }
+                Bug bug = bugService.getBugById(id);
                 assertProjectMember(bug.getProjectId(), userId);
-                bugMapper.deleteById(id);
             }
+            bugService.batchDeleteBugs(request.getIds(), userId);
         }
         return Result.success();
     }
@@ -346,11 +312,7 @@ public class BugController {
         Long userId = currentUserId();
         Bug bug = requireBug(bugId);
         assertProjectMember(bug.getProjectId(), userId);
-        List<BugActivity> comments = bugActivityMapper.selectList(
-                new LambdaQueryWrapper<BugActivity>()
-                        .eq(BugActivity::getBugId, bugId)
-                        .eq(BugActivity::getAction, "COMMENT")
-                        .orderByAsc(BugActivity::getCreatedAt));
+        List<BugActivity> comments = bugService.listBugComments(bugId);
         return Result.success(comments.stream().map(this::toCommentCompat).collect(Collectors.toList()));
     }
 
@@ -363,14 +325,7 @@ public class BugController {
         Bug bug = requireBug(bugId);
         assertProjectMember(bug.getProjectId(), currentUserId);
 
-        BugActivity comment = new BugActivity();
-        comment.setBugId(bugId);
-        comment.setAction("COMMENT");
-        comment.setComment(request.getContent());
-        comment.setActorId(currentUserId);
-        comment.setOrganizationId(currentOrgId(currentUserId));
-        comment.setCreatedAt(LocalDateTime.now());
-        bugActivityMapper.insert(comment);
+        BugActivity comment = bugService.addBugComment(bugId, request.getContent(), currentUserId);
 
         return Result.success(toCommentCompat(comment));
     }
@@ -383,7 +338,7 @@ public class BugController {
         Long userId = currentUserId();
         Bug bug = requireBug(bugId);
         assertProjectMember(bug.getProjectId(), userId);
-        bugActivityMapper.deleteById(commentId);
+        bugService.deleteBugComment(commentId);
         return Result.success();
     }
 
@@ -412,9 +367,6 @@ public class BugController {
      */
     private Bug requireBug(Long bugId) {
         Bug bug = bugService.getBugById(bugId);
-        if (bug == null) {
-            throw new BusinessException("缺陷不存在");
-        }
         return bug;
     }
 
@@ -502,10 +454,7 @@ public class BugController {
     }
 
     private List<BugActivity> listActivities(Long bugId) {
-        return bugActivityMapper.selectList(
-                new LambdaQueryWrapper<BugActivity>()
-                        .eq(BugActivity::getBugId, bugId)
-                        .orderByAsc(BugActivity::getCreatedAt));
+        return bugService.listBugActivities(bugId);
     }
 
     private Integer toStatusCode(String status) {

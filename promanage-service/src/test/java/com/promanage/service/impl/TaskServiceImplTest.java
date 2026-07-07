@@ -498,7 +498,7 @@ class TaskServiceImplTest {
         when(taskMapper.selectById(1L)).thenReturn(main);
         when(taskMapper.selectList(any())).thenReturn(java.util.Collections.emptyList()); // 无子任务
         when(taskDependencyMapper.selectList(any())).thenReturn(java.util.Arrays.asList(depRel));
-        when(taskMapper.selectById(2L)).thenReturn(dep);
+        when(taskMapper.selectBatchIds(any())).thenReturn(java.util.Collections.singletonList(dep));
 
         // When & Then: 转 IN_PROGRESS(1) 应被拦截
         BusinessException ex = assertThrows(BusinessException.class,
@@ -522,7 +522,7 @@ class TaskServiceImplTest {
         when(taskMapper.selectById(1L)).thenReturn(main);
         when(taskMapper.selectList(any())).thenReturn(java.util.Collections.emptyList()); // 无子任务
         when(taskDependencyMapper.selectList(any())).thenReturn(java.util.Arrays.asList(depRel));
-        when(taskMapper.selectById(2L)).thenReturn(dep);
+        when(taskMapper.selectBatchIds(any())).thenReturn(java.util.Collections.singletonList(dep));
         when(taskMapper.updateById((Task) any())).thenReturn(1);
 
         // When: 转 IN_PROGRESS(1) 正常执行

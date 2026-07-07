@@ -249,10 +249,15 @@ public class TaskServiceImpl implements ITaskService {
                             .eq(TaskDependency::getDependentTaskId, taskId));
             List<Long> blockedBy = deps.stream()
                     .map(TaskDependency::getPrerequisiteTaskId)
-                    .filter(depId -> {
-                        Task dep = taskMapper.selectById(depId);
-                        return dep != null && !TaskStatus.DONE.getCode().equals(dep.getStatus());
-                    })
+                    .distinct()
+                    .collect(java.util.stream.Collectors.toList());
+            // M1 修复: 批量查询替代逐个 selectById（消除 N+1）
+            List<Task> prerequisites = blockedBy.isEmpty()
+                    ? java.util.Collections.emptyList()
+                    : taskMapper.selectBatchIds(blockedBy);
+            blockedBy = prerequisites.stream()
+                    .filter(dep -> !TaskStatus.DONE.getCode().equals(dep.getStatus()))
+                    .map(Task::getId)
                     .collect(java.util.stream.Collectors.toList());
             if (!blockedBy.isEmpty()) {
                 throw new BusinessException(ResultCode.OPERATION_FAILED,

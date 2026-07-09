@@ -84,6 +84,11 @@ public enum ResultCode {
      */
     GATEWAY_TIMEOUT(504, "网关超时"),
 
+    /**
+     * 功能尚未实现
+     */
+    NOT_IMPLEMENTED(501, "功能尚未实现"),
+
     // ========== 业务错误 1xxx ==========
     /**
      * 业务异常
@@ -263,7 +268,43 @@ public enum ResultCode {
     /**
      * 测试用例已存在
      */
-    TEST_CASE_ALREADY_EXISTS(6002, "测试用例已存在");
+    TEST_CASE_ALREADY_EXISTS(6002, "测试用例已存在"),
+
+    // ========== AI服务相关错误 7xxx ==========
+    /**
+     * Swagger 文档解析失败
+     */
+    INVALID_SWAGGER(7001, "Swagger 文档解析失败"),
+
+    /**
+     * swaggerContent 为空
+     */
+    MISSING_SWAGGER(7002, "swaggerContent 为空"),
+
+    /**
+     * 组织月配额超限
+     */
+    QUOTA_EXCEEDED(7003, "组织月配额超限"),
+
+    /**
+     * threadId 不存在或已过期
+     */
+    THREAD_NOT_FOUND(7004, "threadId 不存在或已过期"),
+
+    /**
+     * 线程不在挂起状态
+     */
+    THREAD_NOT_INTERRUPTED(7005, "线程不在挂起状态"),
+
+    /**
+     * 任务已完成/已取消
+     */
+    TASK_ALREADY_FINISHED(7006, "任务已完成/已取消"),
+
+    /**
+     * LangGraph 服务不可达
+     */
+    AI_SERVICE_UNAVAILABLE(7007, "LangGraph 服务不可达");
 
     /**
      * 响应码

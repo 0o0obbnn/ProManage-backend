@@ -149,6 +149,10 @@ spring-boot-devtools.properties
 /generated/
 /generated-sources/
 /generated-test-sources/
+# springdoc-openapi-maven-plugin 导出产物（构建期生成于 target/，禁止提交到源码树）
+# 仓库 OpenAPI 单一事实源为 docs/current/03-shared-contract/openapi.yaml
+**/src/main/resources/openapi.json
+**/src/main/resources/openapi.yaml
 
 # Docker
 docker-compose.override.yml

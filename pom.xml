@@ -373,21 +373,21 @@
                         </goals>
                         <configuration>
                             <rules>
-                                <!-- 全局基线：宽松阈值（覆盖率分级策略，转型期逐步收紧） -->
+                                <!-- 全局基线：防退化底线（覆盖率分级策略，转型期逐步收紧） -->
                                 <!-- 各模块实际覆盖率：common 30%, infrastructure 15%, service 68%, api 49% -->
-                                <!-- 设 15% 确保所有模块能过，同时防退化 -->
+                                <!-- 当前：LINE/BRANCH 均 12%（略高于旧 10%，防退化；目标分模块逐步到 30%+） -->
                                 <rule>
                                     <element>BUNDLE</element>
                                     <limits>
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.10</minimum>
+                                            <minimum>0.12</minimum>
                                         </limit>
                                         <limit>
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.10</minimum>
+                                            <minimum>0.12</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

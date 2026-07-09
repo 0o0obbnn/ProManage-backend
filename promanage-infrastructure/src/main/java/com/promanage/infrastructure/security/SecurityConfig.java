@@ -48,6 +48,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final ProblemDetailAccessDeniedHandler problemDetailAccessDeniedHandler; // S5: RFC 9457 403 处理
     private final UserDetailsService userDetailsService; // Injected UserDetailsService
     private final RateLimitFilter rateLimitFilter; // Rate limiting filter
     private final SecurityHeadersFilter securityHeadersFilter; // Security headers filter
@@ -139,6 +140,9 @@ public class SecurityConfig {
                 // Configure exception handling
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        // S5: 补充 AccessDeniedHandler，使过滤器链抛出的 AccessDeniedException
+                        // 走 RFC 9457 ProblemDetail 输出，而非 Spring 默认错误页（对齐 ADR 0004）
+                        .accessDeniedHandler(problemDetailAccessDeniedHandler)
                 )
 
                 // Configure session management (stateless for JWT)

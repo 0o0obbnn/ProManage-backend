@@ -215,7 +215,10 @@ public class PasswordServiceImpl implements IPasswordService {
             String suffix = sha1.substring(5);
             // k-anonymity: 只发送前5位，服务端返回所有匹配的 suffix
             java.net.URL url = new java.net.URL("https://api.pwnedpasswords.com/range/" + prefix);
-            try (java.io.InputStream is = url.openStream()) {
+            java.net.URLConnection conn = url.openConnection();
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(5000);
+            try (java.io.InputStream is = conn.getInputStream()) {
                 String response = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 return response.contains(suffix);
             }

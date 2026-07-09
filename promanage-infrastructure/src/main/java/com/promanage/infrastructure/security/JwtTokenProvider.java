@@ -352,6 +352,7 @@ public class JwtTokenProvider {
     private Claims getClaimsFromToken(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
+                .requireIssuer(jwtIssuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -367,6 +368,7 @@ public class JwtTokenProvider {
         try {
             Jwts.parser()
                     .verifyWith(getSigningKey())
+                    .requireIssuer(jwtIssuer)
                     .build()
                     .parseSignedClaims(token);
             return true;
@@ -380,6 +382,8 @@ public class JwtTokenProvider {
             log.error("JWT token is unsupported: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
             log.error("JWT claims string is empty: {}", e.getMessage());
+        } catch (io.jsonwebtoken.IncorrectClaimException e) {
+            log.error("JWT claim validation failed (issuer/subject mismatch): {}", e.getMessage());
         } catch (Exception e) {
             log.error("JWT token validation failed: {}", e.getMessage());
         }

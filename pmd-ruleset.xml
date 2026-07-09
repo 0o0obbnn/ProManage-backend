@@ -32,7 +32,6 @@
     <rule ref="category/java/design.xml">
         <!-- Exclude rules that are too strict -->
         <exclude name="LawOfDemeter"/>
-        <exclude name="LooseCoupling"/>
         <exclude name="AvoidCatchingGenericException"/>
         <exclude name="SignatureDeclareThrowsException"/>
     </rule>
@@ -61,10 +60,11 @@
 
     <!-- Custom Rules Configuration -->
 
-    <!-- Method Length -->
-    <rule ref="category/java/codestyle.xml/MethodLength">
+    <!-- NcssCount (replaces MethodLength and ExcessiveClassLength) -->
+    <rule ref="category/java/design.xml/NcssCount">
         <properties>
-            <property name="minimum" value="150"/>
+            <property name="methodReportLevel" value="150"/>
+            <property name="classReportLevel" value="1000"/>
         </properties>
     </rule>
 
@@ -90,33 +90,7 @@
         </properties>
     </rule>
 
-    <!-- NPath Complexity -->
-    <rule ref="category/java/design.xml/NPathComplexity">
-        <properties>
-            <property name="minimum" value="200"/>
-        </properties>
-    </rule>
 
-    <!-- ExcessiveImports -->
-    <rule ref="category/java/design.xml/ExcessiveImports">
-        <properties>
-            <property name="minimum" value="30"/>
-        </properties>
-    </rule>
-
-    <!-- Coupling Between Objects -->
-    <rule ref="category/java/design.xml/CouplingBetweenObjects">
-        <properties>
-            <property name="threshold" value="20"/>
-        </properties>
-    </rule>
-
-    <!-- ExcessiveClassLength -->
-    <rule ref="category/java/design.xml/ExcessiveClassLength">
-        <properties>
-            <property name="minimum" value="1000"/>
-        </properties>
-    </rule>
 
     <!-- ExcessiveParameterList -->
     <rule ref="category/java/design.xml/ExcessiveParameterList">

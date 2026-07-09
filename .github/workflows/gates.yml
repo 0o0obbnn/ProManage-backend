@@ -2,13 +2,17 @@
 # 文档：docs/current/07-standards/CI门禁规格.md G7/G8
 # 受保护文件（R4 门禁配置保护）：改动须单独 PR + 人工批准
 
-name: Quality Gates
+# DEPRECATED — DO NOT USE.
+# GitHub Actions only reads workflows from the repository-root .github/workflows/.
+# This file lives in a subdirectory and has NEVER been executed by GitHub
+# (see community discussion #18055). It also references scripts/grep-gate.sh which does
+# not exist. The authoritative quality gates live in /.github/workflows/gates.yml (G1–G10);
+# the G1 Semgrep gate there already covers the anti-cheat patterns this file intended.
+# Triggers below are neutralized to workflow_dispatch only to prevent accidental use.
+name: "[DEPRECATED] Quality Gates"
 
 on:
-  push:
-    branches: ["main", "develop"]
-  pull_request:
-    branches: ["main", "develop"]
+  workflow_dispatch:
 
 jobs:
   # G7: 反作弊 grep 门禁（防偷懒/跳测试/吞异常）

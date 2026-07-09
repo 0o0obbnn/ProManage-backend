@@ -1,10 +1,13 @@
-name: Code Quality Analysis
+# DEPRECATED — DO NOT USE.
+# GitHub Actions only reads workflows from the repository-root .github/workflows/.
+# This file lives in a subdirectory and has NEVER been executed by GitHub
+# (see community discussion #18055). Code quality is now enforced by the root workflow
+# /.github/workflows/gates.yml gate G2 (JaCoCo coverage check + Checkstyle), which
+# replaces SonarQube (no token / external service required).
+# Triggers below are neutralized to workflow_dispatch only to prevent accidental use.
+name: "[DEPRECATED] Code Quality Analysis"
 
 on:
-  push:
-    branches: [ "main", "develop" ]
-  pull_request:
-    branches: [ "main", "develop" ]
   workflow_dispatch:
 
 jobs:

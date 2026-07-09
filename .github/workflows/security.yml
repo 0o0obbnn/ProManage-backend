@@ -2,16 +2,16 @@
 # 文档：docs/current/07-standards/CI门禁规格.md G11/G12
 # 受保护文件（R4 门禁配置保护）：改动须单独 PR + 人工批准
 
-name: Security Scan
+# DEPRECATED — DO NOT USE.
+# GitHub Actions only reads workflows from the repository-root .github/workflows/.
+# This file lives in a subdirectory and has NEVER been executed by GitHub
+# (see community discussion #18055). Its capabilities have been lifted into the root
+# workflow /.github/workflows/gates.yml: gitleaks → gate G7, OWASP dependency-check → gate G10.
+# Triggers below are neutralized to workflow_dispatch only to prevent accidental use.
+name: "[DEPRECATED] Security Scan"
 
 on:
-  push:
-    branches: ["main", "develop"]
-  pull_request:
-    branches: ["main", "develop"]
-  schedule:
-    # 每周一 02:00 UTC 全量扫描
-    - cron: "0 2 * * 1"
+  workflow_dispatch:
 
 jobs:
   # G12: 秘密扫描 — 检测提交中是否泄露密钥/令牌/凭证

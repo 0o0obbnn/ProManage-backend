@@ -74,16 +74,8 @@ public class ProjectController {
             effectiveOrganizationId = 0L;
         }
 
-        try {
-            PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
-            return Result.success(result);
-        } catch (BusinessException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.warn("分页查询项目降级返回空列表, userId={}, organizationId={}, err={}", userId, effectiveOrganizationId, ex.getMessage());
-            return Result.success(PageResult.of(List.of(), 0L, page, pageSize));
-        }
-    }
+        PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
+        return Result.success(result);
 
     @GetMapping("/check-code")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")

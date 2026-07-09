@@ -117,9 +117,17 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
         // 缓存首次响应快照并回写到真实响应
         byte[] body = wrapper.getContentAsByteArray();
-        CachedResponse snapshot = new CachedResponse(wrapper.getStatus(), wrapper.getContentType(), body);
+        int status = wrapper.getStatus();
+        if (status >= 500) {
+            // 5xx 视为可重试的瞬时失败：释放占位，不缓存响应，允许客户端用相同 key 重试
+            store.release(cacheKey);
+            log.warn("首次响应为 5xx，释放幂等占位以允许重试（不缓存）: key={}, status={}", cacheKey, status);
+            wrapper.copyBodyToResponse();
+            return;
+        }
+        CachedResponse snapshot = new CachedResponse(status, wrapper.getContentType(), body);
         store.cacheResponse(cacheKey, snapshot, ttl);
-        log.debug("已缓存首次响应: key={}, status={}, bytes={}", cacheKey, wrapper.getStatus(), body.length);
+        log.debug("已缓存首次响应: key={}, status={}, bytes={}", cacheKey, status, body.length);
         wrapper.copyBodyToResponse();
     }
 

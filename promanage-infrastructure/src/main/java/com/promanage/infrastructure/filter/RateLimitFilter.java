@@ -9,13 +9,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.Collections;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
 
@@ -44,6 +45,20 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class RateLimitFilter extends OncePerRequestFilter {
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+
+    /**
+     * 原子 INCR + PEXPIRE Lua 脚本（修复非原子 INCR/EXPIRE：若两步之间 JVM/Redis 崩溃，
+     * key 无 TTL → 永久限流锁死）。脚本在首次 INCR（count==1）时设置 PEXPIRE，单次 Redis 往返完成。
+     */
+    private static final DefaultRedisScript<Long> RATE_LIMIT_SCRIPT;
+    static {
+        RATE_LIMIT_SCRIPT = new DefaultRedisScript<>();
+        RATE_LIMIT_SCRIPT.setScriptText(
+                "local count = redis.call('incr', KEYS[1]) " +
+                "if count == 1 then redis.call('pexpire', KEYS[1], ARGV[1]) end " +
+                "return count");
+        RATE_LIMIT_SCRIPT.setResultType(Long.class);
+    }
 
 
     private final RedisTemplate<String, String> redisTemplate;
@@ -128,15 +143,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private void checkRateLimit(String clientIP, String prefix, int limit, Duration window) {
         String key = RATE_LIMIT_PREFIX + prefix + clientIP;
 
-        Long currentCount = redisTemplate.opsForValue().increment(key);
+        // 原子 INCR + 条件 PEXPIRE：单次 Redis 往返，避免崩溃后 key 无 TTL 永久锁死
+        Long currentCount = redisTemplate.execute(
+                RATE_LIMIT_SCRIPT,
+                Collections.singletonList(key),
+                String.valueOf(window.toMillis()));
 
         if (currentCount == null) {
             currentCount = 1L;
-        }
-
-        // Set expiration on first request
-        if (currentCount == 1) {
-            redisTemplate.expire(key, window.toMillis(), TimeUnit.MILLISECONDS);
         }
 
         log.debug("Rate limit check - key: {}, count: {}, limit: {}", key, currentCount, limit);

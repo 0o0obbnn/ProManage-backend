@@ -1,7 +1,9 @@
 package com.promanage.service.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.promanage.common.entity.BaseEntity;
+import com.promanage.common.typehandler.ChangeRequestApprovalStatusTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -52,12 +54,14 @@ public class ChangeRequestApproval extends BaseEntity {
      * 审批状态：PENDING-待审批, APPROVED-已批准, REJECTED-已拒绝
      */
     @Schema(description = "审批状态", example = "APPROVED")
+    @TableField(value = "approval_status", typeHandler = ChangeRequestApprovalStatusTypeHandler.class)
     private String status;
 
     /**
      * 审批意见
      */
     @Schema(description = "审批意见", example = "同意此变更请求，建议尽快实施")
+    @TableField(value = "approval_comment")
     private String comments;
 
     /**

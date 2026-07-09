@@ -1,7 +1,9 @@
 package com.promanage.service.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.promanage.common.entity.BaseEntity;
+import com.promanage.common.typehandler.ChangeRequestStatusTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -44,6 +46,7 @@ public class ChangeRequest extends BaseEntity {
      * DRAFT-草稿, SUBMITTED-已提交, UNDER_REVIEW-审核中, APPROVED-已批准, REJECTED-已拒绝, IMPLEMENTED-已实施, CLOSED-已关闭
      */
     @Schema(description = "变更状态 (DRAFT-草稿, SUBMITTED-已提交, UNDER_REVIEW-审核中, APPROVED-已批准, REJECTED-已拒绝, IMPLEMENTED-已实施, CLOSED-已关闭)", example = "DRAFT")
+    @TableField(value = "status", typeHandler = ChangeRequestStatusTypeHandler.class)
     private String status;
 
     /**
@@ -88,12 +91,14 @@ public class ChangeRequest extends BaseEntity {
      * 预估工时（小时）
      */
     @Schema(description = "预估工时（小时）", example = "16")
+    @TableField(value = "estimated_effort_hours")
     private Integer estimatedEffort;
 
     /**
      * 实际工时（小时）
      */
     @Schema(description = "实际工时（小时）", example = "20")
+    @TableField(value = "actual_effort_hours")
     private Integer actualEffort;
 
     /**

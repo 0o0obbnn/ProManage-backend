@@ -121,31 +121,6 @@ public interface ProjectMapper extends BaseMapper<Project> {
     /**
      * 搜索项目（用于搜索服务）
      *
-     * @param params 搜索参数
-     * @return 项目列表
-     */
-    List<Project> searchProjects(@Param("params") java.util.Map<String, Object> params);
-
-    /**
-     * 统计搜索项目数量
-     *
-     * @param params 搜索参数
-     * @return 项目数量
-     */
-    long countSearchProjects(@Param("params") java.util.Map<String, Object> params);
-
-    /**
-     * 根据关键词获取不重复的项目名称
-     *
-     * @param keyword 关键词
-     * @param limit 限制数量
-     * @return 项目名称列表
-     */
-    List<String> getDistinctNamesByKeyword(@Param("keyword") String keyword, @Param("limit") Integer limit);
-
-    /**
-     * 搜索项目（用于搜索服务）
-     *
      * @param keyword 关键词
      * @param offset 偏移量
      * @param limit 限制数量

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.promanage.service.mapper.TagMapper">
+
+    <!-- 根据项目ID查询标签列表（projectId 为 null 时查全局标签） -->
+    <select id="findByProjectId" resultType="com.promanage.service.entity.Tag">
+        SELECT * FROM tags
+        WHERE deleted = false
+        AND (project_id = #{projectId} OR (#{projectId} IS NULL AND project_id IS NULL))
+        ORDER BY usage_count DESC, create_time DESC
+    </select>
+
+    <!-- 根据文档ID查询关联的标签（JOIN document_tags 关联表） -->
+    <select id="findByDocumentId" resultType="com.promanage.service.entity.Tag">
+        SELECT t.* FROM tags t
+        INNER JOIN document_tags dt ON t.id = dt.tag_id
+        WHERE dt.document_id = #{documentId}
+        AND t.deleted = false
+        ORDER BY t.usage_count DESC, t.create_time DESC
+    </select>
+
+    <!-- 根据名称查询标签（同项目下唯一；projectId 为 null 时查全局） -->
+    <select id="findByName" resultType="com.promanage.service.entity.Tag">
+        SELECT * FROM tags
+        WHERE deleted = false
+        AND name = #{name}
+        AND (project_id = #{projectId} OR (#{projectId} IS NULL AND project_id IS NULL))
+        LIMIT 1
+    </select>
+
+    <!-- 增加标签使用次数 -->
+    <update id="incrementUsageCount">
+        UPDATE tags
+        SET usage_count = usage_count + 1,
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{tagId}
+    </update>
+
+    <!-- 减少标签使用次数（不低于 0） -->
+    <update id="decrementUsageCount">
+        UPDATE tags
+        SET usage_count = CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END,
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{tagId}
+    </update>
+
+    <!-- 查询热门标签（按使用次数排序） -->
+    <select id="findPopularTags" resultType="com.promanage.service.entity.Tag">
+        SELECT * FROM tags
+        WHERE deleted = false
+        AND is_active = true
+        AND (project_id = #{projectId} OR (#{projectId} IS NULL AND project_id IS NULL))
+        ORDER BY usage_count DESC, create_time DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

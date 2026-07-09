@@ -27,7 +27,9 @@ public final class SensitiveMaskingUtils {
     }
 
     private static String maskPhone(String phone) {
-        if (phone.length() < 7) {
+        // 边界修复：原 `< 7` 对 7 位输入走 else 分支，保留前 3 + 后 4 = 全部 7 位，脱敏完全失效。
+        // 改为 `<= 7`，让 7 位及以下走 maskMiddle（仅保留首尾各 1 位）。
+        if (phone.length() <= 7) {
             return maskMiddle(phone, 1, 1);
         }
         return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);

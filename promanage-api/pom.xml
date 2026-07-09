@@ -149,6 +149,17 @@
             <artifactId>spring-modulith-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Testcontainers PostgreSQL (TD-07 真 PG 集成测试; TestcontainersConfig @ConditionalOnProperty 默认不激活, 需 -Dspring.test.testcontainers.enabled=true + Docker) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

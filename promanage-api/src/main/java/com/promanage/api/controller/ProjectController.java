@@ -76,6 +76,7 @@ public class ProjectController {
 
         PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
         return Result.success(result);
+    }
 
     @GetMapping("/check-code")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")

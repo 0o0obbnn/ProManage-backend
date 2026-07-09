@@ -6,6 +6,7 @@ import com.promanage.api.mapper.NotificationDtoMapper;
 import com.promanage.service.INotificationService;
 import com.promanage.service.ITaskService;
 import com.promanage.service.IUserService;
+import com.promanage.service.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,11 +51,14 @@ class DtoValidationTest {
     @Mock
     private NotificationDtoMapper notificationDtoMapper;
 
+    @Mock
+    private UserMapper userMapper;
+
     @BeforeEach
     void setUp() {
         SubTaskController subTaskController = new SubTaskController(taskService, userService);
         NotificationController notificationController =
-                new NotificationController(notificationService, notificationDtoMapper, userService);
+                new NotificationController(notificationService, notificationDtoMapper, userMapper);
 
         mockMvc = MockMvcBuilders.standaloneSetup(subTaskController, notificationController)
                 .setControllerAdvice(new GlobalExceptionHandler())

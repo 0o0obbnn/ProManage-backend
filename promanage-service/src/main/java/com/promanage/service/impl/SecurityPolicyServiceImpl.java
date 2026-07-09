@@ -32,6 +32,15 @@ public class SecurityPolicyServiceImpl extends ServiceImpl<SecurityPolicyMapper,
     }
 
     @Override
+    public List<SecurityPolicy> getActivePoliciesByScope(String scope) {
+        log.debug("查询 scope={} 下启用的安全策略", scope);
+        return this.list(new LambdaQueryWrapper<SecurityPolicy>()
+                .eq(SecurityPolicy::getScope, scope)
+                .eq(SecurityPolicy::getEnabled, true)
+                .eq(SecurityPolicy::getDeleted, false));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public SecurityPolicy createPolicy(SecurityPolicy policy) {
         log.info("创建安全策略: {}", policy.getName());

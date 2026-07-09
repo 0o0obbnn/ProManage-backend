@@ -15,6 +15,14 @@ public interface ISecurityPolicyService extends IService<SecurityPolicy> {
     List<SecurityPolicy> listPolicies();
 
     /**
+     * 按 scope 查询启用的安全策略（供 PolicyEnforcementPoint 强制执行点使用）。
+     *
+     * @param scope 策略作用域（对应 @PolicyEnforced.scope()）
+     * @return 该 scope 下已启用且未删除的策略列表
+     */
+    List<SecurityPolicy> getActivePoliciesByScope(String scope);
+
+    /**
      * 创建安全策略
      */
     SecurityPolicy createPolicy(SecurityPolicy policy);

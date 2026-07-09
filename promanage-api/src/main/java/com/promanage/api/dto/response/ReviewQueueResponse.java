@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import java.time.LocalDateTime;
+import com.promanage.common.enums.AiThreadStatus;
 
 @Data
 @Accessors(chain = true)
@@ -19,7 +20,7 @@ public class ReviewQueueResponse {
     private Long projectId;
 
     @Schema(description = "状态", example = "PENDING_REVIEW")
-    private String status;
+    private AiThreadStatus status;
 
     @Schema(description = "草稿数量", example = "12")
     private Integer draftCount;

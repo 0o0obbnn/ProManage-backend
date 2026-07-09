@@ -6,15 +6,16 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import java.util.List;
+import com.promanage.common.enums.AiReviewAction;
 
 @Data
 @Accessors(chain = true)
 @Schema(description = "提交人审决策请求")
 public class ReviewDecisionRequest {
 
-    @NotBlank(message = "审批动作不能为空")
+    @NotNull(message = "审批动作不能为空")
     @Schema(description = "审批动作 (approve/reject/rework)", example = "approve")
-    private String action;
+    private AiReviewAction action;
 
     @NotNull(message = "审批人ID不能为空")
     @Schema(description = "审批人ID", example = "42")

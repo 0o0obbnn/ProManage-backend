@@ -1,7 +1,10 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.EngineType;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ReviewStatus;
 import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TestCaseSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -180,4 +183,16 @@ public class CreateTestCaseRequest {
      */
     @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "MINOR")
     private Severity severity = Severity.MINOR;
+
+    @Schema(description = "来源", example = "AI")
+    private TestCaseSource source;
+
+    @Schema(description = "审核状态", example = "APPROVED")
+    private ReviewStatus reviewStatus;
+
+    @Schema(description = "生成引擎", example = "API")
+    private EngineType engineType;
+
+    @Schema(description = "AI置信度", example = "0.95")
+    private Double aiConfidence;
 }

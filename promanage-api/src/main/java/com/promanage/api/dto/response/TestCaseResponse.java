@@ -7,9 +7,12 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
-import com.promanage.common.enums.TestCaseStatus;
+import com.promanage.common.enums.EngineType;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ReviewStatus;
 import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TestCaseSource;
+import com.promanage.common.enums.TestCaseStatus;
 
 /**
  * 测试用例响应DTO
@@ -147,4 +150,16 @@ public class TestCaseResponse {
 
     @Schema(description = "执行历史数量", example = "5")
     private Integer executionCount;
+
+    @Schema(description = "来源", example = "AI")
+    private TestCaseSource source;
+
+    @Schema(description = "审核状态", example = "APPROVED")
+    private ReviewStatus reviewStatus;
+
+    @Schema(description = "生成引擎", example = "API")
+    private EngineType engineType;
+
+    @Schema(description = "AI置信度", example = "0.95")
+    private Double aiConfidence;
 }

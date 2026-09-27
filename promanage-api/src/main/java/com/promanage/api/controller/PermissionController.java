@@ -6,6 +6,7 @@ import com.promanage.service.dto.request.AssignPermissionsRequest;
 import com.promanage.service.dto.response.PermissionResponse;
 import com.promanage.service.dto.response.PermissionTreeResponse;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IPermissionService;
@@ -56,13 +57,13 @@ public class PermissionController {
             @Parameter(description = "父级权限ID") @RequestParam(required = false) Long parentId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取权限列表请求, userId={}, type={}, status={}, parentId={}", userId, type, status, parentId);
 
         // 检查权限
         if (!permissionService.hasPermissionViewPermission(userId)) {
-            throw new BusinessException("没有权限查看权限列表");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看权限列表");
         }
 
         // 暂时获取所有权限，后续需要根据参数过滤
@@ -87,13 +88,13 @@ public class PermissionController {
             @Parameter(description = "权限类型") @RequestParam(required = false) String type) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取权限树请求, userId={}, type={}", userId, type);
 
         // 检查权限
         if (!permissionService.hasPermissionViewPermission(userId)) {
-            throw new BusinessException("没有权限查看权限树");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看权限树");
         }
 
         List<PermissionTreeResponse> permissionTree = permissionService.getPermissionTree();
@@ -113,18 +114,18 @@ public class PermissionController {
     @Operation(summary = "获取权限详情", description = "获取权限的详细信息")
     public Result<PermissionResponse> getPermission(@PathVariable Long permissionId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取权限详情请求, permissionId={}, userId={}", permissionId, userId);
 
         // 检查权限
         if (!permissionService.hasPermissionViewPermission(userId)) {
-            throw new BusinessException("没有权限查看权限详情");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看权限详情");
         }
 
         PermissionResponse permission = permissionService.getPermissionById(permissionId);
         if (permission == null) {
-            throw new BusinessException("权限不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "权限不存在");
         }
 
         PermissionResponse response = permission;
@@ -144,14 +145,14 @@ public class PermissionController {
     @Operation(summary = "创建权限", description = "创建新的权限")
     public Result<PermissionResponse> createPermission(@Valid @RequestBody CreatePermissionRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建权限请求, userId={}, permissionName={}, permissionCode={}", 
                 userId, request.getPermissionName(), request.getPermissionCode());
 
         // 检查权限
         if (!permissionService.hasPermissionCreatePermission(userId)) {
-            throw new BusinessException("没有权限创建权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限创建权限");
         }
 
         Long permissionId = permissionService.createPermission(request);
@@ -178,18 +179,18 @@ public class PermissionController {
             @Valid @RequestBody UpdatePermissionRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新权限请求, permissionId={}, userId={}", permissionId, userId);
 
         // 检查权限
         if (!permissionService.hasPermissionEditPermission(userId)) {
-            throw new BusinessException("没有权限编辑权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限编辑权限");
         }
 
         PermissionResponse permission = permissionService.getPermissionById(permissionId);
         if (permission == null) {
-            throw new BusinessException("权限不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "权限不存在");
         }
 
         // 更新权限信息
@@ -247,13 +248,13 @@ public class PermissionController {
     @Operation(summary = "删除权限", description = "删除权限")
     public Result<Void> deletePermission(@PathVariable Long permissionId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除权限请求, permissionId={}, userId={}", permissionId, userId);
 
         // 检查权限
         if (!permissionService.hasPermissionDeletePermission(userId)) {
-            throw new BusinessException("没有权限删除权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限删除权限");
         }
 
         permissionService.deletePermission(permissionId);
@@ -273,13 +274,13 @@ public class PermissionController {
     @Operation(summary = "获取角色权限", description = "获取指定角色的权限列表")
     public Result<List<PermissionResponse>> getRolePermissions(@PathVariable Long roleId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取角色权限请求, roleId={}, userId={}", roleId, userId);
 
         // 检查权限
         if (!permissionService.hasPermissionViewPermission(userId)) {
-            throw new BusinessException("没有权限查看角色权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看角色权限");
         }
 
         List<PermissionResponse> permissionResponses = permissionService.getRolePermissions(roleId);
@@ -299,14 +300,14 @@ public class PermissionController {
     @Operation(summary = "分配权限", description = "为角色分配权限")
     public Result<Void> assignPermissionsToRole(@Valid @RequestBody AssignPermissionsRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("分配权限请求, userId={}, roleId={}, permissionCount={}", 
                 userId, request.getRoleId(), request.getPermissionIds().size());
 
         // 检查权限
         if (!permissionService.hasPermissionAssignPermission(userId)) {
-            throw new BusinessException("没有权限分配权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限分配权限");
         }
 
         permissionService.assignPermissionsToRole(request);
@@ -327,13 +328,13 @@ public class PermissionController {
     @Operation(summary = "获取用户权限", description = "获取指定用户的权限列表")
     public Result<List<PermissionResponse>> getUserPermissions(@PathVariable Long userId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取用户权限请求, userId={}, currentUserId={}", userId, currentUserId);
 
         // 检查权限
         if (!permissionService.hasPermissionViewPermission(currentUserId)) {
-            throw new BusinessException("没有权限查看用户权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看用户权限");
         }
 
         List<PermissionResponse> permissionResponses = permissionService.getUserPermissions(userId);
@@ -357,14 +358,14 @@ public class PermissionController {
             @Parameter(description = "权限编码") @RequestParam String permissionCode) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("检查用户权限请求, userId={}, permissionCode={}, currentUserId={}", 
                 userId, permissionCode, currentUserId);
 
         // 检查权限
         if (!currentUserId.equals(userId) && !permissionService.hasPermissionViewPermission(currentUserId)) {
-            throw new BusinessException("没有权限检查其他用户权限");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限检查其他用户权限");
         }
 
         boolean hasPermission = permissionService.checkUserPermission(userId, permissionCode);

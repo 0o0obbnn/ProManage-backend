@@ -22,6 +22,8 @@ class ElasticsearchSearchBackendTest {
 
     private ElasticsearchSearchBackend backend;
 
+    private static final Long ORG_ID = 1L;
+
     @BeforeEach
     void setUp() {
         backend = new ElasticsearchSearchBackend(esClient);
@@ -48,7 +50,7 @@ class ElasticsearchSearchBackendTest {
     void globalSearch_unavailable_returnsEmpty() throws IOException {
         when(esClient.ping()).thenThrow(new IOException("Connection refused"));
 
-        var result = backend.globalSearch("test", "all", null, 1, 20);
+        var result = backend.globalSearch("test", "all", null, 1, 20, ORG_ID);
 
         assertThat(result.getList()).isEmpty();
         assertThat(result.getTotal()).isZero();
@@ -59,7 +61,7 @@ class ElasticsearchSearchBackendTest {
     void globalSearch_blankKeyword_returnsEmpty() throws IOException {
         when(esClient.ping()).thenReturn(new BooleanResponse(true));
 
-        var result = backend.globalSearch("", "all", null, 1, 20);
+        var result = backend.globalSearch("", "all", null, 1, 20, ORG_ID);
 
         assertThat(result.getList()).isEmpty();
         assertThat(result.getTotal()).isZero();
@@ -70,7 +72,7 @@ class ElasticsearchSearchBackendTest {
     void searchDocuments_delegatesToGlobalSearch() throws IOException {
         when(esClient.ping()).thenThrow(new IOException("Connection refused"));
 
-        var result = backend.searchDocuments("test", 1L, 1, 20);
+        var result = backend.searchDocuments("test", 1L, 1, 20, ORG_ID);
 
         assertThat(result.getList()).isEmpty();
     }

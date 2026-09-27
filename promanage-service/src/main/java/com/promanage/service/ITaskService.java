@@ -65,6 +65,11 @@ public interface ITaskService {
                               Integer status, Integer priority, Long assigneeId, Long reporterId);
 
     /**
+     * SP-3 R5: 仅查项目下的任务 ID 列表(避免 listTasks(10000) 加载全部字段导致 OOM)。
+     */
+    List<Long> findTaskIdsByProject(Long projectId);
+
+    /**
      * 获取用户负责的任务列表
      *
      * @param userId 用户ID

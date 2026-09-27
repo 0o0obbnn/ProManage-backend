@@ -1,12 +1,15 @@
 package com.promanage.api.controller;
 
+import com.promanage.api.dto.request.BatchIdRequest;
 import com.promanage.api.dto.request.CreateTestCaseRequest;
 import com.promanage.api.dto.request.UpdateTestCaseRequest;
 import com.promanage.api.dto.request.ExecuteTestCaseRequest;
 import com.promanage.api.dto.response.TestCaseResponse;
 import com.promanage.api.dto.response.TestCaseDetailResponse;
+import com.promanage.api.dto.response.SimilarTestCaseResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.TestCase;
@@ -86,11 +89,11 @@ public class TestCaseController {
             @RequestParam(required = false) String tags) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
         if (projectId == null) {
-            throw new BusinessException("项目ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
 
         log.info("获取测试用例列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, type={}, assigneeId={}, creatorId={}, moduleId={}, keyword={}, tags={}",
@@ -98,7 +101,7 @@ public class TestCaseController {
 
         // 检查权限
         if (!testCaseService.hasProjectTestCaseViewPermission(projectId, userId)) {
-            throw new BusinessException("没有权限查看此项目的测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的测试用例");
         }
 
         PageResult<TestCase> testCasePage = testCaseService.listTestCases(
@@ -134,18 +137,18 @@ public class TestCaseController {
             @Valid @RequestBody CreateTestCaseRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         Long projectId = pathProjectId != null ? pathProjectId : request.getProjectId();
         if (projectId == null) {
-            throw new BusinessException("项目ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
 
         log.info("创建测试用例请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
         // 检查权限
         if (!testCaseService.hasProjectTestCaseCreatePermission(projectId, userId)) {
-            throw new BusinessException("没有权限在此项目中创建测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限在此项目中创建测试用例");
         }
 
         TestCase testCase = new TestCase();
@@ -190,18 +193,18 @@ public class TestCaseController {
     @Operation(summary = "获取测试用例详情", description = "获取测试用例的详细信息")
     public Result<TestCaseDetailResponse> getTestCase(@PathVariable Long testCaseId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取测试用例详情请求, testCaseId={}, userId={}", testCaseId, userId);
 
         // 检查权限
         if (!testCaseService.hasTestCaseViewPermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限查看此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
         TestCase testCase = testCaseService.getTestCaseById(testCaseId);
         if (testCase == null) {
-            throw new BusinessException("测试用例不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试用例不存在");
         }
 
         TestCaseDetailResponse response = convertToTestCaseDetailResponse(testCase);
@@ -225,18 +228,18 @@ public class TestCaseController {
             @Valid @RequestBody UpdateTestCaseRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新测试用例请求, testCaseId={}, userId={}", testCaseId, userId);
 
         // 检查权限
         if (!testCaseService.hasTestCaseEditPermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限编辑此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限编辑此测试用例");
         }
 
         TestCase testCase = testCaseService.getTestCaseById(testCaseId);
         if (testCase == null) {
-            throw new BusinessException("测试用例不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试用例不存在");
         }
 
         // 更新测试用例信息
@@ -327,13 +330,13 @@ public class TestCaseController {
     @Operation(summary = "删除测试用例", description = "删除测试用例")
     public Result<Void> deleteTestCase(@PathVariable Long testCaseId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除测试用例请求, testCaseId={}, userId={}", testCaseId, userId);
 
         // 检查权限
         if (!testCaseService.hasTestCaseDeletePermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限删除此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限删除此测试用例");
         }
 
         testCaseService.deleteTestCase(testCaseId, userId);
@@ -357,13 +360,13 @@ public class TestCaseController {
             @Valid @RequestBody ExecuteTestCaseRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("执行测试用例请求, testCaseId={}, userId={}, result={}", testCaseId, userId, request.getResult());
 
         // 检查权限
         if (!testCaseService.hasTestCaseExecutePermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限执行此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限执行此测试用例");
         }
 
         testCaseService.executeTestCase(
@@ -400,13 +403,13 @@ public class TestCaseController {
             @RequestParam Long assigneeId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("分配测试用例请求, testCaseId={}, currentUserId={}, assigneeId={}", testCaseId, userId, assigneeId);
 
         // 检查权限
         if (!testCaseService.hasTestCaseEditPermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限分配此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限分配此测试用例");
         }
 
         testCaseService.assignTestCase(testCaseId, assigneeId, userId);
@@ -433,18 +436,18 @@ public class TestCaseController {
             @RequestParam(required = false) String newTitle) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("复制测试用例请求, testCaseId={}, userId={}, newTitle={}", testCaseId, userId, newTitle);
 
         // 检查权限
         if (!testCaseService.hasTestCaseViewPermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限查看此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
         TestCase original = testCaseService.getTestCaseById(testCaseId);
         if (original == null) {
-            throw new BusinessException("原测试用例不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "原测试用例不存在");
         }
         String title = (newTitle != null && !newTitle.trim().isEmpty()) ? newTitle : original.getTitle() + " - 副本";
 
@@ -473,13 +476,13 @@ public class TestCaseController {
             @RequestParam(defaultValue = "20") Integer size) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取测试用例执行历史请求, testCaseId={}, userId={}, page={}, size={}", testCaseId, userId, page, size);
 
         // 检查权限
         if (!testCaseService.hasTestCaseViewPermission(testCaseId, userId)) {
-            throw new BusinessException("没有权限查看此测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
         PageResult<ITestCaseService.TestCaseExecutionHistory> executionHistory = 
@@ -504,18 +507,18 @@ public class TestCaseController {
             @RequestParam(value = "projectId", required = false) Long queryProjectId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
         if (projectId == null) {
-            throw new BusinessException("项目ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
 
         log.info("获取项目测试用例统计请求, projectId={}, userId={}", projectId, userId);
 
         // 检查权限
         if (!testCaseService.hasProjectTestCaseViewPermission(projectId, userId)) {
-            throw new BusinessException("没有权限查看此项目的测试用例");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的测试用例");
         }
 
         ITestCaseService.TestCaseStatistics statistics = testCaseService.getTestCaseStatistics(projectId);
@@ -545,8 +548,8 @@ public class TestCaseController {
     @PostMapping("/test/steps/screenshot/batch-delete")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "批量删除测试步骤截图（兼容路径）")
-    public Result<Map<String, Object>> batchDeleteTestStepScreenshot(@RequestBody(required = false) Map<String, Object> payload) {
-        int count = payload != null && payload.get("ids") instanceof List<?> list ? list.size() : 0;
+    public Result<Map<String, Object>> batchDeleteTestStepScreenshot(@RequestBody(required = false) BatchIdRequest payload) {
+        int count = payload != null && payload.getIds() != null ? payload.getIds().size() : 0;
         return Result.success(Map.of("success", true, "affectedCount", count));
     }
 
@@ -646,7 +649,7 @@ public class TestCaseController {
     @Operation(summary = "批量删除测试用例")
     public Result<Void> batchDeleteTestCases(@RequestBody BatchDeleteRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (request.getIds() != null && !request.getIds().isEmpty()) {
             testCaseService.batchDeleteTestCases(request.getIds(), userId);
         }
@@ -658,7 +661,7 @@ public class TestCaseController {
     @Operation(summary = "批量复制测试用例")
     public Result<List<TestCaseResponse>> batchCopyTestCases(@RequestBody BatchDeleteRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         List<TestCaseResponse> copies = new java.util.ArrayList<>();
         if (request.getIds() != null) {
             for (Long id : request.getIds()) {
@@ -680,7 +683,7 @@ public class TestCaseController {
     @Operation(summary = "批量执行测试用例")
     public Result<Void> batchExecuteTestCasesCompatible(@RequestBody BatchExecuteRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (request.getTestCaseIds() != null) {
             for (Long testCaseId : request.getTestCaseIds()) {
                 testCaseService.executeTestCase(
@@ -705,7 +708,7 @@ public class TestCaseController {
     public Result<CompatibleTestExecutionResponse> executeTestCaseCompatible(
             @Valid @RequestBody CompatibleTestExecutionRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         String resultStr = "PASS";
         if (request.getStatus() != null) {

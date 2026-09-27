@@ -1,6 +1,7 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.DocumentTag;
 import com.promanage.service.entity.Tag;
@@ -29,7 +30,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public Long createTag(Tag tag) {
         if (tag == null || StringUtils.isBlank(tag.getName())) {
-            throw new BusinessException("标签名称不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
         Tag existing = tagMapper.findByName(tag.getName(), null);
         if (existing != null) {
@@ -46,7 +47,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public void updateTag(Long id, Tag tag) {
         if (id == null) {
-            throw new BusinessException("标签ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "标签ID不能为空");
         }
         Tag toUpdate = new Tag();
         toUpdate.setId(id);
@@ -80,7 +81,7 @@ public class TagServiceImpl implements ITagService {
     @Override
     public List<Tag> getTagsByDocumentId(Long documentId) {
         if (documentId == null) {
-            throw new BusinessException("文档ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         return tagMapper.findByDocumentId(documentId);
     }
@@ -89,7 +90,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public Tag getTagByName(String name, Long projectId) {
         if (StringUtils.isBlank(name)) {
-            throw new BusinessException("标签名称不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
         return tagMapper.findByName(name, projectId);
     }
@@ -106,7 +107,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public void addTagsToDocument(Long documentId, List<Long> tagIds) {
         if (documentId == null) {
-            throw new BusinessException("文档ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         if (tagIds == null || tagIds.isEmpty()) {
             return;
@@ -127,7 +128,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public void removeTagsFromDocument(Long documentId, List<Long> tagIds) {
         if (documentId == null) {
-            throw new BusinessException("文档ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         if (tagIds == null || tagIds.isEmpty()) {
             return;
@@ -144,7 +145,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public void updateDocumentTags(Long documentId, List<Long> tagIds) {
         if (documentId == null) {
-            throw new BusinessException("文档ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         List<Long> current = documentTagMapper.findTagIdsByDocumentId(documentId);
         List<Long> toAdd = new java.util.ArrayList<>();
@@ -167,7 +168,7 @@ public class TagServiceImpl implements ITagService {
     @Transactional(rollbackFor = Exception.class)
     public Tag getOrCreateTag(String name, Long projectId, Long creatorId) {
         if (StringUtils.isBlank(name)) {
-            throw new BusinessException("标签名称不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
         Tag existing = tagMapper.findByName(name, projectId);
         if (existing != null) return existing;

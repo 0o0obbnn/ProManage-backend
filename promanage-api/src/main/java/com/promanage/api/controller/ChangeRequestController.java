@@ -11,6 +11,7 @@ import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
 import com.promanage.common.enums.ChangeRequestStatus;
 import com.promanage.common.enums.Priority;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.ChangeRequest;
@@ -87,14 +88,14 @@ public class ChangeRequestController {
             @RequestParam(required = false) String tags) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, impactLevel={}, assigneeId={}, requesterId={}, reviewerId={}, keyword={}, tags={}",
                 projectId, userId, page, size, status, priority, impactLevel, assigneeId, requesterId, reviewerId, keyword, tags);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestViewPermission(projectId, userId)) {
-            throw new BusinessException("没有权限查看此项目的变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的变更请求");
         }
 
         PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
@@ -131,13 +132,13 @@ public class ChangeRequestController {
             @Valid @RequestBody CreateChangeRequestRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建变更请求请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestPermission(projectId, userId)) {
-            throw new BusinessException("没有权限在此项目中创建变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限在此项目中创建变更请求");
         }
 
         ChangeRequest changeRequest = new ChangeRequest();
@@ -179,18 +180,18 @@ public class ChangeRequestController {
     @Operation(summary = "获取变更请求详情", description = "获取变更请求的详细信息")
     public Result<ChangeRequestResponse> getChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求详情请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestViewPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限查看此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求");
         }
 
         ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
-            throw new BusinessException("变更请求不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
         ChangeRequestResponse response = convertToChangeRequestResponse(changeRequest);
@@ -214,23 +215,23 @@ public class ChangeRequestController {
             @Valid @RequestBody UpdateChangeRequestRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新变更请求请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限编辑此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限编辑此变更请求");
         }
 
         ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
-            throw new BusinessException("变更请求不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
         // 只能编辑草稿状态的变更请求
         if (!"DRAFT".equals(changeRequest.getStatus())) {
-            throw new BusinessException("只能编辑草稿状态的变更请求");
+            throw new BusinessException(ResultCode.INVALID_STATUS, "只能编辑草稿状态的变更请求");
         }
 
         // 更新变更请求信息
@@ -298,7 +299,7 @@ public class ChangeRequestController {
             @RequestParam(required = false) String status) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
         List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
@@ -325,7 +326,7 @@ public class ChangeRequestController {
         }
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, 1, 500, null);
         List<ChangeRequest> list = changeRequestPage.getList();
         int draft = (int) list.stream().filter(change -> "DRAFT".equals(change.getStatus())).count();
@@ -347,9 +348,9 @@ public class ChangeRequestController {
     @Operation(summary = "变更实施（兼容路径）")
     public Result<Map<String, Object>> implementChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
-            throw new BusinessException("没有权限操作此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此变更请求");
         }
         changeRequestService.implementChangeRequest(changeRequestId, userId);
         return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.IMPLEMENTED.getCode()));
@@ -360,9 +361,9 @@ public class ChangeRequestController {
     @Operation(summary = "变更完成（兼容路径）")
     public Result<Map<String, Object>> completeChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
-            throw new BusinessException("没有权限操作此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此变更请求");
         }
         changeRequestService.closeChangeRequest(changeRequestId, userId);
         return Result.success(Map.of("id", changeRequestId, "status", ChangeRequestStatus.CLOSED.getCode()));
@@ -379,13 +380,13 @@ public class ChangeRequestController {
     @Operation(summary = "提交变更请求", description = "将草稿状态的变更请求提交审批")
     public Result<Void> submitChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("提交变更请求请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限提交此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限提交此变更请求");
         }
 
         changeRequestService.submitChangeRequest(changeRequestId, userId);
@@ -405,12 +406,12 @@ public class ChangeRequestController {
     @Operation(summary = "重新打开变更请求", description = "将已驳回或已关闭的变更请求退回草稿状态")
     public Result<Void> reopenChangeRequest(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("重新打开变更请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限重新打开此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限重新打开此变更请求");
         }
 
         changeRequestService.reopenChangeRequest(changeRequestId, userId);
@@ -435,13 +436,13 @@ public class ChangeRequestController {
             @Valid @RequestBody ApproveChangeRequestRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("审批变更请求请求, changeRequestId={}, userId={}, decision={}", changeRequestId, userId, request.getDecision());
 
         // 检查权限
         if (!changeRequestService.canApproveChangeRequest(changeRequestId, userId)) {
-            throw new BusinessException("没有权限审批此变更请求");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限审批此变更请求");
         }
 
         changeRequestService.approveChangeRequest(changeRequestId, request.getDecision(), request.getComments(), userId);
@@ -461,13 +462,13 @@ public class ChangeRequestController {
     @Operation(summary = "获取影响分析", description = "获取变更请求的影响分析结果")
     public Result<List<ChangeRequestImpactResponse>> getChangeRequestImpactAnalysis(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求影响分析请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestViewPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限查看此变更请求的影响分析");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求的影响分析");
         }
 
         List<ChangeRequestImpact> impacts = changeRequestService.getChangeRequestImpacts(changeRequestId);
@@ -495,13 +496,13 @@ public class ChangeRequestController {
             @RequestParam(defaultValue = "false") boolean forceRefresh) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("执行变更请求影响分析请求, changeRequestId={}, userId={}, forceRefresh={}", changeRequestId, userId, forceRefresh);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限执行此变更请求的影响分析");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限执行此变更请求的影响分析");
         }
 
         List<ChangeRequestImpact> impacts = changeRequestService.analyzeChangeRequestImpact(changeRequestId, forceRefresh);
@@ -525,13 +526,13 @@ public class ChangeRequestController {
     @Operation(summary = "获取审批历史", description = "获取变更请求的审批历史记录")
     public Result<List<ChangeRequestApprovalResponse>> getChangeRequestApprovalHistory(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求审批历史请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
         // 检查权限
         if (!changeRequestService.hasChangeRequestViewPermission(changeRequestId, userId)) {
-            throw new BusinessException("没有权限查看此变更请求的审批历史");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求的审批历史");
         }
 
         List<ChangeRequestApproval> approvals = changeRequestService.getChangeRequestApprovalHistory(changeRequestId);
@@ -555,7 +556,7 @@ public class ChangeRequestController {
     @Operation(summary = "获取完整时间线", description = "获取变更请求全生命周期事件时间线")
     public Result<ChangeRequestTimelineResponse> getChangeRequestTimeline(@PathVariable Long changeRequestId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求时间线请求, changeRequestId={}, userId={}", changeRequestId, userId);
 

@@ -366,6 +366,22 @@ public final class SecurityUtils {
     }
 
     /**
+     * Get current authenticated user's organization ID from SecurityContext.
+     * <p>
+     * Reads from {@link CustomUserDetails#getOrganizationId()} when the principal
+     * is a {@link CustomUserDetails}. Returns empty when no organization is set
+     * (e.g. system-level principal or unauthenticated context).
+     * </p>
+     *
+     * @return Optional containing organization ID if present, empty otherwise
+     */
+    public static Optional<Long> getCurrentOrganizationId() {
+        return getAuthentication().map(Authentication::getPrincipal)
+                .filter(p -> p instanceof CustomUserDetails)
+                .map(p -> ((CustomUserDetails) p).getOrganizationId());
+    }
+
+    /**
      * Interface for UserDetails implementations that provide user ID
      * Implement this interface in your custom UserDetails if you want to
      * store user ID in the principal instead of JWT claims

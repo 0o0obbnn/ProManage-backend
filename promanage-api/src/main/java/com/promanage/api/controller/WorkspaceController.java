@@ -1,6 +1,6 @@
 package com.promanage.api.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.promanage.api.dto.request.SaveCardOrderRequest;
 import com.promanage.api.dto.response.MyChangeRequestsResponse;
 import com.promanage.api.dto.response.PendingActionsResponse;
 import com.promanage.api.dto.response.PendingActionsResponse.PendingItem;
@@ -8,31 +8,18 @@ import com.promanage.api.dto.response.SubscriptionFeedResponse;
 import com.promanage.api.dto.response.WorkspaceDashboardResponse;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
-import com.promanage.common.entity.Organization;
-import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.infrastructure.security.SecurityUtils;
-import com.promanage.service.IProjectService;
+import com.promanage.service.IWorkspaceService;
+import jakarta.validation.Valid;
+import com.promanage.service.IWorkspaceService.DashboardData;
+import com.promanage.service.IWorkspaceService.WorkspaceSummary;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Notification;
-import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectActivity;
-import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Task;
-import com.promanage.service.mapper.ChangeRequestMapper;
-import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.mapper.NotificationMapper;
-import com.promanage.service.mapper.OrganizationMapper;
-import com.promanage.service.mapper.ProjectMemberMapper;
-import com.promanage.service.mapper.ProjectActivityMapper;
-import com.promanage.service.mapper.ProjectMapper;
-import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.mapper.UserMapper;
-import com.promanage.service.IDocumentAccessLogService;
-import com.promanage.service.ISubscriptionService;
-import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -46,15 +33,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -67,19 +52,7 @@ public class WorkspaceController {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final TaskMapper taskMapper;
-    private final NotificationMapper notificationMapper;
-    private final ChangeRequestMapper changeRequestMapper;
-    private final DocumentMapper documentMapper;
-    private final IDocumentAccessLogService documentAccessLogService;
-    private final ProjectActivityMapper projectActivityMapper;
-    private final ProjectMapper projectMapper;
-    private final ProjectMemberMapper projectMemberMapper;
-    private final OrganizationMapper organizationMapper;
-    private final UserMapper userMapper;
-    private final IProjectService projectService;
-    private final IUserService userService;
-    private final ISubscriptionService subscriptionService;
+    private final IWorkspaceService workspaceService;
 
     @GetMapping("/v1/workspaces")
     @Operation(summary = "工作空间列表", description = "基于组织与项目成员关系返回当前用户可见工作空间")
@@ -103,14 +76,14 @@ public class WorkspaceController {
     @Operation(summary = "个性化卡片列表", description = "读取当前用户保存的卡片排序，未保存时返回角色默认配置")
     public Result<List<Map<String, Object>>> personalizedCards(@RequestParam(required = false) String role) {
         Long userId = currentUserId();
-        User currentUser = userMapper.selectById(userId);
         String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
 
+        String preferences = workspaceService.getUserPreferences(userId);
         List<Map<String, Object>> cards;
-        if (currentUser == null || currentUser.getPreferences() == null || currentUser.getPreferences().isBlank()) {
+        if (preferences == null || preferences.isBlank()) {
             cards = defaultCardsByRole(effectiveRole);
         } else {
-            List<String> orderedIds = parseCardOrder(currentUser.getPreferences(), effectiveRole);
+            List<String> orderedIds = parseCardOrder(preferences, effectiveRole);
             if (orderedIds.isEmpty()) {
                 cards = defaultCardsByRole(effectiveRole);
             } else {
@@ -133,24 +106,20 @@ public class WorkspaceController {
     @PostMapping("/v1/workspaces/personalized-cards/order")
     @Operation(summary = "保存个性化卡片排序", description = "将当前用户卡片顺序写入 tb_user.preferences JSON 字段")
     public Result<Map<String, Object>> saveCardOrder(
-            @RequestBody(required = false) Map<String, Object> payload,
+            @Valid @RequestBody(required = false) SaveCardOrderRequest request,
             @RequestParam(required = false) String role) {
         Long userId = currentUserId();
         String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
-        List<String> cardIds = extractCardIds(payload);
+        List<String> cardIds = request != null && request.getCardIds() != null ? request.getCardIds() : List.of();
 
         if (cardIds.isEmpty()) {
             return Result.success(Map.of("success", false, "message", "cardIds 不能为空"));
         }
 
-        User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND, "用户不存在");
+        boolean saved = workspaceService.saveCardOrder(userId, effectiveRole, cardIds);
+        if (!saved) {
+            return Result.success(Map.of("success", false, "message", "用户不存在"));
         }
-
-        String updatedPreferences = mergeCardOrder(user.getPreferences(), effectiveRole, cardIds);
-        user.setPreferences(updatedPreferences);
-        userMapper.updateById(user);
         return Result.success(Map.of("success", true));
     }
 
@@ -158,34 +127,14 @@ public class WorkspaceController {
     @Operation(summary = "个性化仪表盘", description = "返回当前用户的仪表盘聚合数据")
     public Result<WorkspaceDashboardResponse> dashboard() {
         Long userId = currentUserId();
-
-        long pendingTaskCount = taskMapper.selectCount(new LambdaQueryWrapper<Task>()
-                .eq(Task::getAssigneeId, userId)
-                .ne(Task::getStatus, 2));
-
-        int unreadNotificationCount = notificationMapper.countUnreadByUserId(userId);
-
-        // Only count approvals for projects the current user can approve (owns)
-        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
-        long pendingApprovalCount = countApprovablePending(ownedProjectIds);
-
-        long myDocumentCount = documentMapper.selectCount(new LambdaQueryWrapper<Document>()
-                .eq(Document::getCreatorId, userId)
-                .eq(Document::getDeleted, false));
-
-        // Count subscribed projects (member or owner)
-        List<Project> memberProjects = projectMapper.findByMemberId(userId);
-        long subscribedProjectCount = memberProjects.stream()
-                .map(Project::getId)
-                .filter(id -> !ownedProjectIds.contains(id))
-                .count() + ownedProjectIds.size();
+        DashboardData data = workspaceService.getDashboardData(userId);
 
         return Result.success(WorkspaceDashboardResponse.builder()
-                .pendingTaskCount((int) pendingTaskCount)
-                .unreadNotificationCount(unreadNotificationCount)
-                .pendingApprovalCount((int) pendingApprovalCount)
-                .subscribedProjectCount((int) subscribedProjectCount)
-                .myDocumentCount((int) myDocumentCount)
+                .pendingTaskCount(data.pendingTaskCount())
+                .unreadNotificationCount(data.unreadNotificationCount())
+                .pendingApprovalCount(data.pendingApprovalCount())
+                .subscribedProjectCount(data.subscribedProjectCount())
+                .myDocumentCount(data.myDocumentCount())
                 .build());
     }
 
@@ -194,19 +143,12 @@ public class WorkspaceController {
     public Result<PendingActionsResponse> pendingActions() {
         Long userId = currentUserId();
 
-        // Only show approvals for projects the current user can approve (owns)
-        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
-        List<ChangeRequest> approvals = findApprovablePending(ownedProjectIds, 10);
+        List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
+        List<ChangeRequest> approvals = workspaceService.findApprovablePending(ownedProjectIds, 10);
 
-        List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
-                .eq(Task::getAssigneeId, userId)
-                .ne(Task::getStatus, 2)
-                .orderByDesc(Task::getCreateTime)
-                .last("LIMIT 10"));
+        List<Task> tasks = workspaceService.getAssignedTasks(userId, 10);
 
-        List<Notification> notifications = notificationMapper.findByUserId(userId)
-                .stream().filter(n -> !Boolean.TRUE.equals(n.getIsRead()))
-                .limit(10).collect(Collectors.toList());
+        List<Notification> notifications = workspaceService.getUnreadNotifications(userId, 10);
 
         return Result.success(PendingActionsResponse.builder()
                 .pendingApprovals(approvals.stream()
@@ -234,30 +176,14 @@ public class WorkspaceController {
     @Operation(summary = "最近文档", description = "返回当前用户最近访问的文档（按实际访问历史排序）")
     public Result<List<Document>> recentDocuments() {
         Long userId = currentUserId();
-
-        List<Document> docs = documentAccessLogService.getRecentAccessedDocuments(userId, 10);
-
-        // Fallback: if no access history yet, return recently updated documents
-        if (docs.isEmpty()) {
-            docs = documentMapper.selectList(new LambdaQueryWrapper<Document>()
-                    .eq(Document::getCreatorId, userId)
-                    .eq(Document::getDeleted, false)
-                    .orderByDesc(Document::getUpdateTime)
-                    .last("LIMIT 10"));
-        }
-
-        return Result.success(docs);
+        return Result.success(workspaceService.getRecentDocuments(userId, 10));
     }
 
     @GetMapping("/v1/workspaces/activity-stream")
     @Operation(summary = "活动流", description = "返回当前用户相关的最近活动")
     public Result<List<Notification>> activityStream() {
         Long userId = currentUserId();
-
-        List<Notification> activities = notificationMapper.findByUserId(userId)
-                .stream().limit(20).collect(Collectors.toList());
-
-        return Result.success(activities);
+        return Result.success(workspaceService.getActivityStream(userId, 20));
     }
 
     @GetMapping("/v1/workspaces/my-change-requests")
@@ -267,58 +193,21 @@ public class WorkspaceController {
             @RequestParam(defaultValue = "20") Integer pageSize) {
         Long userId = currentUserId();
 
-        // 1. 我创建的变更请求 (creatorId = userId)
-        LambdaQueryWrapper<ChangeRequest> createdWrapper = new LambdaQueryWrapper<ChangeRequest>()
-                .eq(ChangeRequest::getCreatorId, userId)
-                .eq(ChangeRequest::getDeleted, false)
-                .orderByDesc(ChangeRequest::getCreateTime);
+        List<ChangeRequest> merged = workspaceService.getMyChangeRequests(userId);
 
-        List<ChangeRequest> createdByMe = changeRequestMapper.selectList(createdWrapper);
+        List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
 
-        // 2. 待我审批的变更请求
-        // Find project IDs where the user is the owner (and therefore a project admin)
-        List<Long> ownedProjectIds = getOwnedProjectIds(userId);
-
-        List<ChangeRequest> pendingMyApproval = List.of();
-        if (!ownedProjectIds.isEmpty()) {
-            LambdaQueryWrapper<ChangeRequest> approvalWrapper = new LambdaQueryWrapper<ChangeRequest>()
-                    .in(ChangeRequest::getProjectId, ownedProjectIds)
-                    .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
-                    .eq(ChangeRequest::getDeleted, false)
-                    .orderByDesc(ChangeRequest::getCreateTime);
-            pendingMyApproval = changeRequestMapper.selectList(approvalWrapper);
-        }
-
-        // 3. Merge and deduplicate
-        Map<Long, ChangeRequest> merged = new java.util.LinkedHashMap<>();
-        for (ChangeRequest cr : createdByMe) {
-            merged.put(cr.getId(), cr);
-        }
-        for (ChangeRequest cr : pendingMyApproval) {
-            if (!merged.containsKey(cr.getId())) {
-                merged.put(cr.getId(), cr);
-            }
-        }
-
-        // 4. Batch resolve project names
-        List<Long> allProjectIds = merged.values().stream()
+        List<Long> allProjectIds = merged.stream()
                 .map(ChangeRequest::getProjectId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> projectNameMap = resolveProjectNames(allProjectIds);
+        Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(allProjectIds);
 
-        // 5. Determine relation and build response
         List<MyChangeRequestsResponse> allItems = new ArrayList<>();
-        for (ChangeRequest cr : merged.values()) {
-            String relation = "CREATED";
-            // If this CR is in the pending approval set and was NOT created by me, mark as PENDING_APPROVAL
-            // If created by me AND also pending my approval, show CREATED (user created it)
-            boolean isPendingApproval = pendingMyApproval.stream()
-                    .anyMatch(p -> p.getId().equals(cr.getId()));
-            if (isPendingApproval && !userId.equals(cr.getCreatorId())) {
-                relation = "PENDING_APPROVAL";
-            }
+        for (ChangeRequest cr : merged) {
+            String relation = userId.equals(cr.getCreatorId()) ? "CREATED"
+                    : ("UNDER_REVIEW".equals(cr.getStatus()) && ownedProjectIds.contains(cr.getProjectId()) ? "PENDING_APPROVAL" : "CREATED");
 
             allItems.add(MyChangeRequestsResponse.builder()
                     .id(cr.getId())
@@ -331,7 +220,6 @@ public class WorkspaceController {
                     .build());
         }
 
-        // 6. Sort by createTime descending
         allItems.sort((a, b) -> {
             if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
             if (a.getCreatedAt() == null) return 1;
@@ -339,7 +227,6 @@ public class WorkspaceController {
             return b.getCreatedAt().compareTo(a.getCreatedAt());
         });
 
-        // 7. Manual pagination
         int total = allItems.size();
         int fromIndex = Math.min((page - 1) * pageSize, total);
         int toIndex = Math.min(fromIndex + pageSize, total);
@@ -354,48 +241,25 @@ public class WorkspaceController {
     public Result<List<SubscriptionFeedResponse>> subscriptionFeed() {
         Long userId = currentUserId();
 
-        // 1. Read explicit follows first
-        List<Long> followedProjectIds = subscriptionService.listFollowedTargetIds(userId, "PROJECT");
-
-        // 2. Fallback: if no explicit follow records exist, use project membership
-        //    This preserves backward compatibility for users who have not yet adopted explicit follows.
-        List<Long> subscribedProjectIds;
-        if (followedProjectIds.isEmpty()) {
-            List<Project> memberProjects = projectMapper.findByMemberId(userId);
-            subscribedProjectIds = memberProjects.stream()
-                    .map(Project::getId)
-                    .collect(Collectors.toList());
-        } else {
-            subscribedProjectIds = followedProjectIds;
-        }
-
-        if (subscribedProjectIds.isEmpty()) {
+        List<ProjectActivity> activities = workspaceService.getSubscriptionFeedActivities(userId);
+        if (activities == null || activities.isEmpty()) {
             return Result.success(List.of());
         }
 
-        // 3. Get recent activities for subscribed projects
-        LambdaQueryWrapper<ProjectActivity> activityWrapper = new LambdaQueryWrapper<ProjectActivity>()
-                .in(ProjectActivity::getProjectId, subscribedProjectIds)
-                .orderByDesc(ProjectActivity::getCreateTime)
-                .last("LIMIT 20");
-        List<ProjectActivity> activities = projectActivityMapper.selectList(activityWrapper);
-
-        // 4. Batch resolve project names and actor names
         List<Long> projectIds = activities.stream()
                 .map(ProjectActivity::getProjectId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> projectNameMap = resolveProjectNames(projectIds);
+        Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(projectIds);
 
         List<Long> actorIds = activities.stream()
                 .map(ProjectActivity::getUserId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> actorNameMap = resolveUserNames(actorIds);
+        Map<Long, String> actorNameMap = workspaceService.resolveUserNames(actorIds);
 
-        // 5. Build response
         List<SubscriptionFeedResponse> feed = activities.stream()
                 .map(activity -> SubscriptionFeedResponse.builder()
                         .id(activity.getId())
@@ -416,145 +280,34 @@ public class WorkspaceController {
         return subscriptionFeed();
     }
 
-    /**
-     * Resolve project IDs where the given user is the owner.
-     */
-    private List<Long> getOwnedProjectIds(Long userId) {
-        return projectMapper.findByOwnerId(userId).stream()
-                .map(Project::getId)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Count pending-approval change requests scoped to the given project IDs.
-     */
-    private long countApprovablePending(List<Long> ownedProjectIds) {
-        if (ownedProjectIds.isEmpty()) {
-            return 0L;
-        }
-        return changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
-                .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
-                .eq(ChangeRequest::getDeleted, false));
-    }
-
-    /**
-     * Find pending-approval change requests scoped to the given project IDs,
-     * ordered by creation time descending, limited to {@code limit} results.
-     */
-    private List<ChangeRequest> findApprovablePending(List<Long> ownedProjectIds, int limit) {
-        if (ownedProjectIds.isEmpty()) {
-            return List.of();
-        }
-        return changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
-                .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
-                .eq(ChangeRequest::getDeleted, false)
-                .orderByDesc(ChangeRequest::getCreateTime)
-                .last("LIMIT " + limit));
-    }
-
     private Long currentUserId() {
         return SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
     }
 
     private List<Map<String, Object>> buildWorkspaceSummaries(Long userId) {
-        User currentUser = userMapper.selectById(userId);
-        if (currentUser == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND, "用户不存在");
+        List<WorkspaceSummary> summaries = workspaceService.listWorkspaceSummaries(userId);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (WorkspaceSummary s : summaries) {
+            Map<String, Object> workspace = new LinkedHashMap<>();
+            workspace.put("id", s.id());
+            workspace.put("name", s.name());
+            workspace.put("code", s.code());
+            workspace.put("description", s.description());
+            workspace.put("status", "ACTIVE");
+            workspace.put("organizationId", s.organizationId());
+            workspace.put("projectCount", s.projectCount());
+            workspace.put("ownedProjectCount", s.ownedProjectCount());
+            workspace.put("membershipCount", s.membershipCount());
+            workspace.put("createdAt", formatTime(s.createdAt()));
+            workspace.put("updatedAt", formatTime(s.updatedAt()));
+            result.add(workspace);
         }
-
-        Long organizationId = currentUser.getOrganizationId();
-        Organization organization = organizationId == null ? null : organizationMapper.selectById(organizationId);
-        List<Project> memberProjects = projectMapper.findByMemberId(userId);
-        List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
-        long membershipCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<ProjectMember>()
-                .eq(ProjectMember::getUserId, userId)
-                .eq(ProjectMember::getDeleted, false));
-
-        Set<Long> subscribedProjectIds = new LinkedHashSet<>();
-        for (Project project : memberProjects) {
-            if (project != null && project.getId() != null) {
-                subscribedProjectIds.add(project.getId());
-            }
-        }
-        for (Project project : ownedProjects) {
-            if (project != null && project.getId() != null) {
-                subscribedProjectIds.add(project.getId());
-            }
-        }
-
-        Map<String, Object> workspace = new LinkedHashMap<>();
-        workspace.put("id", organization != null ? organization.getId() : userId);
-        workspace.put("name", organization != null && organization.getName() != null
-                ? organization.getName()
-                : "个人工作空间");
-        workspace.put("code", organization != null && organization.getSlug() != null
-                ? organization.getSlug()
-                : "USER-" + userId);
-        workspace.put("description", organization != null ? organization.getDescription() : "当前用户个人工作空间");
-        workspace.put("status", "ACTIVE");
-        workspace.put("organizationId", organizationId);
-        workspace.put("projectCount", subscribedProjectIds.size());
-        workspace.put("ownedProjectCount", ownedProjects.size());
-        workspace.put("membershipCount", membershipCount);
-        workspace.put("createdAt", formatTime(currentUser.getCreateTime()));
-        workspace.put("updatedAt", formatTime(currentUser.getUpdateTime()));
-        return List.of(workspace);
+        return result;
     }
 
-    private String formatTime(java.time.LocalDateTime time) {
+    private String formatTime(LocalDateTime time) {
         return time != null ? time.format(FMT) : null;
-    }
-
-    private Map<Long, String> resolveProjectNames(List<Long> projectIds) {
-        if (projectIds.isEmpty()) {
-            return Map.of();
-        }
-        List<Project> projects = projectService.listByIds(projectIds);
-        return projects.stream()
-                .collect(Collectors.toMap(Project::getId, p -> p.getName() != null ? p.getName() : "未知项目", (a, b) -> a));
-    }
-
-    private Map<Long, String> resolveUserNames(List<Long> userIds) {
-        if (userIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, com.promanage.common.entity.User> users = userService.getByIds(userIds);
-        return users.entrySet().stream()
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        e -> e.getValue().getRealName() != null ? e.getValue().getRealName() : "未知用户",
-                        (a, b) -> a));
-    }
-
-    @SuppressWarnings("unchecked")
-    private String mergeCardOrder(String existingPreferences, String role, List<String> cardIds) {
-        Map<String, Object> root = new LinkedHashMap<>();
-        if (existingPreferences != null && !existingPreferences.isBlank()) {
-            try {
-                root = new com.fasterxml.jackson.databind.ObjectMapper().readValue(existingPreferences, Map.class);
-            } catch (Exception ex) {
-                log.warn("解析用户 preferences 失败，将覆盖旧值: {}", ex.getMessage());
-            }
-        }
-
-        Map<String, Object> workspacePreferences;
-        Object workspaceObj = root.get("workspace");
-        if (workspaceObj instanceof Map<?, ?> workspaceMap) {
-            workspacePreferences = new LinkedHashMap<>((Map<String, Object>) workspaceMap);
-        } else {
-            workspacePreferences = new LinkedHashMap<>();
-        }
-
-        workspacePreferences.put(role, cardIds);
-        root.put("workspace", workspacePreferences);
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(root);
-        } catch (Exception ex) {
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "保存个性化卡片失败");
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -574,17 +327,6 @@ public class WorkspaceController {
             log.warn("解析用户 preferences 失败: {}", ex.getMessage());
             return List.of();
         }
-    }
-
-    private List<String> extractCardIds(Map<String, Object> payload) {
-        if (payload == null) {
-            return List.of();
-        }
-        Object value = payload.get("cardIds");
-        if (!(value instanceof List<?> list)) {
-            return List.of();
-        }
-        return list.stream().filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toList());
     }
 
     private List<Map<String, Object>> defaultCardsByRole(String role) {
@@ -640,53 +382,12 @@ public class WorkspaceController {
         List<Map<String, Object>> populated = new ArrayList<>();
         for (Map<String, Object> card : cards) {
             Map<String, Object> cardCopy = new LinkedHashMap<>(card);
-            Map<String, Object> config = getCardConfig(String.valueOf(card.get("id")), userId);
-            if (config != null) {
+            Map<String, Object> config = workspaceService.getCardConfig(String.valueOf(card.get("id")), userId);
+            if (config != null && !config.isEmpty()) {
                 cardCopy.put("config", config);
             }
             populated.add(cardCopy);
         }
         return populated;
-    }
-
-    private Map<String, Object> getCardConfig(String cardId, Long userId) {
-        Map<String, Object> config = new LinkedHashMap<>();
-        if ("pm-projects".equals(cardId)) {
-            List<Project> memberProjects = projectMapper.findByMemberId(userId);
-            List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
-            Set<Long> visibleProjectIds = new java.util.HashSet<>();
-            for (Project p : memberProjects) if (p != null) visibleProjectIds.add(p.getId());
-            for (Project p : ownedProjects) if (p != null) visibleProjectIds.add(p.getId());
-
-            List<Project> projects = visibleProjectIds.isEmpty() ? List.of() : projectMapper.selectList(
-                    new LambdaQueryWrapper<Project>().in(Project::getId, visibleProjectIds).eq(Project::getDeleted, false)
-            );
-            long active = projects.stream().filter(p -> Objects.equals(p.getStatus(), 1)).count();
-            config.put("value", String.format("%02d 活跃", active));
-            config.put("desc", String.format("总项目数：%d 个", projects.size()));
-        } else if ("pm-health".equals(cardId)) {
-            List<Project> memberProjects = projectMapper.findByMemberId(userId);
-            List<Project> ownedProjects = projectMapper.findByOwnerId(userId);
-            Set<Long> visibleProjectIds = new java.util.HashSet<>();
-            for (Project p : memberProjects) if (p != null) visibleProjectIds.add(p.getId());
-            for (Project p : ownedProjects) if (p != null) visibleProjectIds.add(p.getId());
-
-            List<Project> projects = visibleProjectIds.isEmpty() ? List.of() : projectMapper.selectList(
-                    new LambdaQueryWrapper<Project>().in(Project::getId, visibleProjectIds).eq(Project::getDeleted, false)
-            );
-            double avgProgress = projects.stream()
-                    .mapToInt(p -> p.getProgress() != null ? p.getProgress() : 0)
-                    .average()
-                    .orElse(0.0);
-            config.put("value", String.format("%d%%", (int) Math.round(avgProgress)));
-            config.put("desc", "运行状况稳定");
-        } else if ("pm-changes".equals(cardId)) {
-            long pending = changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
-                    .eq(ChangeRequest::getDeleted, false)
-                    .in(ChangeRequest::getStatus, List.of("SUBMITTED", "UNDER_REVIEW")));
-            config.put("value", String.format("%02d 待决", pending));
-            config.put("desc", "等待审批中");
-        }
-        return config.isEmpty() ? null : config;
     }
 }

@@ -15,8 +15,6 @@ import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.util.IpUtils;
-import com.promanage.infrastructure.security.JwtTokenProvider;
-import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.common.entity.User;
@@ -58,9 +56,7 @@ public class AuthController {
 
     private final IAuthService authService;
     private final IUserService userService;
-    private final JwtTokenProvider jwtTokenProvider;
     private final IPasswordService passwordService;
-    private final TokenBlacklistService tokenBlacklistService;
 
     /**
      * 用户登录
@@ -102,7 +98,7 @@ public class AuthController {
                 .collect(Collectors.joining(","));
 
         // 生成JWT令牌
-        String token = jwtTokenProvider.generateToken(
+        String token = authService.generateAccessToken(
                 user.getUsername(),
                 user.getId(),
                 authoritiesStr,
@@ -112,7 +108,7 @@ public class AuthController {
         // 生成刷新令牌（如果勾选了"记住我"）
         String refreshToken = null;
         if (loginRequest.getRememberMe() != null && loginRequest.getRememberMe()) {
-            refreshToken = jwtTokenProvider.generateRefreshToken(user.getUsername());
+            refreshToken = authService.generateRefreshToken(user.getUsername());
         }
 
         // 更新最后登录信息
@@ -153,12 +149,12 @@ public class AuthController {
                 .token(token)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getJwtExpirationMs() / 1000) // 转换为秒
+                .expiresIn(authService.getAccessTokenExpirationSeconds()) // 转换为秒
                 .userInfo(userResponse)
                 .build();
 
         // B2: 多端挤退 — 旧设备 token 立即失效
-        tokenBlacklistService.invalidatePreviousSession(user.getId(), token);
+        authService.invalidatePreviousSession(user.getId(), token);
 
         log.info("用户登录成功, username={}, userId={}", user.getUsername(), user.getId());
         return Result.success(response);
@@ -246,7 +242,7 @@ public class AuthController {
 
             if (token != null) {
                 // 将令牌加入黑名单
-                tokenBlacklistService.blacklistToken(token);
+                authService.blacklistToken(token);
                 log.info("JWT令牌已成功加入黑名单");
             } else {
                 log.warn("登出请求中未找到有效的JWT令牌");
@@ -276,19 +272,19 @@ public class AuthController {
         String refreshToken = refreshTokenRequest.refreshToken();
 
         // 检查刷新令牌是否在黑名单中
-        if (tokenBlacklistService.isBlacklisted(refreshToken)) {
+        if (authService.isTokenBlacklisted(refreshToken)) {
             log.warn("尝试使用已加入黑名单的刷新令牌");
             return Result.error(401, "刷新令牌无效");
         }
 
         // 验证刷新令牌
-        if (!jwtTokenProvider.validateToken(refreshToken)) {
+        if (!authService.isTokenValid(refreshToken)) {
             log.warn("刷新令牌无效");
             return Result.error(401, "刷新令牌无效");
         }
 
         // 从刷新令牌中提取用户名
-        String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
+        String username = authService.extractUsername(refreshToken);
         if (username == null) {
             log.warn("无法从刷新令牌中提取用户名");
             return Result.error(401, "刷新令牌无效");
@@ -316,7 +312,7 @@ public class AuthController {
                 .collect(Collectors.joining(","));
 
         // 生成新的访问令牌
-        String newToken = jwtTokenProvider.generateToken(
+        String newToken = authService.generateAccessToken(
                 user.getUsername(),
                 user.getId(),
                 authoritiesStr,
@@ -324,14 +320,14 @@ public class AuthController {
         );
 
         // B2: refresh 路径也要更新 session:active，否则挤退在刷新后失效
-        tokenBlacklistService.invalidatePreviousSession(user.getId(), newToken);
+        authService.invalidatePreviousSession(user.getId(), newToken);
 
         // 构建响应
         LoginResponse response = LoginResponse.builder()
                 .token(newToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getJwtExpirationMs() / 1000)
+                .expiresIn(authService.getAccessTokenExpirationSeconds())
                 .build();
 
         log.info("令牌刷新成功, username={}", username);

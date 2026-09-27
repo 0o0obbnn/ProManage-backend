@@ -3,6 +3,7 @@ package com.promanage.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.promanage.common.entity.Organization;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.dto.request.AssignPermissionsRequest;
@@ -142,13 +143,13 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         // 验证父级权限（不能将权限设置为自己的子权限）
         if (request.getParentId() != null && request.getParentId() > 0) {
             if (request.getParentId().equals(id)) {
-                throw new BusinessException("权限不能设置为自己的子权限");
+                throw new BusinessException(ResultCode.INVALID_STATUS, "权限不能设置为自己的子权限");
             }
             validatePermissionExists(request.getParentId());
             
             // 检查是否会形成循环引用
             if (wouldCreateCircularReference(id, request.getParentId())) {
-                throw new BusinessException("不能设置此父级权限，会形成循环引用");
+                throw new BusinessException(ResultCode.INVALID_STATUS, "不能设置此父级权限，会形成循环引用");
             }
         }
 
@@ -175,7 +176,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         // 检查是否有子权限
         List<Permission> children = permissionMapper.findByParentId(id);
         if (!CollectionUtils.isEmpty(children)) {
-            throw new BusinessException("存在子权限，无法删除");
+            throw new BusinessException(ResultCode.PERMISSION_HAS_CHILDREN, "存在子权限，无法删除");
         }
 
         // 检查是否有角色正在使用此权限
@@ -183,7 +184,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
                 .eq(RolePermission::getPermissionId, id);
         Long count = rolePermissionMapper.selectCount(wrapper);
         if (count > 0) {
-            throw new BusinessException("权限正在被角色使用，无法删除");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "权限正在被角色使用，无法删除");
         }
 
         // 软删除
@@ -198,6 +199,9 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         return deleted > 0;
     }
 
+    // SP-2(NEW-2) 核实: tb_permission 无 organization_id 列(权限码为系统级全局定义),
+    // 本类 @Cacheable 的 key=#id/'all'/'type:'/'tree'/#roleId/#userId 均基于全局唯一主键或系统级全集合,
+    // 不跨租户越权,无需叠加 organizationId。若未来 Permission 改为租户级,需复审。
     @Cacheable(value = "permissions", key = "#id")
     public PermissionResponse getPermissionById(Long id) {
         log.debug("根据ID获取权限, permissionId={}", id);
@@ -659,7 +663,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
         Long count = permissionMapper.selectCount(wrapper);
         if (count > 0) {
-            throw new BusinessException("权限编码已存在: " + permissionCode);
+            throw new BusinessException(ResultCode.PERMISSION_CODE_ALREADY_EXISTS, "权限编码已存在: " + permissionCode);
         }
     }
 
@@ -672,7 +676,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     private Permission validatePermissionExists(Long permissionId) {
         Permission permission = permissionMapper.selectById(permissionId);
         if (permission == null || permission.getDeleted()) {
-            throw new BusinessException("权限不存在, permissionId=" + permissionId);
+            throw new BusinessException(ResultCode.PERMISSION_NOT_FOUND, "权限不存在, permissionId=" + permissionId);
         }
         return permission;
     }

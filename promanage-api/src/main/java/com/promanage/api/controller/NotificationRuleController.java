@@ -41,19 +41,14 @@ public class NotificationRuleController {
     @PreAuthorize("hasAuthority('notification:update')")
     @PostMapping
     public Result<NotificationRule> createRule(@RequestBody NotificationRuleRequest request) {
-        try {
-            Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-            NotificationRule rule = notificationRuleService.createRule(
-                    currentUserId,
-                    request.getEventType(),
-                    request.getChannel(),
-                    request.getDigestMode(),
-                    request.getDigestWindowMinutes());
-            return Result.success(rule);
-        } catch (Exception e) {
-            log.error("Failed to create notification rule", e);
-            return Result.error("Failed to create notification rule: " + e.getMessage());
-        }
+        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        NotificationRule rule = notificationRuleService.createRule(
+                currentUserId,
+                request.getEventType(),
+                request.getChannel(),
+                request.getDigestMode(),
+                request.getDigestWindowMinutes());
+        return Result.success(rule);
     }
 
     @Operation(summary = "Update a notification rule")
@@ -62,20 +57,15 @@ public class NotificationRuleController {
     public Result<NotificationRule> updateRule(
             @Parameter(description = "Rule ID") @PathVariable Long id,
             @RequestBody NotificationRuleRequest request) {
-        try {
-            Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-            NotificationRule rule = notificationRuleService.updateRule(
-                    id,
-                    currentUserId,
-                    request.getEnabled(),
-                    request.getChannel(),
-                    request.getDigestMode(),
-                    request.getDigestWindowMinutes());
-            return Result.success(rule);
-        } catch (Exception e) {
-            log.error("Failed to update notification rule", e);
-            return Result.error("Failed to update notification rule: " + e.getMessage());
-        }
+        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        NotificationRule rule = notificationRuleService.updateRule(
+                id,
+                currentUserId,
+                request.getEnabled(),
+                request.getChannel(),
+                request.getDigestMode(),
+                request.getDigestWindowMinutes());
+        return Result.success(rule);
     }
 
     @Operation(summary = "Delete a notification rule")
@@ -83,13 +73,8 @@ public class NotificationRuleController {
     @DeleteMapping("/{id}")
     public Result<Boolean> deleteRule(
             @Parameter(description = "Rule ID") @PathVariable Long id) {
-        try {
-            Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-            notificationRuleService.deleteRule(id, currentUserId);
-            return Result.success(true);
-        } catch (Exception e) {
-            log.error("Failed to delete notification rule", e);
-            return Result.error("Failed to delete notification rule: " + e.getMessage());
-        }
+        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        notificationRuleService.deleteRule(id, currentUserId);
+        return Result.success(true);
     }
 }

@@ -60,7 +60,7 @@ public class TaskServiceImpl implements ITaskService {
 
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long createTask(Task task) {
         log.info("创建任务, projectId={}, title={}", task.getProjectId(), task.getTitle());
 
@@ -98,14 +98,14 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#task.id")
     public void updateTask(Task task) {
         log.info("更新任务, taskId={}", task.getId());
 
         Task existingTask = taskMapper.selectById(task.getId());
         if (existingTask == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
         validateTaskAccess(task.getId(), task.getUpdaterId());
@@ -122,7 +122,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
     public void deleteTask(Long taskId, Long userId) {
         log.info("删除任务, taskId={}, userId={}", taskId, userId);
@@ -133,7 +133,7 @@ public class TaskServiceImpl implements ITaskService {
         // 检查是否有子任务
         List<Task> subtasks = listSubtasks(taskId);
         if (!subtasks.isEmpty()) {
-            throw new BusinessException("存在子任务，无法删除");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "存在子任务，无法删除");
         }
 
         // 软删除
@@ -182,6 +182,18 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
+    public List<Long> findTaskIdsByProject(Long projectId) {
+        // SP-3 R5: 仅查 id 列,避免加载全部任务字段(listTasks(10000) OOM)
+        return taskMapper.selectList(new LambdaQueryWrapper<Task>()
+                .select(Task::getId)
+                .eq(Task::getProjectId, projectId)
+                .eq(Task::getDeleted, false))
+                .stream()
+                .map(Task::getId)
+                .toList();
+    }
+
+    @Override
     public PageResult<Task> listTasksByAssignee(Long userId, Integer page, Integer size, Integer status) {
         log.debug("获取用户负责的任务列表, userId={}, page={}, size={}, status={}", userId, page, size, status);
 
@@ -218,7 +230,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
     public void updateTaskStatus(Long taskId, Integer status, Long userId) {
         log.info("更新任务状态, taskId={}, status={}, userId={}", taskId, status, userId);
@@ -284,7 +296,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
     public void assignTask(Long taskId, Long assigneeId, Long userId) {
         log.info("分配任务, taskId={}, assigneeId={}, userId={}", taskId, assigneeId, userId);
@@ -309,7 +321,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
     public void updateTaskProgress(Long taskId, Integer progress, Long userId) {
         log.info("更新任务进度, taskId={}, progress={}, userId={}", taskId, progress, userId);
@@ -318,7 +330,7 @@ public class TaskServiceImpl implements ITaskService {
         validateTaskAccess(taskId, userId);
 
         if (progress < 0 || progress > 100) {
-            throw new BusinessException("进度必须在0-100之间");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "进度必须在0-100之间");
         }
 
         Task task = new Task();
@@ -374,7 +386,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void addTaskDependency(Long taskId, Long dependencyTaskId) {
         log.info("添加任务依赖, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
 
@@ -384,18 +396,18 @@ public class TaskServiceImpl implements ITaskService {
 
         // 验证不能依赖自己
         if (taskId.equals(dependencyTaskId)) {
-            throw new BusinessException("任务不能依赖自己");
+            throw new BusinessException(ResultCode.INVALID_STATUS, "任务不能依赖自己");
         }
 
         // 检查是否已存在依赖关系
         if (taskDependencyMapper.existsDependency(dependencyTaskId, taskId)) {
             log.warn("任务依赖关系已存在, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
-            throw new BusinessException("任务依赖关系已存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_ALREADY_EXISTS, "任务依赖关系已存在");
         }
 
         // 检查是否会形成循环依赖
         if (wouldCreateCircularDependency(taskId, dependencyTaskId)) {
-            throw new BusinessException("添加此依赖会形成循环依赖");
+            throw new BusinessException(ResultCode.INVALID_STATUS, "添加此依赖会形成循环依赖");
         }
 
         // 创建依赖关系
@@ -411,7 +423,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void removeTaskDependency(Long taskId, Long dependencyTaskId) {
         log.info("移除任务依赖, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
 
@@ -424,7 +436,7 @@ public class TaskServiceImpl implements ITaskService {
 
         if (deleted == 0) {
             log.warn("任务依赖关系不存在, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
-            throw new BusinessException("任务依赖关系不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务依赖关系不存在");
         }
 
         log.info("任务依赖移除成功, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
@@ -471,7 +483,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long addTaskComment(TaskComment comment) {
         log.info("添加任务评论, taskId={}, authorId={}", comment.getTaskId(), comment.getAuthorId());
 
@@ -482,7 +494,7 @@ public class TaskServiceImpl implements ITaskService {
         if (comment.getParentCommentId() != null) {
             TaskComment parentComment = taskCommentMapper.selectById(comment.getParentCommentId());
             if (parentComment == null || !parentComment.getTaskId().equals(comment.getTaskId())) {
-                throw new BusinessException("父评论不存在或不属于此任务");
+                throw new BusinessException(ResultCode.DATA_NOT_FOUND, "父评论不存在或不属于此任务");
             }
         }
 
@@ -500,18 +512,18 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTaskComment(Long commentId, Long userId) {
         log.info("删除任务评论, commentId={}, userId={}", commentId, userId);
 
         TaskComment comment = taskCommentMapper.selectById(commentId);
         if (comment == null) {
-            throw new BusinessException("评论不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
 
         // 只能删除自己的评论
         if (!comment.getAuthorId().equals(userId)) {
-            throw new BusinessException("只能删除自己的评论");
+            throw new BusinessException(ResultCode.NO_PERMISSION, "只能删除自己的评论");
         }
 
         // 软删除
@@ -523,18 +535,18 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateTaskComment(TaskComment comment) {
         log.info("更新任务评论, commentId={}", comment.getId());
 
         TaskComment existingComment = taskCommentMapper.selectById(comment.getId());
         if (existingComment == null) {
-            throw new BusinessException("评论不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
 
         // 只能更新自己的评论
         if (!existingComment.getAuthorId().equals(comment.getUpdaterId())) {
-            throw new BusinessException("只能更新自己的评论");
+            throw new BusinessException(ResultCode.NO_PERMISSION, "只能更新自己的评论");
         }
 
         taskCommentMapper.updateById(comment);
@@ -592,20 +604,20 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchUpdateTasks(List<Long> taskIds, Integer status, Integer priority,
                                Long assigneeId, String tags, Long userId) {
         return taskBatchHelper.batchUpdateTasks(taskIds, status, priority, assigneeId, tags, userId, this);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchDeleteTasks(List<Long> taskIds, Long userId) {
         return taskBatchHelper.batchDeleteTasks(taskIds, userId, this);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchAssignTasks(List<Long> taskIds, Long assigneeId, Long userId) {
         return taskBatchHelper.batchAssignTasks(taskIds, assigneeId, userId, this);
     }
@@ -622,7 +634,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long addTaskActivity(TaskActivity activity) {
         log.info("添加任务活动, taskId={}, activityType={}", activity.getTaskId(), activity.getActivityType());
         validateTaskExists(activity.getTaskId());
@@ -649,7 +661,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long addTaskAttachment(TaskAttachment attachment) {
         log.info("添加任务附件, taskId={}, fileName={}", attachment.getTaskId(), attachment.getFileName());
         validateTaskExists(attachment.getTaskId());
@@ -662,12 +674,12 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTaskAttachment(Long attachmentId, Long userId) {
         log.info("删除任务附件, attachmentId={}, userId={}", attachmentId, userId);
         TaskAttachment attachment = taskAttachmentMapper.selectById(attachmentId);
         if (attachment == null) {
-            throw new BusinessException("附件不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "附件不存在");
         }
         validateTaskAccess(attachment.getTaskId(), userId);
         taskAttachmentMapper.deleteById(attachmentId);
@@ -685,7 +697,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Long addTaskCheckItem(TaskCheckItem checkItem) {
         log.info("添加任务检查项, taskId={}, content={}", checkItem.getTaskId(), checkItem.getContent());
         validateTaskExists(checkItem.getTaskId());
@@ -694,38 +706,38 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateTaskCheckItem(TaskCheckItem checkItem) {
         log.info("更新任务检查项, checkItemId={}", checkItem.getId());
         TaskCheckItem existingCheckItem = taskCheckItemMapper.selectById(checkItem.getId());
         if (existingCheckItem == null) {
-            throw new BusinessException("检查项不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "检查项不存在");
         }
         validateTaskAccess(existingCheckItem.getTaskId(), checkItem.getUpdaterId());
         taskCheckItemMapper.updateById(checkItem);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteTaskCheckItem(Long checkItemId, Long userId) {
         log.info("删除任务检查项, checkItemId={}, userId={}", checkItemId, userId);
         TaskCheckItem checkItem = taskCheckItemMapper.selectById(checkItemId);
         if (checkItem == null) {
-            throw new BusinessException("检查项不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "检查项不存在");
         }
         validateTaskAccess(checkItem.getTaskId(), userId);
         taskCheckItemMapper.deleteById(checkItemId);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void associateDocument(Long taskId, Long documentId, Long userId) {
         log.info("关联文档到任务, taskId={}, documentId={}, userId={}", taskId, documentId, userId);
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
         Document document = documentMapper.selectById(documentId);
         if (document == null || Boolean.TRUE.equals(document.getDeleted())) {
-            throw new BusinessException("文档不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "文档不存在");
         }
         Task task = taskMapper.selectById(taskId);
         String currentIds = task.getDocumentIds();
@@ -784,34 +796,34 @@ public class TaskServiceImpl implements ITaskService {
     private void validateProjectAccess(Long projectId, Long userId) {
         Project project = projectMapper.selectById(projectId);
         if (project == null || project.getDeleted()) {
-            throw new BusinessException("项目不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "项目不存在");
         }
     }
 
     private void validateTaskExists(Long taskId) {
         Task task = taskMapper.selectById(taskId);
         if (task == null || task.getDeleted()) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
     }
 
     private void validateTaskAccess(Long taskId, Long userId) {
         if (!hasTaskPermission(taskId, userId)) {
-            throw new BusinessException("没有权限操作此任务");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此任务");
         }
     }
 
     private void validateUserExists(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null || user.getDeleted()) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
     }
 
     private void validateStatusTransition(Integer oldStatus, Integer newStatus) {
         if (oldStatus.equals(newStatus)) return;
         if (oldStatus == 3 || oldStatus == 4) {
-            throw new BusinessException("已完成或已取消的任务不能再改变状态");
+            throw new BusinessException(ResultCode.INVALID_STATUS, "已完成或已取消的任务不能再改变状态");
         }
     }
 

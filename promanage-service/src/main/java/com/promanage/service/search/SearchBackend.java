@@ -17,10 +17,12 @@ public interface SearchBackend {
    * @param projectIds list of project IDs to filter by
    * @param page      page number (1-based)
    * @param pageSize  page size
+   * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
    * @return paginated search results
    */
   PageResult<ISearchService.SearchResult> globalSearch(
-      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize);
+      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize,
+      Long organizationId);
 
   /**
    * Search documents only.
@@ -29,10 +31,11 @@ public interface SearchBackend {
    * @param projectId project ID filter (nullable)
    * @param page      page number (1-based)
    * @param pageSize  page size
+   * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
    * @return paginated document results
    */
   PageResult<ISearchService.SearchResult> searchDocuments(
-      String keyword, Long projectId, Integer page, Integer pageSize);
+      String keyword, Long projectId, Integer page, Integer pageSize, Long organizationId);
 
   /**
    * Returns true if this backend is currently available for queries.

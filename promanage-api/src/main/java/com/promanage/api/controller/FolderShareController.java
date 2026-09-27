@@ -1,4 +1,5 @@
 package com.promanage.api.controller;
+import com.promanage.api.dto.request.CreateExternalShareRequest;
 import com.promanage.api.dto.request.CreateFolderShareRequest;
 import jakarta.validation.Valid;
 
@@ -44,10 +45,10 @@ public class FolderShareController {
     @Operation(summary = "创建外部分享链接", description = "生成外部可访问的分享链接")
     public Result<Map<String, String>> createExternalShare(
             @PathVariable Long folderId,
-            @RequestBody Map<String, Object> body) {
+            @Valid @RequestBody CreateExternalShareRequest body) {
         Long currentUserId = currentUserId();
-        String permissionLevel = (String) body.getOrDefault("permissionLevel", "READ");
-        String expiresAt = (String) body.get("expiresAt");
+        String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
+        String expiresAt = body.getExpiresAt();
 
         FolderShare share = folderShareService.createExternalShare(
                 folderId, currentUserId, permissionLevel, expiresAt);

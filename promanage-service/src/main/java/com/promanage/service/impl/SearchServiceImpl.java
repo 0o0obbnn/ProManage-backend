@@ -1,6 +1,7 @@
 package com.promanage.service.impl;
 
 import com.promanage.common.result.PageResult;
+import com.promanage.infrastructure.tenant.TenantContext;
 import com.promanage.service.dto.SearchResultDTO;
 import com.promanage.service.dto.response.SearchSuggestionResponse;
 import com.promanage.service.mapper.DocumentMapper;
@@ -48,25 +49,31 @@ public class SearchServiceImpl implements ISearchService {
   @Transactional(readOnly = true)
   public PageResult<SearchResult> globalSearch(String keyword, String types, String projectIds,
                                                Integer page, Integer pageSize) {
+    // SP-2 S1 fail-closed：无租户上下文禁止搜索
+    Long organizationId = TenantContext.requireTenantId();
     List<Long> selectedProjectIds = parseProjectIds(projectIds);
-    return activeBackend().globalSearch(keyword, types, selectedProjectIds, page, pageSize);
+    return activeBackend().globalSearch(keyword, types, selectedProjectIds, page, pageSize, organizationId);
   }
 
   @Override
   public PageResult<SearchResult> searchDocuments(String keyword, Long projectId,
                                                   Integer page, Integer pageSize) {
-    return activeBackend().searchDocuments(keyword, projectId, page, pageSize);
+    // SP-2 S1 fail-closed：无租户上下文禁止搜索
+    Long organizationId = TenantContext.requireTenantId();
+    return activeBackend().searchDocuments(keyword, projectId, page, pageSize, organizationId);
   }
 
   @Override
   public PageResult<SearchResult> searchProjects(String keyword, Integer page, Integer pageSize) {
+    // SP-2 S1 fail-closed：无租户上下文禁止搜索
+    Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(List.of(), 0L, page, pageSize);
     }
 
     List<SearchResultDTO> projects = projectMapper.searchProjects(
-        keyword, (page - 1) * pageSize, pageSize);
-    Long total = projectMapper.countSearchProjects(keyword);
+        keyword, (page - 1) * pageSize, pageSize, organizationId);
+    Long total = projectMapper.countSearchProjects(keyword, organizationId);
 
     List<SearchResult> results = projects.stream().map(proj -> {
       String highlightedContent = highlightContent(proj.getContent(), keyword);
@@ -90,13 +97,15 @@ public class SearchServiceImpl implements ISearchService {
   @Override
   public PageResult<SearchResult> searchTasks(String keyword, Long projectId,
                                               Integer page, Integer pageSize) {
+    // SP-2 S1 fail-closed：无租户上下文禁止搜索
+    Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(List.of(), 0L, page, pageSize);
     }
 
     List<SearchResultDTO> tasks = taskMapper.searchTasks(
-        keyword, projectId, (page - 1) * pageSize, pageSize);
-    Long total = taskMapper.countSearchTasks(keyword, projectId);
+        keyword, projectId, (page - 1) * pageSize, pageSize, organizationId);
+    Long total = taskMapper.countSearchTasks(keyword, projectId, organizationId);
 
     List<SearchResult> results = tasks.stream().map(task -> {
       String highlightedContent = highlightContent(task.getContent(), keyword);
@@ -120,6 +129,8 @@ public class SearchServiceImpl implements ISearchService {
   @Override
   public List<SearchSuggestionResponse> getSearchSuggestions(String keyword, String types,
                                                                Long projectId, Integer limit) {
+    // SP-2 S1 fail-closed：搜索建议同样按租户隔离,无租户上下文禁止
+    Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword) || keyword.length() < 2) {
       return new ArrayList<>();
     }
@@ -129,20 +140,20 @@ public class SearchServiceImpl implements ISearchService {
     List<SearchSuggestionResponse> suggestions = new ArrayList<>();
 
     if (selectedTypes.contains("document")) {
-      suggestions.addAll(documentMapper.getDistinctTitlesByKeyword(keyword).stream()
+      suggestions.addAll(documentMapper.getDistinctTitlesByKeyword(keyword, organizationId).stream()
           .map(title -> new SearchSuggestionResponse(title, "document", 1.0d,
               projectId == null ? null : "project:" + projectId))
           .toList());
     }
 
     if (selectedTypes.contains("project")) {
-      suggestions.addAll(projectMapper.getDistinctNamesByKeyword(keyword).stream()
+      suggestions.addAll(projectMapper.getDistinctNamesByKeyword(keyword, organizationId).stream()
           .map(name -> new SearchSuggestionResponse(name, "project", 0.9d, null))
           .toList());
     }
 
     if (selectedTypes.contains("task")) {
-      suggestions.addAll(taskMapper.getDistinctTitlesByKeyword(keyword).stream()
+      suggestions.addAll(taskMapper.getDistinctTitlesByKeyword(keyword, organizationId).stream()
           .map(title -> new SearchSuggestionResponse(title, "task", 0.8d,
               projectId == null ? null : "project:" + projectId))
           .toList());

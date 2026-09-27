@@ -54,7 +54,7 @@ public class JobService {
      * @param organizationId 租户
      * @return 创建的作业
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Job submit(String type, String payload, Long submitterId, Long organizationId) {
         Job job = new Job()
                 .setJobId(UUID.randomUUID().toString())
@@ -127,7 +127,7 @@ public class JobService {
      * @param jobId 对外 UUID
      * @return 取消后的作业
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Job cancel(String jobId) {
         Job job = getJob(jobId);
         JobStatus current = JobStatus.getByCode(job.getStatus());

@@ -3,6 +3,8 @@ package com.promanage.service.impl;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.entity.User;
+import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.IAuthService;
 import com.promanage.service.IEmailService;
 import com.promanage.service.IUserService;
@@ -42,13 +44,19 @@ public class AuthServiceImpl implements IAuthService {
     private static final int MAX_LOGIN_ATTEMPTS = 5;
     private static final int LOCK_DURATION_MINUTES = 30;
     private final IEmailService emailService;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final TokenBlacklistService tokenBlacklistService;
 
     public AuthServiceImpl(IUserService userService,
                            PasswordEncoder passwordEncoder,
-                           IEmailService emailService) {
+                           IEmailService emailService,
+                           JwtTokenProvider jwtTokenProvider,
+                           TokenBlacklistService tokenBlacklistService) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.jwtTokenProvider = jwtTokenProvider;
+        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     private static final String RESET_CODE_PREFIX = "password_reset:";
@@ -133,7 +141,7 @@ public class AuthServiceImpl implements IAuthService {
                 }
                 if (failCount >= MAX_LOGIN_ATTEMPTS) {
                     String lockKey = LOGIN_LOCK_PREFIX + email;
-                    redisTemplate.opsForValue().set(lockKey, "1",
+                    redisTemplate.opsForValue().set(lockKey, java.util.UUID.randomUUID().toString(),
                             LOCK_DURATION_MINUTES, TimeUnit.MINUTES);
                     log.warn("账号已锁定 {} 分钟, email={}", LOCK_DURATION_MINUTES, email);
                 }
@@ -174,10 +182,12 @@ public class AuthServiceImpl implements IAuthService {
         // 使用Redis分布式锁防止并发注册
         String usernameLockKey = REGISTER_LOCK_PREFIX + "username:" + username;
         String emailLockKey = REGISTER_LOCK_PREFIX + "email:" + email;
+        String usernameToken = java.util.UUID.randomUUID().toString();  // SP-4 S13 锁值 UUID
+        String emailToken = java.util.UUID.randomUUID().toString();
 
         // 尝试获取用户名锁
         Boolean usernameLockAcquired = isRedisAvailable()
-            ? redisTemplate.opsForValue().setIfAbsent(usernameLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            ? redisTemplate.opsForValue().setIfAbsent(usernameLockKey, usernameToken, REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             : true;
 
         if (Boolean.FALSE.equals(usernameLockAcquired)) {
@@ -188,7 +198,7 @@ public class AuthServiceImpl implements IAuthService {
         try {
             // 尝试获取邮箱锁
             Boolean emailLockAcquired = isRedisAvailable()
-                ? redisTemplate.opsForValue().setIfAbsent(emailLockKey, "1", REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                ? redisTemplate.opsForValue().setIfAbsent(emailLockKey, emailToken, REGISTER_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 : true;
 
             if (Boolean.FALSE.equals(emailLockAcquired)) {
@@ -250,11 +260,22 @@ public class AuthServiceImpl implements IAuthService {
 
             } finally {
                 // 释放邮箱锁
-                if (isRedisAvailable()) redisTemplate.delete(emailLockKey);
+                releaseLock(emailLockKey, emailToken);  // SP-4 S13 CAS 原子释放
             }
         } finally {
             // 释放用户名锁
-            if (isRedisAvailable()) redisTemplate.delete(usernameLockKey);
+            releaseLock(usernameLockKey, usernameToken);
+        }
+    }
+
+    /** SP-4 S13: Redis 锁 CAS 原子释放(仅持有者 token 匹配才删,防他人释放) */
+    private void releaseLock(String key, String token) {
+        if (isRedisAvailable()) {
+            org.springframework.data.redis.core.script.DefaultRedisScript<Long> script =
+                new org.springframework.data.redis.core.script.DefaultRedisScript<>(
+                    "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
+                    Long.class);
+            redisTemplate.execute(script, java.util.List.of(key), token);
         }
     }
 
@@ -365,5 +386,50 @@ public class AuthServiceImpl implements IAuthService {
         if (isRedisAvailable()) redisTemplate.delete(key);
 
         log.info("密码重置成功, email={}, userId={}", email, user.getId());
+    }
+
+    @Override
+    public String generateAccessToken(String username, Long userId, String authorities, Long organizationId) {
+        return jwtTokenProvider.generateToken(username, userId, authorities, organizationId);
+    }
+
+    @Override
+    public String generateRefreshToken(String username) {
+        return jwtTokenProvider.generateRefreshToken(username);
+    }
+
+    @Override
+    public long getAccessTokenExpirationSeconds() {
+        return jwtTokenProvider.getJwtExpirationMs() / 1000;
+    }
+
+    @Override
+    public void invalidatePreviousSession(Long userId, String newToken) {
+        tokenBlacklistService.invalidatePreviousSession(userId, newToken);
+    }
+
+    @Override
+    public void blacklistToken(String token) {
+        tokenBlacklistService.blacklistToken(token);
+    }
+
+    @Override
+    public boolean isTokenBlacklisted(String token) {
+        return tokenBlacklistService.isBlacklisted(token);
+    }
+
+    @Override
+    public boolean isTokenValid(String token) {
+        return jwtTokenProvider.validateToken(token);
+    }
+
+    @Override
+    public String extractUsername(String token) {
+        return jwtTokenProvider.getUsernameFromToken(token);
+    }
+
+    @Override
+    public Long extractUserId(String token) {
+        return jwtTokenProvider.getUserIdFromToken(token);
     }
 }

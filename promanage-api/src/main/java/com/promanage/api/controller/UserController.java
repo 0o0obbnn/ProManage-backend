@@ -404,12 +404,12 @@ public class UserController {
     @PostMapping("/{id}/reset-password")
     @Operation(summary = "重置用户密码（兼容别名）", description = "兼容旧前端调用，重置为临时密码")
     @PreAuthorize("hasAuthority('user:reset-password')")
-    public Result<Void> resetUserPasswordAlias(
+    public Result<String> resetUserPasswordAlias(
             @Parameter(description = "用户ID", example = "1")
             @PathVariable Long id) {
         log.info("重置用户密码（兼容别名）, id={}", id);
-        userService.resetPassword(id, "Temp@123456");
-        return Result.success();
+        String newPassword = userService.resetPasswordToRandom(id);
+        return Result.success(newPassword);
     }
 
     /**

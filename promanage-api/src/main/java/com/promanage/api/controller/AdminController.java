@@ -3,6 +3,7 @@ package com.promanage.api.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.promanage.api.dto.request.UpdateRolePermissionsRequest;
 import com.promanage.common.domain.Result;
 import com.promanage.common.entity.User;
 import com.promanage.service.dto.response.PermissionResponse;
@@ -75,8 +76,9 @@ public class AdminController {
     @PreAuthorize("hasAuthority('permission:assign')")
     @Operation(summary = "更新角色权限")
     public Result<Map<String, Object>> updateRolePermissions(@PathVariable Long roleId,
-                                                             @RequestBody(required = false) Map<String, Object> payload) {
-        List<Long> permissionIds = extractPermissionIds(payload);
+                                                             @RequestBody(required = false) UpdateRolePermissionsRequest payload) {
+        List<Long> permissionIds = payload == null || payload.getPermissionIds() == null
+                ? List.of() : payload.getPermissionIds();
         if (permissionIds.isEmpty()) {
             permissionIds = resolvePermissionIdsByCode(payload);
         }
@@ -159,28 +161,14 @@ public class AdminController {
         return result;
     }
 
-    private List<Long> extractPermissionIds(Map<String, Object> payload) {
-        if (payload == null || !(payload.get("permissionIds") instanceof List<?> raw)) {
-            return List.of();
-        }
-        List<Long> ids = new ArrayList<>();
-        for (Object value : raw) {
-            Long id = toLong(value);
-            if (id != null) {
-                ids.add(id);
-            }
-        }
-        return ids;
-    }
-
-    private List<Long> resolvePermissionIdsByCode(Map<String, Object> payload) {
-        if (payload == null || !(payload.get("permissionCodes") instanceof List<?> raw)) {
+    private List<Long> resolvePermissionIdsByCode(UpdateRolePermissionsRequest payload) {
+        if (payload == null || payload.getPermissionCodes() == null) {
             return List.of();
         }
         Set<String> codeSet = new LinkedHashSet<>();
-        for (Object value : raw) {
-            if (value != null && !String.valueOf(value).isBlank()) {
-                codeSet.add(String.valueOf(value));
+        for (String code : payload.getPermissionCodes()) {
+            if (code != null && !code.isBlank()) {
+                codeSet.add(code);
             }
         }
         if (codeSet.isEmpty()) {
@@ -219,20 +207,6 @@ public class AdminController {
 
     private String formatDateTime(LocalDateTime value) {
         return value == null ? null : value.toString();
-    }
-
-    private Long toLong(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
     }
 
     private Map<String, Object> toPageResult(List<Map<String, Object>> list, int page, int pageSize, long total) {

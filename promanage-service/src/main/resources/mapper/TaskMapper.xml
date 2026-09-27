@@ -6,7 +6,7 @@
     <select id="searchTasks" resultType="com.promanage.service.dto.SearchResultDTO">
         SELECT t.id, t.title, t.description, t.project_id as projectId, t.assignee_id as assigneeId,
                t.created_at as createTime, t.updated_at as updateTime,
-               u.username as assigneeName, p.name as projectName 
+               u.username as assigneeName, p.name as projectName
         FROM tb_task t
         LEFT JOIN tb_user u ON t.assignee_id = u.id
         LEFT JOIN tb_project p ON t.project_id = p.id
@@ -17,6 +17,7 @@
         <if test="projectId != null">
             AND t.project_id = #{projectId}
         </if>
+        AND p.organization_id = #{organizationId}
         ORDER BY t.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
@@ -24,6 +25,7 @@
     <!-- 统计搜索任务数量 -->
     <select id="countSearchTasks" resultType="java.lang.Long">
         SELECT COUNT(*) FROM tb_task t
+        LEFT JOIN tb_project p ON t.project_id = p.id
         WHERE t.deleted = false
         <if test="keyword != null and keyword != ''">
             AND (t.title LIKE CONCAT('%', #{keyword}, '%') OR t.description LIKE CONCAT('%', #{keyword}, '%'))
@@ -31,13 +33,16 @@
         <if test="projectId != null">
             AND t.project_id = #{projectId}
         </if>
+        AND p.organization_id = #{organizationId}
     </select>
 
     <!-- 根据关键词获取不重复的任务标题（用于搜索建议） -->
     <select id="getDistinctTitlesByKeyword" resultType="string">
-        SELECT DISTINCT title FROM tb_task
-        WHERE deleted = false AND title LIKE CONCAT('%', #{keyword}, '%')
-        ORDER BY created_at DESC
+        SELECT DISTINCT t.title FROM tb_task t
+        LEFT JOIN tb_project p ON t.project_id = p.id
+        WHERE t.deleted = false AND t.title LIKE CONCAT('%', #{keyword}, '%')
+              AND p.organization_id = #{organizationId}
+        ORDER BY t.created_at DESC
         LIMIT 10
     </select>
 

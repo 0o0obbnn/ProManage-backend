@@ -8,6 +8,7 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IOrganizationService;
 import com.promanage.service.IUserService;
 import com.promanage.dto.OrganizationMemberDTO;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -58,7 +59,7 @@ public class OrganizationAdminController {
 
         log.info("管理端获取组织成员列表, orgId={}, page={}, pageSize={}, keyword={}, status={}", orgId, page, pageSize, keyword, status);
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("用户未登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         PageResult<OrganizationMemberDTO> members = organizationService.listOrganizationMembers(orgId, currentUserId, page, pageSize);
 

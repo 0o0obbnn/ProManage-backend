@@ -102,8 +102,8 @@ class TaskTimeTrackingServiceImplTest {
         when(taskService.getTaskById(102L)).thenReturn(task2);
         when(taskService.getTaskById(103L)).thenReturn(task3);
 
-        when(taskService.listTasks(projectId, 1, 10000, null, null, null, null))
-                .thenReturn(PageResult.of(projectTasks, (long) projectTasks.size(), 1, 10000));
+        when(taskService.findTaskIdsByProject(projectId))
+                .thenReturn(projectTasks.stream().map(Task::getId).toList());
 
         // Mock time tracking mapper to return tracking records
         when(taskTimeTrackingMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -127,7 +127,7 @@ class TaskTimeTrackingServiceImplTest {
         assertThat(result.getTotal()).isEqualTo(2);
         assertThat(result.getList().get(0).getTaskId()).isEqualTo(101L);
         assertThat(result.getList().get(1).getTaskId()).isEqualTo(102L);
-        verify(taskService).listTasks(projectId, 1, 10000, null, null, null, null);
+        verify(taskService).findTaskIdsByProject(projectId);
     }
 
     /**
@@ -170,8 +170,8 @@ class TaskTimeTrackingServiceImplTest {
         tracking3.setActualHours(6.0);
         tracking3.setStatus(2); // 已完成
 
-        when(taskService.listTasks(projectId, 1, 10000, null, null, null, null))
-                .thenReturn(PageResult.of(projectTasks, (long) projectTasks.size(), 1, 10000));
+        when(taskService.findTaskIdsByProject(projectId))
+                .thenReturn(projectTasks.stream().map(Task::getId).toList());
 
         // Mock time tracking mapper
         when(taskTimeTrackingMapper.selectList(any(LambdaQueryWrapper.class)))
@@ -183,7 +183,7 @@ class TaskTimeTrackingServiceImplTest {
         // Then: 只统计已完成的记录 (8.0 + 4.5 + 6.0 = 18.5)
         assertThat(totalHours).isEqualTo(18.5);
 
-        verify(taskService).listTasks(projectId, 1, 10000, null, null, null, null);
+        verify(taskService).findTaskIdsByProject(projectId);
     }
 
     /**
@@ -199,8 +199,8 @@ class TaskTimeTrackingServiceImplTest {
         Long projectId = 999L;
         List<Task> emptyTasks = List.of();
 
-        when(taskService.listTasks(projectId, 1, 10000, null, null, null, null))
-                .thenReturn(PageResult.of(emptyTasks, 0L, 1, 10000));
+        when(taskService.findTaskIdsByProject(projectId))
+                .thenReturn(emptyTasks.stream().map(Task::getId).toList());
 
         // When: 查询时间追踪
         PageResult<TaskTimeTrackingDTO> listResult = timeTrackingService.listTimeTracking(
@@ -215,7 +215,7 @@ class TaskTimeTrackingServiceImplTest {
         assertThat(listResult.getTotal()).isZero();
         assertThat(totalHours).isZero();
 
-        verify(taskService, times(2)).listTasks(projectId, 1, 10000, null, null, null, null);
+        verify(taskService, times(2)).findTaskIdsByProject(projectId);
     }
 
     /**
@@ -236,8 +236,8 @@ class TaskTimeTrackingServiceImplTest {
 
         List<Task> projectTasks = List.of(task1);
 
-        when(taskService.listTasks(projectId, 1, 10000, null, null, null, null))
-                .thenReturn(PageResult.of(projectTasks, (long) projectTasks.size(), 1, 10000));
+        when(taskService.findTaskIdsByProject(projectId))
+                .thenReturn(projectTasks.stream().map(Task::getId).toList());
 
         // Mock time tracking to return empty list
         when(taskTimeTrackingMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());

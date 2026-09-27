@@ -47,9 +47,12 @@ public class SecurityScanTest {
                             String.format("Method %s.%s is an HTTP endpoint but is not annotated with @PreAuthorize", 
                                 method.getOwner().getName(), method.getName())));
                     } else {
-                        // 强制校验 permitAll() 的滥用情况，实行严格的公开端点白名单过滤
+                        // SP-6 B-P0-14: 强制校验 permitAll() 滥用(方法级 + 类级),公开端点白名单过滤
                         PreAuthorize methodAnnotation = method.reflect().getAnnotation(PreAuthorize.class);
-                        if (methodAnnotation != null && "permitAll()".equals(methodAnnotation.value())) {
+                        PreAuthorize classAnnotation = method.getOwner().reflect().getAnnotation(PreAuthorize.class);
+                        boolean methodPermitAll = methodAnnotation != null && "permitAll()".equals(methodAnnotation.value());
+                        boolean classPermitAll = classAnnotation != null && "permitAll()".equals(classAnnotation.value());
+                        if (methodPermitAll || classPermitAll) {
                             boolean isAllowed = method.getOwner().getSimpleName().equals("FolderShareController")
                                     && method.getName().equals("accessByToken");
                             if (!isAllowed) {

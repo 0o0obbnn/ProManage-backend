@@ -334,12 +334,18 @@
                     <rulesets>
                         <ruleset>pmd-ruleset.xml</ruleset>
                     </rulesets>
-                    <!-- PMD 暂不活化：pmd-ruleset.xml 有 XML 验证错误（category+单条规则重复引用），
-                         需先修复规则集配置。活化记入 backlog（见 known-issues）。 -->
+                    <!-- SP-6 B-P1-12: PMD 活化(渐进),failOnViolation=false 报 warning 不阻塞;AvoidCatchingGenericException 恢复 -->
                     <failOnViolation>false</failOnViolation>
                     <printFailingErrors>true</printFailingErrors>
                     <analysisCache>true</analysisCache>
                 </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             
             <!-- JaCoCo Code Coverage Plugin -->

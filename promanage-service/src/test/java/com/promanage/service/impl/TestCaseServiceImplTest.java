@@ -156,6 +156,7 @@ class TestCaseServiceImplTest {
     @DisplayName("should delete test case successfully")
     void shouldDeleteTestCase_whenValidIdProvided() {
         // given
+        when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(testCase);
         when(testCaseMapper.updateById(Mockito.<TestCase>any())).thenReturn(1);
 
         // when
@@ -340,6 +341,7 @@ class TestCaseServiceImplTest {
         // given
         String newTitle = "复制后的测试用例";
         when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(testCase);
+        when(projectService.isMember(anyLong(), anyLong())).thenReturn(true);
         when(testCaseMapper.insert(Mockito.<TestCase>any())).thenAnswer(invocation -> {
             TestCase tc = invocation.getArgument(0);
             tc.setId(2L);
@@ -634,6 +636,7 @@ class TestCaseServiceImplTest {
     void shouldBatchDeleteTestCases_whenValidIdsProvided() {
         // given
         List<Long> testCaseIds = Arrays.asList(1L, 2L, 3L);
+        when(testCaseMapper.selectById(anyLong())).thenReturn(testCase);
         when(testCaseMapper.updateById(Mockito.<TestCase>any())).thenReturn(1);
 
         // when
@@ -675,5 +678,62 @@ class TestCaseServiceImplTest {
         ))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("执行结果不能为空");
+    }
+
+    // ==================== 对象级权限校验 (SP-2 S7) ====================
+
+    @Test
+    @DisplayName("deleteTestCase - 非创建者无权删除 (SP-2 S7)")
+    void shouldThrowForbidden_whenDeleteTestCaseByNonCreator() {
+        // given: 用例创建者为 USER_ID(100),操作者 999 非创建者 → hasTestCaseDeletePermission=false
+        TestCase owned = new TestCase();
+        owned.setId(TEST_CASE_ID);
+        owned.setCreatorId(USER_ID);
+        owned.setDeleted(false);
+        when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(owned);
+
+        // when & then
+        assertThatThrownBy(() -> testCaseService.deleteTestCase(TEST_CASE_ID, 999L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("无权");
+        verify(testCaseMapper, never()).updateById(any(TestCase.class));
+    }
+
+    @Test
+    @DisplayName("executeTestCase - 无权用户禁止执行 (SP-2 S7)")
+    void shouldThrowForbidden_whenExecuteTestCaseByUnauthorizedUser() {
+        // given: 指派人为 USER_ID(100),操作者 999 非指派、非项目成员(默认 isMember=false)
+        TestCase owned = new TestCase();
+        owned.setId(TEST_CASE_ID);
+        owned.setProjectId(PROJECT_ID);
+        owned.setCreatorId(USER_ID);
+        owned.setAssigneeId(USER_ID);
+        owned.setDeleted(false);
+        when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(owned);
+
+        // when & then
+        assertThatThrownBy(() -> testCaseService.executeTestCase(
+                TEST_CASE_ID, "PASS", null, null, null, null, null, null, 999L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("无权");
+        verify(testExecutionMapper, never()).insert(any(TestExecution.class));
+    }
+
+    @Test
+    @DisplayName("copyTestCase - 无权查看源用例禁止复制 (SP-2 S7)")
+    void shouldThrowForbidden_whenCopyTestCaseWithoutViewPermission() {
+        // given: 操作者 999 非项目成员(默认 isMember=false)→ hasTestCaseViewPermission=false
+        TestCase owned = new TestCase();
+        owned.setId(TEST_CASE_ID);
+        owned.setProjectId(PROJECT_ID);
+        owned.setCreatorId(USER_ID);
+        owned.setDeleted(false);
+        when(testCaseMapper.selectById(TEST_CASE_ID)).thenReturn(owned);
+
+        // when & then
+        assertThatThrownBy(() -> testCaseService.copyTestCase(TEST_CASE_ID, "副本", 999L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("无权");
+        verify(testCaseMapper, never()).insert(any(TestCase.class));
     }
 }

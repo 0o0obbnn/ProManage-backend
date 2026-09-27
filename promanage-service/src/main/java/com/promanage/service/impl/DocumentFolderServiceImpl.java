@@ -173,12 +173,18 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     public List<IDocumentFolderService.DocumentFolderTreeNode> getFolderTree(Long projectId) {
         log.info("获取文件夹树形结构, projectId={}", projectId);
 
-        if (projectId == null) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
+        List<DocumentFolder> allFolders;
+        if (projectId != null) {
+            // 指定项目：查询该项目的文件夹
+            allFolders = listByProjectId(projectId);
+        } else {
+            // 未指定项目：查询所有文件夹（@TableLogic 自动过滤已删除记录）
+            // 与同类 listFolders() 方法保持一致的处理模式
+            allFolders = documentFolderMapper.selectList(
+                    new LambdaQueryWrapper<DocumentFolder>()
+                            .orderByAsc(DocumentFolder::getSortOrder)
+            );
         }
-
-        // 查询项目的所有文件夹
-        List<DocumentFolder> allFolders = listByProjectId(projectId);
 
         // 构建树形结构
         return buildFolderTree(allFolders);

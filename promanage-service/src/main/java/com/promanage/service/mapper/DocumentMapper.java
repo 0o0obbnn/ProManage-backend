@@ -116,21 +116,26 @@ public interface DocumentMapper extends BaseMapper<Document> {
      * @param projectId 项目ID（可选）
      * @param offset 偏移量
      * @param limit 限制数量
+     * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
      * @return 文档搜索结果列表
      */
-    List<SearchResultDTO> searchDocuments(@Param("keyword") String keyword, 
-                                         @Param("projectId") Long projectId, 
-                                         @Param("offset") Integer offset, 
-                                         @Param("limit") Integer limit);
+    List<SearchResultDTO> searchDocuments(@Param("keyword") String keyword,
+                                         @Param("projectId") Long projectId,
+                                         @Param("offset") Integer offset,
+                                         @Param("limit") Integer limit,
+                                         @Param("organizationId") Long organizationId);
 
     /**
      * 统计搜索文档数量
      *
      * @param keyword 关键词
      * @param projectId 项目ID（可选）
+     * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
      * @return 文档数量
      */
-    Long countSearchDocuments(@Param("keyword") String keyword, @Param("projectId") Long projectId);
+    Long countSearchDocuments(@Param("keyword") String keyword,
+                              @Param("projectId") Long projectId,
+                              @Param("organizationId") Long organizationId);
 
     /**
      * 根据关键词获取不重复的文档标题（用于搜索建议）
@@ -138,5 +143,5 @@ public interface DocumentMapper extends BaseMapper<Document> {
      * @param keyword 关键词
      * @return 文档标题列表
      */
-    List<String> getDistinctTitlesByKeyword(@Param("keyword") String keyword);
+    List<String> getDistinctTitlesByKeyword(@Param("keyword") String keyword, @Param("organizationId") Long organizationId);
 }

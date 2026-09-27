@@ -60,7 +60,7 @@ logging:
 
 # JWT Configuration for test
 jwt:
-  secret: VGVjaG5pY2FsU2VjcmV0S2V5UGxlYXNlQ2hhbmdlTWV0b09uZVBsZWFzZUxvbmdlclNlY3JldEtleUZvckRldk9ubHk=
+  secret: ${JWT_SECRET:promanage-test-jwt-secret-not-for-production-use-replace-in-ci-via-jwt-secret-env-var-0123456789abcdef}
   expiration: 3600000
   refresh-expiration: 86400000
   issuer: ProManage
@@ -80,4 +80,4 @@ promanage:
     cors:
       allowed-origins: http://localhost:3000,http://localhost:5173
     jwt:
-      secret: VGVjaG5pY2FsU2VjcmV0S2V5UGxlYXNlQ2hhbmdlTWV0b09uZVBsZWFzZUxvbmdlclNlY3JldEtleUZvckRldk9ubHk=
+      secret: ${JWT_SECRET:promanage-test-jwt-secret-not-for-production-use-replace-in-ci-via-jwt-secret-env-var-0123456789abcdef}

@@ -173,6 +173,14 @@ public interface IUserService {
     void resetPassword(Long id, String newPassword);
 
     /**
+     * 重置用户密码为随机强密码,返回明文新密码(SP-4 S10: 替代硬编码 Temp@123456)。
+     *
+     * @param id 用户ID
+     * @return 明文新密码(供管理员告知用户)
+     */
+    String resetPasswordToRandom(Long id);
+
+    /**
      * 通过验证码重置密码 (忘记密码场景)
      * <p>
      * 用于忘记密码流程中,用户已通过邮箱验证码验证身份后重置密码。

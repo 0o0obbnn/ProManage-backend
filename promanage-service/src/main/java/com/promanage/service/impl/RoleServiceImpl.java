@@ -64,6 +64,10 @@ public class RoleServiceImpl implements IRoleService {
 
 
     @Override
+    // SP-2(NEW-2) 核实: 角色当前为系统级 —— 种子 tb_role.organization_id 全为 NULL(系统预置角色)、
+    // Role 实体无 organizationId 字段、无创建"组织自定义角色"的代码路径。本类 @Cacheable 的
+    // key=#id/'code:'/'all'/'role:'+#roleId 均不跨租户越权,无需加 organizationId。
+    // ⚠ 未来若引入组织自定义角色,必须复审 listAll(查询加 organization_id 过滤 + key 加 org)。
     @Cacheable(value = "roles", key = "#id", unless = "#result == null")
     public Role getById(Long id) {
         log.info("查询角色详情, id={}", id);
@@ -140,6 +144,9 @@ public class RoleServiceImpl implements IRoleService {
     }
 
     @Override
+    // SP-2(NEW-2) 重点核实: listAll key='all' 返回的是全局共享的系统角色(organization_id 全 NULL,
+    // 不存在组织级角色),故不跨租户越权。⚠ 一旦引入组织自定义角色,此处必须加
+    // (organization_id IS NULL OR organization_id = tenantId) 过滤 + key 加 org 维度。
     @Cacheable(value = "roles", key = "'all'")
     public List<Role> listAll() {
         log.info("查询所有角色");

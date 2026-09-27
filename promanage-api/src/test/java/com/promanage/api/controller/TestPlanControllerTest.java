@@ -3,9 +3,9 @@ package com.promanage.api.controller;
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.entity.User;
 import com.promanage.service.IProjectService;
+import com.promanage.service.ITestPlanService;
 import com.promanage.service.IUserService;
 import com.promanage.service.entity.TestPlan;
-import com.promanage.service.mapper.TestPlanMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +43,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 验证：非项目成员访问/变更测试计划时，应被拦截并返回 HTTP 403（NOT_PROJECT_MEMBER）；
  * 同时验证租户隔离修复（organizationId 不再硬编码 1L）。
  * </p>
+ * <p>
+ * SP-7 阶段2：Controller 改走 {@link ITestPlanService}（承重墙§2.2），
+ * 本测试 mock 同步改为 ITestPlanService（IService CRUD：getById/save/updateById/removeById + listByProjectId）。
+ * </p>
  */
 @ExtendWith(MockitoExtension.class)
 class TestPlanControllerTest {
@@ -53,7 +57,7 @@ class TestPlanControllerTest {
     private static final Long PROJECT_B = 20L; // 用户非成员的项目
 
     @Mock
-    private TestPlanMapper testPlanMapper;
+    private ITestPlanService testPlanService;
 
     @Mock
     private IProjectService projectService;
@@ -110,13 +114,13 @@ class TestPlanControllerTest {
         mockMvc.perform(get("/api/v1/test/plans").param("projectId", PROJECT_B.toString()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(testPlanMapper, never()).selectList(org.mockito.ArgumentMatchers.any());
+        verify(testPlanService, never()).listByProjectId(anyLong());
     }
 
     @Test
     @DisplayName("非项目成员获取测试计划详情应返回403")
     void getTestPlan_notMember_shouldReturn403() throws Exception {
-        when(testPlanMapper.selectById(1L)).thenReturn(planInProject(PROJECT_B));
+        when(testPlanService.getById(1L)).thenReturn(planInProject(PROJECT_B));
         mockMvc.perform(get("/api/v1/test/plans/{id}", 1L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
@@ -130,7 +134,7 @@ class TestPlanControllerTest {
                         .content("{\"name\":\"p\",\"projectId\":" + PROJECT_B + "}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(testPlanMapper, never()).insert(any(TestPlan.class));
+        verify(testPlanService, never()).save(any(TestPlan.class));
     }
 
     @Test
@@ -140,29 +144,29 @@ class TestPlanControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"p\"}"))
                 .andExpect(status().isBadRequest());
-        verify(testPlanMapper, never()).insert(any(TestPlan.class));
+        verify(testPlanService, never()).save(any(TestPlan.class));
     }
 
     @Test
     @DisplayName("非项目成员更新测试计划应返回403")
     void updateTestPlan_notMember_shouldReturn403() throws Exception {
-        when(testPlanMapper.selectById(1L)).thenReturn(planInProject(PROJECT_B));
+        when(testPlanService.getById(1L)).thenReturn(planInProject(PROJECT_B));
         mockMvc.perform(put("/api/v1/test/plans/{id}", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"new\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(testPlanMapper, never()).updateById(any(TestPlan.class));
+        verify(testPlanService, never()).updateById(any(TestPlan.class));
     }
 
     @Test
     @DisplayName("非项目成员删除测试计划应返回403")
     void deleteTestPlan_notMember_shouldReturn403() throws Exception {
-        when(testPlanMapper.selectById(1L)).thenReturn(planInProject(PROJECT_B));
+        when(testPlanService.getById(1L)).thenReturn(planInProject(PROJECT_B));
         mockMvc.perform(delete("/api/v1/test/plans/{id}", 1L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(4003));
-        verify(testPlanMapper, never()).deleteById(anyLong());
+        verify(testPlanService, never()).removeById(anyLong());
     }
 
     // ===== 成员应放行 + 租户隔离（orgId 取自当前用户，非1L）=====
@@ -170,7 +174,7 @@ class TestPlanControllerTest {
     @Test
     @DisplayName("项目成员获取测试计划列表应返回200")
     void getTestPlans_member_shouldReturn200() throws Exception {
-        when(testPlanMapper.selectList(any())).thenReturn(Collections.emptyList());
+        when(testPlanService.listByProjectId(anyLong())).thenReturn(Collections.emptyList());
         mockMvc.perform(get("/api/v1/test/plans").param("projectId", PROJECT_A.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
@@ -180,8 +184,8 @@ class TestPlanControllerTest {
     @DisplayName("项目成员创建测试计划时 organizationId 应取当前用户的组织（非1L）")
     void createTestPlan_member_usesCurrentUserOrgId() throws Exception {
         org.mockito.ArgumentCaptor<TestPlan> captor = org.mockito.ArgumentCaptor.forClass(TestPlan.class);
-        // 用 doReturn 规避 BaseMapper.insert 的重载歧义（insert(T) vs insert(Collection)）
-        doReturn(1).when(testPlanMapper).insert(captor.capture());
+        // IService.save 返回 boolean；用 doReturn 规避 save(T) vs save(Collection) 重载歧义
+        doReturn(true).when(testPlanService).save(captor.capture());
 
         mockMvc.perform(post("/api/v1/test/plans")
                         .contentType(MediaType.APPLICATION_JSON)

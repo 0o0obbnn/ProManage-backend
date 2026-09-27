@@ -36,13 +36,14 @@ public class ElasticsearchSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> globalSearch(
-      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize) {
+      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize,
+      Long organizationId) {
     if (!isAvailable() || !StringUtils.hasText(keyword)) {
       return PageResult.of(new ArrayList<>(), 0L, page, pageSize);
     }
 
     try {
-      var boolQuery = buildBoolQuery(keyword, types, projectIds);
+      var boolQuery = buildBoolQuery(keyword, types, projectIds, organizationId);
 
       SearchRequest request =
           SearchRequest.of(
@@ -72,8 +73,9 @@ public class ElasticsearchSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> searchDocuments(
-      String keyword, Long projectId, Integer page, Integer pageSize) {
-    return globalSearch(keyword, "document", projectId == null ? null : List.of(projectId), page, pageSize);
+      String keyword, Long projectId, Integer page, Integer pageSize, Long organizationId) {
+    return globalSearch(keyword, "document", projectId == null ? null : List.of(projectId), page, pageSize,
+        organizationId);
   }
 
   @Override
@@ -126,7 +128,7 @@ public class ElasticsearchSearchBackend implements SearchBackend {
   }
 
   private co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder buildBoolQuery(
-      String keyword, String types, List<Long> projectIds) {
+      String keyword, String types, List<Long> projectIds, Long organizationId) {
     var boolQuery = new co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder();
 
     // Must match keyword in title or content
@@ -158,6 +160,10 @@ public class ElasticsearchSearchBackend implements SearchBackend {
                                           .map(co.elastic.clients.elasticsearch._types.FieldValue::of)
                                           .toList()))));
     }
+
+    // SP-2 S1 租户隔离：ES 索引（SearchIndexDocument）暂无 organizationId 字段，此处 term 查询不存在的字段
+    // 会返回空结果（fail-closed 安全）。未来启用 ES 前需给索引补 organizationId 字段。
+    boolQuery.filter(f -> f.term(t -> t.field("organizationId").value(organizationId)));
 
     return boolQuery;
   }

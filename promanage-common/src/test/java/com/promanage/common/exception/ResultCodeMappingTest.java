@@ -58,7 +58,14 @@ class ResultCodeMappingTest {
             ResultCode.PERMISSION_CODE_ALREADY_EXISTS, // 5004 → 409
             ResultCode.PERMISSION_HAS_CHILDREN, // 5005 → 400
             ResultCode.TEST_CASE_NOT_FOUND,     // 6001 → 404
-            ResultCode.TEST_CASE_ALREADY_EXISTS // 6002 → 409
+            ResultCode.TEST_CASE_ALREADY_EXISTS, // 6002 → 409
+            ResultCode.INVALID_SWAGGER,          // 7001 → 400
+            ResultCode.MISSING_SWAGGER,          // 7002 → 400
+            ResultCode.QUOTA_EXCEEDED,           // 7003 → 400
+            ResultCode.THREAD_NOT_FOUND,         // 7004 → 404
+            ResultCode.THREAD_NOT_INTERRUPTED,   // 7005 → 400
+            ResultCode.TASK_ALREADY_FINISHED,    // 7006 → 400
+            ResultCode.AI_SERVICE_UNAVAILABLE   // 7007 → 503
     );
 
     /** “不存在”语义 → 404 */
@@ -66,7 +73,7 @@ class ResultCodeMappingTest {
             ResultCode.NOT_FOUND, ResultCode.DATA_NOT_FOUND, ResultCode.USER_NOT_FOUND,
             ResultCode.DOCUMENT_NOT_FOUND, ResultCode.PROJECT_NOT_FOUND,
             ResultCode.ROLE_NOT_FOUND, ResultCode.PERMISSION_NOT_FOUND,
-            ResultCode.TEST_CASE_NOT_FOUND);
+            ResultCode.TEST_CASE_NOT_FOUND, ResultCode.THREAD_NOT_FOUND);
 
     /** “已存在/冲突”语义 → 409 */
     private static final Set<ResultCode> CONFLICT_SEMANTICS = EnumSet.of(

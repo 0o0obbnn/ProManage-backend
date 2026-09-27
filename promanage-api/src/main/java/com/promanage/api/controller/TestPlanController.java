@@ -1,15 +1,14 @@
 package com.promanage.api.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IProjectService;
+import com.promanage.service.ITestPlanService;
 import com.promanage.service.IUserService;
 import com.promanage.service.entity.TestPlan;
-import com.promanage.service.mapper.TestPlanMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
@@ -47,7 +46,7 @@ import java.util.stream.Collectors;
 @Tag(name = "测试计划管理", description = "测试计划 CRUD 接口")
 public class TestPlanController {
 
-    private final TestPlanMapper testPlanMapper;
+    private final ITestPlanService testPlanService;  // SP-7 阶段2: 改走 Service(承重墙§2.2)
     private final IProjectService projectService;
     private final IUserService userService;
 
@@ -95,8 +94,7 @@ public class TestPlanController {
     public Result<List<TestPlanCompat>> getTestPlans(@RequestParam Long projectId) {
         log.info("获取项目 {} 的测试计划列表", projectId);
         assertProjectMember(projectId, currentUserId());
-        List<TestPlan> plans = testPlanMapper.selectList(
-                new LambdaQueryWrapper<TestPlan>().eq(TestPlan::getProjectId, projectId));
+        List<TestPlan> plans = testPlanService.listByProjectId(projectId);
         return Result.success(plans.stream().map(this::toCompat).collect(Collectors.toList()));
     }
 
@@ -105,9 +103,9 @@ public class TestPlanController {
     @Operation(summary = "获取测试计划详情")
     public Result<TestPlanCompat> getTestPlan(@PathVariable Long id) {
         log.info("获取测试计划详情, id={}", id);
-        TestPlan plan = testPlanMapper.selectById(id);
+        TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
-            throw new BusinessException("测试计划不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
         assertProjectMember(plan.getProjectId(), currentUserId());
         return Result.success(toCompat(plan));
@@ -136,7 +134,7 @@ public class TestPlanController {
         plan.setTestCaseIds(toTestCaseIdsJson(request.getTestCaseIds()));
         plan.setOrganizationId(currentOrgId(currentUserId));
 
-        testPlanMapper.insert(plan);
+        testPlanService.save(plan);
         return Result.success(toCompat(plan));
     }
 
@@ -145,9 +143,9 @@ public class TestPlanController {
     @Operation(summary = "更新测试计划")
     public Result<TestPlanCompat> updateTestPlan(@PathVariable Long id, @RequestBody TestPlanCompat request) {
         log.info("更新测试计划, id={}", id);
-        TestPlan plan = testPlanMapper.selectById(id);
+        TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
-            throw new BusinessException("测试计划不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
         assertProjectMember(plan.getProjectId(), currentUserId());
 
@@ -158,7 +156,7 @@ public class TestPlanController {
         if (request.getStatus() != null) plan.setStatus(toStatusCode(request.getStatus()));
         if (request.getTestCaseIds() != null) plan.setTestCaseIds(toTestCaseIdsJson(request.getTestCaseIds()));
 
-        testPlanMapper.updateById(plan);
+        testPlanService.updateById(plan);
         return Result.success(toCompat(plan));
     }
 
@@ -167,12 +165,12 @@ public class TestPlanController {
     @Operation(summary = "删除测试计划")
     public Result<Void> deleteTestPlan(@PathVariable Long id) {
         log.info("删除测试计划, id={}", id);
-        TestPlan plan = testPlanMapper.selectById(id);
+        TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
-            throw new BusinessException("测试计划不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
         assertProjectMember(plan.getProjectId(), currentUserId());
-        testPlanMapper.deleteById(id);
+        testPlanService.removeById(id);
         return Result.success();
     }
 

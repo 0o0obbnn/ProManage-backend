@@ -28,7 +28,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     private final NotificationRuleMapper notificationRuleMapper;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationRule createRule(Long userId, String eventType, String channel, String digestMode, Integer digestWindowMinutes) {
         // Check for duplicate
         LambdaQueryWrapper<NotificationRule> dupCheck = new LambdaQueryWrapper<NotificationRule>()
@@ -54,7 +54,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel, String digestMode, Integer digestWindowMinutes) {
         NotificationRule rule = notificationRuleMapper.selectById(ruleId);
         if (rule == null) {
@@ -80,7 +80,7 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRule(Long ruleId, Long userId) {
         NotificationRule rule = notificationRuleMapper.selectById(ruleId);
         if (rule == null) {

@@ -95,7 +95,7 @@ mybatis-plus:
 
 # JWT Configuration
 jwt:
-  secret: ${JWT_SECRET:zMt7b8gOlPv3B6Sp/bamrqIuIej5YcCZ0jPmsr4NH+0BqAbanYYTlRSRQWydDqOI}
+  secret: ${JWT_SECRET:test-only-not-for-production}
   expiration: ${JWT_EXPIRATION:3600000}
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:86400000}
   issuer: ProManage
@@ -122,8 +122,8 @@ user:
 minio:
   enabled: ${MINIO_ENABLED:false}
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-  access-key: ${MINIO_ACCESS_KEY:minioadmin}
-  secret-key: ${MINIO_SECRET_KEY:minioadmin}
+  access-key: ${MINIO_ACCESS_KEY}
+  secret-key: ${MINIO_SECRET_KEY}
   bucket: ${MINIO_BUCKET:promanage-dev}
   presigned-url-expiry-minutes: ${MINIO_PRESIGNED_EXPIRY:60}
 

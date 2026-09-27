@@ -1,5 +1,9 @@
 package com.promanage.api.controller;
 
+import com.promanage.api.dto.request.CreateSubTaskRequest;
+import com.promanage.api.dto.request.ToggleSubTaskRequest;
+import com.promanage.api.dto.request.UpdateSubTaskRequest;
+import jakarta.validation.Valid;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
@@ -19,7 +23,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -70,9 +73,9 @@ public class SubTaskController {
     @Operation(summary = "创建子任务")
     public Result<SubTaskResponse> createSubTask(
             @PathVariable Long taskId,
-            @RequestBody Map<String, Object> body) {
-        String title = (String) body.get("title");
-        Long assigneeId = body.get("assigneeId") != null ? Long.valueOf(body.get("assigneeId").toString()) : null;
+            @Valid @RequestBody CreateSubTaskRequest request) {
+        String title = request.getTitle();
+        Long assigneeId = request.getAssigneeId();
         log.info("创建子任务, taskId={}, title={}, assigneeId={}", taskId, title, assigneeId);
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
@@ -80,7 +83,7 @@ public class SubTaskController {
 
         Task parentTask = taskService.getTaskById(taskId);
         if (parentTask == null) {
-            throw new BusinessException("父任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "父任务不存在");
         }
 
         Task subtask = new Task();
@@ -104,26 +107,24 @@ public class SubTaskController {
     @Operation(summary = "更新子任务")
     public Result<SubTaskResponse> updateSubTask(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
+            @RequestBody UpdateSubTaskRequest request) {
         log.info("更新子任务, id={}", id);
         Task subtask = taskService.getTaskById(id);
         if (subtask == null) {
-            throw new BusinessException("子任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "子任务不存在");
         }
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
 
-        if (body.containsKey("title")) {
-            subtask.setTitle((String) body.get("title"));
+        if (request.getTitle() != null) {
+            subtask.setTitle(request.getTitle());
         }
-        if (body.containsKey("assigneeId")) {
-            Object assId = body.get("assigneeId");
-            subtask.setAssigneeId(assId != null ? Long.valueOf(assId.toString()) : null);
+        if (request.getAssigneeId() != null) {
+            subtask.setAssigneeId(request.getAssigneeId());
         }
-        if (body.containsKey("completed")) {
-            Boolean completed = (Boolean) body.get("completed");
-            subtask.setStatus(Boolean.TRUE.equals(completed) ? 3 : 0);
+        if (request.getCompleted() != null) {
+            subtask.setStatus(Boolean.TRUE.equals(request.getCompleted()) ? 3 : 0);
         }
 
         subtask.setUpdaterId(currentUserId);
@@ -149,13 +150,13 @@ public class SubTaskController {
     @Operation(summary = "切换子任务完成状态")
     public Result<SubTaskResponse> toggleSubTaskComplete(
             @PathVariable Long id,
-            @RequestBody Map<String, Boolean> body) {
-        Boolean completed = body.get("completed");
+            @Valid @RequestBody ToggleSubTaskRequest request) {
+        Boolean completed = request.getCompleted();
         log.info("切换子任务完成状态, id={}, completed={}", id, completed);
 
         Task subtask = taskService.getTaskById(id);
         if (subtask == null) {
-            throw new BusinessException("子任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "子任务不存在");
         }
 
         Long currentUserId = SecurityUtils.getCurrentUserId()

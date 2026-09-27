@@ -1,6 +1,7 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.TestCase;
 import com.promanage.service.mapper.TestCaseMapper;
@@ -46,7 +47,7 @@ public class TestCaseImportExportHelper {
         }
 
         if (testCases.isEmpty()) {
-            throw new BusinessException("没有找到需要导出的测试用例");
+            throw new BusinessException(ResultCode.TEST_CASE_NOT_FOUND, "没有找到需要导出的测试用例");
         }
 
         String exportUrl;
@@ -62,7 +63,7 @@ public class TestCaseImportExportHelper {
                     exportUrl = exportToPdf(testCases);
                     break;
                 default:
-                    throw new BusinessException("不支持的导出格式: " + format);
+                    throw new BusinessException(ResultCode.PARAM_ERROR, "不支持的导出格式: " + format);
             }
         } catch (Exception e) {
             log.error("Error exporting test cases", e);
@@ -84,7 +85,7 @@ public class TestCaseImportExportHelper {
 
         try {
             if (fileUrl == null || fileUrl.isBlank()) {
-                throw new BusinessException("文件地址不能为空");
+                throw new BusinessException(ResultCode.PARAM_ERROR, "文件地址不能为空");
             }
             Path path;
             if (fileUrl.startsWith("/exports/")) {
@@ -93,14 +94,14 @@ public class TestCaseImportExportHelper {
                 path = Paths.get(fileUrl);
             }
             if (!Files.exists(path)) {
-                throw new BusinessException("文件不存在: " + path.toAbsolutePath());
+                throw new BusinessException(ResultCode.DATA_NOT_FOUND, "文件不存在: " + path.toAbsolutePath());
             }
 
             String lower = path.getFileName().toString().toLowerCase();
             if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
                 List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
                 if (lines.size() > 10001) {
-                    throw new BusinessException("单次导入最大支持10000行（含表头）");
+                    throw new BusinessException(ResultCode.PARAM_ERROR, "单次导入最大支持10000行（含表头）");
                 }
                 result.setTotalCount(lines.size() > 0 ? lines.size() - 1 : 0);
                 boolean headerSkipped = false;
@@ -113,7 +114,7 @@ public class TestCaseImportExportHelper {
             } else if (lower.endsWith(".xls")) {
                 List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
                 if (lines.size() > 10001) {
-                    throw new BusinessException("单次导入最大支持10000行（含表头）");
+                    throw new BusinessException(ResultCode.PARAM_ERROR, "单次导入最大支持10000行（含表头）");
                 }
                 result.setTotalCount(lines.size() > 0 ? lines.size() - 1 : 0);
                 boolean headerSkipped = false;
@@ -142,7 +143,7 @@ public class TestCaseImportExportHelper {
                     }
                 }
             } else {
-                throw new BusinessException("不支持的文件格式: " + lower);
+                throw new BusinessException(ResultCode.PARAM_ERROR, "不支持的文件格式: " + lower);
             }
         } catch (Exception e) {
             log.error("Error importing test cases", e);

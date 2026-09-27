@@ -100,13 +100,7 @@ public class SearchController {
             }
         }
 
-        PageResult<ISearchService.SearchResult> searchResults;
-        try {
-            searchResults = searchService.globalSearch(effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
-        } catch (Exception ex) {
-            log.warn("全局搜索降级返回空列表, q={}, err={}", effectiveKeyword, ex.getMessage());
-            return Result.success(PageResult.of(List.of(), 0L, page, size));
-        }
+        PageResult<ISearchService.SearchResult> searchResults = searchService.globalSearch(effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
 
         // 转换为响应DTO
         List<SearchResponse> responseList = searchResults.getList().stream()
@@ -264,7 +258,7 @@ public class SearchController {
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) String status) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         String normalizedKeyword = keyword == null ? "" : keyword.trim();
 
         PageResult<ChangeRequest> source = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);

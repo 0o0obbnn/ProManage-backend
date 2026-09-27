@@ -66,7 +66,7 @@ public class DocumentApplicationServiceImpl implements IDocumentApplicationServi
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public DocumentDetailDTO createDocument(Long projectId, com.promanage.service.dto.request.CreateDocumentRequest request) {
         log.info("Creating document via application service, projectId={}, title={}", projectId, request.getTitle());
 

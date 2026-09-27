@@ -10,8 +10,11 @@ import com.promanage.service.mapper.EventOutboxMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -51,6 +54,11 @@ public class OutboxRelay {
     private final ObjectMapper objectMapper;
     private final List<EventConsumer> consumers;
 
+    /** SP-3 R8: self 代理,使 deliver 的 @Transactional 在 relay 的 self-invocation 中生效 */
+    @Lazy
+    @Autowired
+    private OutboxRelay self;
+
     /**
      * 定时投递待处理事件。治理期应用内投递，未来可替换为 broker。
      */
@@ -59,7 +67,7 @@ public class OutboxRelay {
         List<EventOutbox> pending = findPending();
         for (EventOutbox outbox : pending) {
             try {
-                deliver(outbox);
+                self.deliver(outbox);  // SP-3 R8: 经 self 代理触发 @Transactional(rollbackFor = Exception.class)
             } catch (Exception e) {
                 log.error("投递事件失败: eventId={}, retry={}",
                         outbox.getEventId(), outbox.getRetryCount(), e);
@@ -86,6 +94,7 @@ public class OutboxRelay {
      * @param outbox outbox 记录
      * @throws Exception 反序列化或任一消费者失败时抛出
      */
+    @Transactional(rollbackFor = Exception.class)
     void deliver(EventOutbox outbox) throws Exception {
         DomainEvent event = deserialize(outbox);
         List<EventConsumer> subscribers = consumersFor(outbox.getEventType());

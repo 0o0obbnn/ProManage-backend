@@ -379,6 +379,49 @@ public interface ITestCaseService {
     }
 
     /**
+     * 查找与指定测试用例相似的其他测试用例（基于标签、步骤关键词的启发式推荐）
+     *
+     * @param testCaseId 源测试用例ID
+     * @param limit 返回数量上限
+     * @return 按相似度降序排列的相似用例列表
+     */
+    List<SimilarTestCase> findSimilarTestCases(Long testCaseId, int limit);
+
+    /**
+     * 相似测试用例推荐结果实体类（内部类）
+     */
+    class SimilarTestCase {
+        private Long id;
+        private String title;
+        private String type;
+        private Integer status;
+        private Integer priority;
+        private String module;
+        private String tags;
+        private Double similarityScore;
+        private List<String> matchedSignals;
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public Integer getStatus() { return status; }
+        public void setStatus(Integer status) { this.status = status; }
+        public Integer getPriority() { return priority; }
+        public void setPriority(Integer priority) { this.priority = priority; }
+        public String getModule() { return module; }
+        public void setModule(String module) { this.module = module; }
+        public String getTags() { return tags; }
+        public void setTags(String tags) { this.tags = tags; }
+        public Double getSimilarityScore() { return similarityScore; }
+        public void setSimilarityScore(Double similarityScore) { this.similarityScore = similarityScore; }
+        public List<String> getMatchedSignals() { return matchedSignals; }
+        public void setMatchedSignals(List<String> matchedSignals) { this.matchedSignals = matchedSignals; }
+    }
+
+    /**
      * 测试用例导入结果实体类（内部类）
      */
     class TestCaseImportResult {

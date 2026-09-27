@@ -147,7 +147,8 @@ public final class ProblemDetailFactory {
                 || rc == ResultCode.PROJECT_NOT_FOUND
                 || rc == ResultCode.TEST_CASE_NOT_FOUND
                 || rc == ResultCode.ROLE_NOT_FOUND
-                || rc == ResultCode.PERMISSION_NOT_FOUND) {
+                || rc == ResultCode.PERMISSION_NOT_FOUND
+                || rc == ResultCode.THREAD_NOT_FOUND) {
             return HttpStatus.NOT_FOUND;
         }
         // 已存在/冲突/状态不允许 → 409
@@ -187,8 +188,17 @@ public final class ProblemDetailFactory {
                 || rc == ResultCode.UNSUPPORTED_DOCUMENT_TYPE
                 || rc == ResultCode.FILE_SIZE_EXCEEDED
                 || rc == ResultCode.FILE_UPLOAD_FAILED
-                || rc == ResultCode.PERMISSION_HAS_CHILDREN) {
+                || rc == ResultCode.PERMISSION_HAS_CHILDREN
+                || rc == ResultCode.INVALID_SWAGGER
+                || rc == ResultCode.MISSING_SWAGGER
+                || rc == ResultCode.QUOTA_EXCEEDED
+                || rc == ResultCode.THREAD_NOT_INTERRUPTED
+                || rc == ResultCode.TASK_ALREADY_FINISHED) {
             return HttpStatus.BAD_REQUEST;
+        }
+        // 外部依赖服务不可用 → 503
+        if (rc == ResultCode.AI_SERVICE_UNAVAILABLE) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
         }
         return null;
     }

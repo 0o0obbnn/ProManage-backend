@@ -6,8 +6,8 @@ import com.promanage.api.mapper.NotificationDtoMapper;
 import com.promanage.common.entity.User;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.INotificationService;
+import com.promanage.service.IUserService;
 import com.promanage.service.entity.Notification;
-import com.promanage.service.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class NotificationControllerTest {
     private NotificationDtoMapper notificationDtoMapper;
 
     @Mock
-    private UserMapper userMapper;
+    private IUserService userService;
 
     @InjectMocks
     private NotificationController notificationController;
@@ -126,13 +126,26 @@ class NotificationControllerTest {
     void shouldReturnDefaultNotificationSettings() throws Exception {
         try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
             securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
-            when(userMapper.selectById(1L)).thenReturn(new User());
+            when(userService.getById(1L)).thenReturn(new User());
 
             mockMvc.perform(get("/api/v1/notifications/settings"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.emailEnabled").value(true))
                     .andExpect(jsonPath("$.data.types.SYSTEM").value(true));
+        }
+    }
+
+    @Test
+    @DisplayName("should return 5xx ProblemDetail when service throws (R1: 不吞异常交 handler)")
+    void shouldReturnProblemDetailWhenServiceThrows() throws Exception {
+        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+            securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
+            when(notificationService.markAsRead(10L, 1L)).thenThrow(new RuntimeException("boom"));
+
+            mockMvc.perform(post("/api/v1/notifications/10/read"))
+                    .andExpect(status().is5xxServerError())
+                    .andExpect(jsonPath("$.title").exists());
         }
     }
 }

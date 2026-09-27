@@ -21,8 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("M1-03 组织表重命名迁移")
 class OrganizationRenameTest {
 
+    // SP-1: 回滚脚本已按 NEW-1 策略从 db/migration/ 移至 db/reverse/(不进 Flyway 自动迁移路径)
     private static final String MIGRATION = "db/migration/V2.0.19__rename_organization_table.sql";
-    private static final String ROLLBACK = "db/migration/V2.0.19__rename_organization_table_rollback.sql";
+    private static final String ROLLBACK = "db/reverse/V2.0.19__rename_organization_table_rollback.sql";
 
     @Test
     @DisplayName("迁移脚本含 9 步关键操作")

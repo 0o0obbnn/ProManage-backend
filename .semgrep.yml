@@ -1,0 +1,38 @@
+# ProManage 后端 Semgrep 规则（SP-6 B-P1-13）
+# WARNING 级，不阻塞 build；CI 集成（`semgrep ci`）后续接 GitHub Actions
+rules:
+  - id: promanage-requestbody-map-needs-valid
+    languages: [java]
+    severity: WARNING
+    message: "@RequestBody Map 应改为 DTO + @Valid（承重墙 输入校验）"
+    patterns:
+      - pattern: '@RequestBody Map<...> $VAR'
+      - pattern-not: '@RequestBody @Valid Map<...> $VAR'
+  - id: promanage-result-error-swallow
+    languages: [java]
+    severity: WARNING
+    message: Controller 不应用 Result.error 吞异常，交 GlobalExceptionHandler（ADR0004）
+    pattern: 'return Result.error(...);'
+  - id: promanage-empty-catch
+    languages: [java]
+    severity: WARNING
+    message: 空 catch 吞异常
+    pattern-either:
+      - pattern: 'catch ($T $E) { }'
+      - pattern: 'catch ($T $E) {}'
+  - id: promanage-mock-residue
+    languages: [java]
+    severity: WARNING
+    message: 生产代码疑似 mock 残留（R3）
+    pattern-either:
+      - pattern: 'if ($ID == 5201)'
+      - pattern: 'if ($ID == 4201)'
+      - pattern: '"联调兼容项目"'
+  - id: promanage-hardcoded-secret
+    languages: [generic]
+    severity: WARNING
+    message: 疑似硬编码密钥/凭据（Q4/Q5/Q8）
+    pattern-either:
+      - pattern: 'TechnicalSecretKey'
+      - pattern: 'minioadmin'
+      - pattern: 'supabase.co'

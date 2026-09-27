@@ -68,7 +68,8 @@
     <!-- 根据相关数据查找通知 -->
     <select id="findByRelatedData" resultType="com.promanage.service.entity.Notification">
         SELECT * FROM tb_notification
-        WHERE related_id = #{relatedId} AND related_type = #{relatedType} AND deleted = false
+        WHERE related_id = #{relatedId} AND related_type = #{relatedType}
+              AND user_id = #{userId} AND deleted = false
         ORDER BY create_time DESC
     </select>
 

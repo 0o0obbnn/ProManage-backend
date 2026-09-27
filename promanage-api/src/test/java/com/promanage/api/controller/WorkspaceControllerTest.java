@@ -1,24 +1,14 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
-import com.promanage.common.entity.User;
 import com.promanage.infrastructure.security.SecurityUtils;
-import com.promanage.service.IProjectService;
+import com.promanage.service.IWorkspaceService;
+import com.promanage.service.IWorkspaceService.DashboardData;
 import com.promanage.service.entity.ChangeRequest;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Notification;
-import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectActivity;
 import com.promanage.service.entity.Task;
-import com.promanage.service.mapper.ChangeRequestMapper;
-import com.promanage.service.mapper.DocumentMapper;
-import com.promanage.service.mapper.NotificationMapper;
-import com.promanage.service.mapper.ProjectActivityMapper;
-import com.promanage.service.mapper.ProjectMapper;
-import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.IDocumentAccessLogService;
-import com.promanage.service.ISubscriptionService;
-import com.promanage.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,17 +26,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * WorkspaceController 接线测试。
+ * <p>
+ * Controller 重构后只注入 {@link IWorkspaceService}，数据聚合/scoping 逻辑下沉到 Service 实现层。
+ * 本测试验证：Controller 把当前 userId 正确传给 Service 方法、并把返回数据（实体/record）正确格式化进 HTTP 响应。
+ * scoping 正确性（数据归属过滤）由 WorkspaceServiceImpl 单元测试覆盖，本类不重复验证。
+ * </p>
+ */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("WorkspaceController - user scoping tests")
+@DisplayName("WorkspaceController - service wiring tests")
 class WorkspaceControllerTest {
 
     private static final Long CURRENT_USER_ID = 99L;
@@ -55,25 +57,7 @@ class WorkspaceControllerTest {
     private MockMvc mockMvc;
 
     @Mock
-    private TaskMapper taskMapper;
-    @Mock
-    private NotificationMapper notificationMapper;
-    @Mock
-    private ChangeRequestMapper changeRequestMapper;
-    @Mock
-    private DocumentMapper documentMapper;
-    @Mock
-    private IDocumentAccessLogService documentAccessLogService;
-    @Mock
-    private ProjectActivityMapper projectActivityMapper;
-    @Mock
-    private ProjectMapper projectMapper;
-    @Mock
-    private IProjectService projectService;
-    @Mock
-    private IUserService userService;
-    @Mock
-    private ISubscriptionService subscriptionService;
+    private IWorkspaceService workspaceService;
 
     @InjectMocks
     private WorkspaceController workspaceController;
@@ -99,85 +83,40 @@ class WorkspaceControllerTest {
     class DashboardTests {
 
         @Test
-        @DisplayName("pendingApprovalCount is scoped to owned projects only")
-        void dashboard_pendingApprovalsScopedToOwnedProjects() throws Exception {
-            Project ownedProject = buildProject(10L, "My Project");
-            ChangeRequest cr1 = buildChangeRequest(1L, "CR-1", "UNDER_REVIEW", 10L, OTHER_USER_ID);
-
+        @DisplayName("DashboardData 字段被正确映射为响应 JSON")
+        void dashboard_mapsServiceDataToResponse() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
-
-                when(changeRequestMapper.selectCount(any())).thenReturn(1L);
-                when(taskMapper.selectCount(any())).thenReturn(0L);
-                when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
-                when(documentMapper.selectCount(any())).thenReturn(0L);
+                when(workspaceService.getDashboardData(CURRENT_USER_ID))
+                        .thenReturn(new DashboardData(5, 3, 1, 2, 4));
 
                 mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
-                        .andExpect(jsonPath("$.data.pendingApprovalCount").value(1));
-            }
-        }
-
-        @Test
-        @DisplayName("pendingApprovalCount is 0 when user owns no projects")
-        void dashboard_noOwnedProjects_zeroApprovals() throws Exception {
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectCount(any())).thenReturn(0L);
-                when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
-                when(documentMapper.selectCount(any())).thenReturn(0L);
-
-                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.pendingApprovalCount").value(0));
-            }
-        }
-
-        @Test
-        @DisplayName("pendingTaskCount is scoped to current user as assignee")
-        void dashboard_tasksScopedToCurrentUser() throws Exception {
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectCount(any())).thenReturn(5L);
-                when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(3);
-                when(documentMapper.selectCount(any())).thenReturn(2L);
-
-                mockMvc.perform(get("/api/v1/workspaces/dashboard"))
-                        .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.pendingTaskCount").value(5))
                         .andExpect(jsonPath("$.data.unreadNotificationCount").value(3))
-                        .andExpect(jsonPath("$.data.myDocumentCount").value(2));
+                        .andExpect(jsonPath("$.data.pendingApprovalCount").value(1))
+                        .andExpect(jsonPath("$.data.subscribedProjectCount").value(2))
+                        .andExpect(jsonPath("$.data.myDocumentCount").value(4));
+
+                verify(workspaceService).getDashboardData(CURRENT_USER_ID);
             }
         }
 
         @Test
-        @DisplayName("subscribedProjectCount includes both owned and member projects without duplication")
-        void dashboard_subscribedProjectCountNoDuplication() throws Exception {
-            Project owned = buildProject(10L, "Owned");
-            Project memberOnly = buildProject(20L, "Member Only");
-
+        @DisplayName("全部计数为零时响应字段全为 0")
+        void dashboard_allZeroCounts() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(owned));
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(owned, memberOnly));
-                when(taskMapper.selectCount(any())).thenReturn(0L);
-                when(notificationMapper.countUnreadByUserId(CURRENT_USER_ID)).thenReturn(0);
-                when(documentMapper.selectCount(any())).thenReturn(0L);
+                when(workspaceService.getDashboardData(CURRENT_USER_ID))
+                        .thenReturn(new DashboardData(0, 0, 0, 0, 0));
 
                 mockMvc.perform(get("/api/v1/workspaces/dashboard"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.subscribedProjectCount").value(2));
+                        .andExpect(jsonPath("$.data.pendingApprovalCount").value(0))
+                        .andExpect(jsonPath("$.data.pendingTaskCount").value(0));
             }
         }
 
@@ -206,37 +145,39 @@ class WorkspaceControllerTest {
     class PendingActionsTests {
 
         @Test
-        @DisplayName("pending approvals are restricted to owned projects")
-        void pendingActions_approvalsRestrictedToOwnedProjects() throws Exception {
-            Project ownedProject = buildProject(10L, "Owned Project");
+        @DisplayName("待审批变更请求被格式化为 CHANGE_REQUEST 类型条目")
+        void pendingActions_approvalsFormattedAsChangeRequestItems() throws Exception {
             ChangeRequest cr = buildChangeRequest(1L, "CR-Approval", "UNDER_REVIEW", 10L, OTHER_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
-                when(changeRequestMapper.selectList(any())).thenReturn(List.of(cr));
-                when(taskMapper.selectList(any())).thenReturn(List.of());
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of(10L));
+                when(workspaceService.findApprovablePending(List.of(10L), 10)).thenReturn(List.of(cr));
+                when(workspaceService.getAssignedTasks(CURRENT_USER_ID, 10)).thenReturn(List.of());
+                when(workspaceService.getUnreadNotifications(CURRENT_USER_ID, 10)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.pendingApprovals.length()").value(1))
                         .andExpect(jsonPath("$.data.pendingApprovals[0].id").value(1))
-                        .andExpect(jsonPath("$.data.pendingApprovals[0].title").value("CR-Approval"));
+                        .andExpect(jsonPath("$.data.pendingApprovals[0].title").value("CR-Approval"))
+                        .andExpect(jsonPath("$.data.pendingApprovals[0].type").value("CHANGE_REQUEST"))
+                        .andExpect(jsonPath("$.data.pendingApprovals[0].projectId").value(10));
             }
         }
 
         @Test
-        @DisplayName("no approvals returned when user owns no projects")
-        void pendingActions_noOwnedProjects_emptyApprovals() throws Exception {
+        @DisplayName("Service 返回空审批列表时响应为空数组")
+        void pendingActions_emptyApprovals() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectList(any())).thenReturn(List.of());
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.findApprovablePending(List.of(), 10)).thenReturn(List.of());
+                when(workspaceService.getAssignedTasks(CURRENT_USER_ID, 10)).thenReturn(List.of());
+                when(workspaceService.getUnreadNotifications(CURRENT_USER_ID, 10)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
@@ -245,60 +186,45 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("assigned tasks are scoped to current user only")
-        void pendingActions_tasksScopedToCurrentUser() throws Exception {
+        @DisplayName("分配任务被格式化为 TASK 类型条目")
+        void pendingActions_tasksFormattedAsTaskItems() throws Exception {
             Task myTask = buildTask(1L, "My Task", 0, CURRENT_USER_ID, 10L);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectList(any())).thenReturn(List.of(myTask));
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.findApprovablePending(List.of(), 10)).thenReturn(List.of());
+                when(workspaceService.getAssignedTasks(CURRENT_USER_ID, 10)).thenReturn(List.of(myTask));
+                when(workspaceService.getUnreadNotifications(CURRENT_USER_ID, 10)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.assignedTasks.length()").value(1))
-                        .andExpect(jsonPath("$.data.assignedTasks[0].title").value("My Task"));
+                        .andExpect(jsonPath("$.data.assignedTasks[0].title").value("My Task"))
+                        .andExpect(jsonPath("$.data.assignedTasks[0].type").value("TASK"))
+                        .andExpect(jsonPath("$.data.assignedTasks[0].projectId").value(10));
             }
         }
 
         @Test
-        @DisplayName("unread notifications are scoped to current user only")
-        void pendingActions_notificationsScopedToCurrentUser() throws Exception {
+        @DisplayName("未读通知被格式化为 NOTIFICATION 类型条目且 projectId 为 null")
+        void pendingActions_notificationsFormattedAsNotificationItems() throws Exception {
             Notification unread = buildNotification(1L, CURRENT_USER_ID, "Task assigned", false);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectList(any())).thenReturn(List.of());
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(unread));
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.findApprovablePending(List.of(), 10)).thenReturn(List.of());
+                when(workspaceService.getAssignedTasks(CURRENT_USER_ID, 10)).thenReturn(List.of());
+                when(workspaceService.getUnreadNotifications(CURRENT_USER_ID, 10)).thenReturn(List.of(unread));
 
                 mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.unreadNotifications.length()").value(1))
-                        .andExpect(jsonPath("$.data.unreadNotifications[0].title").value("Task assigned"));
-            }
-        }
-
-        @Test
-        @DisplayName("read notifications are excluded from unread list")
-        void pendingActions_readNotificationsExcluded() throws Exception {
-            Notification read = buildNotification(1L, CURRENT_USER_ID, "Read notification", true);
-            Notification unread = buildNotification(2L, CURRENT_USER_ID, "Unread notification", false);
-
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(taskMapper.selectList(any())).thenReturn(List.of());
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(read, unread));
-
-                mockMvc.perform(get("/api/v1/workspaces/pending-actions"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.unreadNotifications.length()").value(1))
-                        .andExpect(jsonPath("$.data.unreadNotifications[0].title").value("Unread notification"));
+                        .andExpect(jsonPath("$.data.unreadNotifications[0].title").value("Task assigned"))
+                        .andExpect(jsonPath("$.data.unreadNotifications[0].type").value("NOTIFICATION"));
             }
         }
     }
@@ -310,30 +236,32 @@ class WorkspaceControllerTest {
     class ActivityStreamTests {
 
         @Test
-        @DisplayName("activity stream returns only current user notifications")
-        void activityStream_scopedToCurrentUser() throws Exception {
+        @DisplayName("活动流返回 Service 提供的通知列表")
+        void activityStream_returnsServiceNotifications() throws Exception {
             Notification n1 = buildNotification(1L, CURRENT_USER_ID, "Activity 1", false);
             Notification n2 = buildNotification(2L, CURRENT_USER_ID, "Activity 2", true);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of(n1, n2));
+                when(workspaceService.getActivityStream(CURRENT_USER_ID, 20)).thenReturn(List.of(n1, n2));
 
                 mockMvc.perform(get("/api/v1/workspaces/activity-stream"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.length()").value(2));
+
+                verify(workspaceService).getActivityStream(CURRENT_USER_ID, 20);
             }
         }
 
         @Test
-        @DisplayName("activity stream returns empty when no notifications")
+        @DisplayName("活动流为空时返回空数组")
         void activityStream_emptyWhenNone() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(notificationMapper.findByUserId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getActivityStream(CURRENT_USER_ID, 20)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/activity-stream"))
                         .andExpect(status().isOk())
@@ -349,16 +277,17 @@ class WorkspaceControllerTest {
     class MyChangeRequestsTests {
 
         @Test
-        @DisplayName("returns created change requests")
+        @DisplayName("我创建的变更请求 relation 标记为 CREATED")
         void myChangeRequests_returnsCreatedRequests() throws Exception {
             ChangeRequest cr = buildChangeRequest(1L, "CR-001", "DRAFT", 10L, CURRENT_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(changeRequestMapper.selectList(any())).thenReturn(List.of(cr));
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "Project A")));
+                when(workspaceService.getMyChangeRequests(CURRENT_USER_ID)).thenReturn(List.of(cr));
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.resolveProjectNames(List.of(10L)))
+                        .thenReturn(Map.of(10L, "Project A"));
 
                 mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
@@ -374,21 +303,19 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("includes pending approval requests for owned projects only")
+        @DisplayName("他人创建但在我负责的项目下的待审批变更 relation 标记为 PENDING_APPROVAL")
         void myChangeRequests_includesPendingApprovalRequests() throws Exception {
             ChangeRequest created = buildChangeRequest(1L, "CR-Created", "DRAFT", 10L, CURRENT_USER_ID);
             ChangeRequest pendingApproval = buildChangeRequest(2L, "CR-Pending", "UNDER_REVIEW", 10L, OTHER_USER_ID);
 
-            Project ownedProject = buildProject(10L, "My Project");
-
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(changeRequestMapper.selectList(any()))
-                        .thenReturn(List.of(created))
-                        .thenReturn(List.of(pendingApproval));
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of(ownedProject));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(ownedProject));
+                when(workspaceService.getMyChangeRequests(CURRENT_USER_ID))
+                        .thenReturn(List.of(created, pendingApproval));
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of(10L));
+                when(workspaceService.resolveProjectNames(List.of(10L)))
+                        .thenReturn(Map.of(10L, "My Project"));
 
                 mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
@@ -399,16 +326,16 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("does not include approvals for non-owned projects")
+        @DisplayName("非本人负责项目下的变更 relation 回退为 CREATED")
         void myChangeRequests_excludesNonOwnedProjectApprovals() throws Exception {
             ChangeRequest created = buildChangeRequest(1L, "CR-Mine", "DRAFT", 10L, CURRENT_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(changeRequestMapper.selectList(any())).thenReturn(List.of(created));
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "P")));
+                when(workspaceService.getMyChangeRequests(CURRENT_USER_ID)).thenReturn(List.of(created));
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.resolveProjectNames(List.of(10L))).thenReturn(Map.of(10L, "P"));
 
                 mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
@@ -418,16 +345,16 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("supports pagination")
+        @DisplayName("支持分页参数 page/pageSize")
         void myChangeRequests_supportsPagination() throws Exception {
             ChangeRequest cr = buildChangeRequest(1L, "CR-001", "DRAFT", 10L, CURRENT_USER_ID);
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(changeRequestMapper.selectList(any())).thenReturn(List.of(cr));
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(buildProject(10L, "P")));
+                when(workspaceService.getMyChangeRequests(CURRENT_USER_ID)).thenReturn(List.of(cr));
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.resolveProjectNames(List.of(10L))).thenReturn(Map.of(10L, "P"));
 
                 mockMvc.perform(get("/api/v1/workspaces/my-change-requests")
                                 .param("page", "1")
@@ -456,13 +383,13 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("returns empty when no requests found")
+        @DisplayName("无变更请求时返回空列表和 total=0")
         void myChangeRequests_returnsEmptyWhenNoneFound() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(changeRequestMapper.selectList(any())).thenReturn(List.of());
-                when(projectMapper.findByOwnerId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getMyChangeRequests(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getOwnedProjectIds(CURRENT_USER_ID)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/my-change-requests"))
                         .andExpect(status().isOk())
@@ -480,24 +407,19 @@ class WorkspaceControllerTest {
     class SubscriptionFeedTests {
 
         @Test
-        @DisplayName("uses explicit follows when user has follow records")
-        void subscriptionFeed_usesExplicitFollowsWhenPresent() throws Exception {
-            Project followedProject = buildProject(10L, "Followed Project");
+        @DisplayName("活动被格式化为 SubscriptionFeedResponse，含项目名和操作者姓名")
+        void subscriptionFeed_formatsActivitiesWithResolvedNames() throws Exception {
             ProjectActivity activity = buildActivity(1L, 10L, CURRENT_USER_ID, "TASK_CREATED", "Created a new task");
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                // User has explicit follows
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of(10L));
-                when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(followedProject));
-
-                User actor = new User();
-                actor.setId(CURRENT_USER_ID);
-                actor.setRealName("Test User");
-                when(userService.getByIds(List.of(CURRENT_USER_ID))).thenReturn(Map.of(CURRENT_USER_ID, actor));
+                when(workspaceService.getSubscriptionFeedActivities(CURRENT_USER_ID))
+                        .thenReturn(List.of(activity));
+                when(workspaceService.resolveProjectNames(List.of(10L)))
+                        .thenReturn(Map.of(10L, "Followed Project"));
+                when(workspaceService.resolveUserNames(List.of(CURRENT_USER_ID)))
+                        .thenReturn(Map.of(CURRENT_USER_ID, "Test User"));
 
                 mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
@@ -507,57 +429,34 @@ class WorkspaceControllerTest {
                         .andExpect(jsonPath("$.data[0].activityType").value("TASK_CREATED"))
                         .andExpect(jsonPath("$.data[0].targetName").value("Followed Project"))
                         .andExpect(jsonPath("$.data[0].actorName").value("Test User"));
-
-                // Should NOT fall back to membership when follows exist
-                verify(projectMapper, never()).findByMemberId(any());
             }
         }
 
         @Test
-        @DisplayName("falls back to membership when no explicit follows exist")
-        void subscriptionFeed_fallsBackToMembershipWhenNoFollows() throws Exception {
-            Project memberProject = buildProject(10L, "Member Project");
-            ProjectActivity activity = buildActivity(1L, 10L, OTHER_USER_ID, "STATUS_CHANGED", "Status updated");
-
+        @DisplayName("Service 返回 null 时响应为空列表")
+        void subscriptionFeed_returnsEmptyWhenServiceReturnsNull() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                // No explicit follows
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of());
-                // Falls back to membership
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of(memberProject));
-                when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(memberProject));
-
-                User actor = new User();
-                actor.setId(OTHER_USER_ID);
-                actor.setRealName("Other User");
-                when(userService.getByIds(List.of(OTHER_USER_ID))).thenReturn(Map.of(OTHER_USER_ID, actor));
-
-                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data.length()").value(1))
-                        .andExpect(jsonPath("$.data[0].targetName").value("Member Project"));
-
-                // Verify fallback was used
-                verify(projectMapper).findByMemberId(CURRENT_USER_ID);
-            }
-        }
-
-        @Test
-        @DisplayName("returns empty when user follows nothing and is not a member")
-        void subscriptionFeed_returnsEmptyWhenNoFollowsAndNoMembership() throws Exception {
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of());
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
+                when(workspaceService.getSubscriptionFeedActivities(CURRENT_USER_ID)).thenReturn(null);
 
                 mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
+                        .andExpect(jsonPath("$.data").isEmpty());
+            }
+        }
+
+        @Test
+        @DisplayName("Service 返回空活动列表时响应为空列表")
+        void subscriptionFeed_returnsEmptyWhenNoActivities() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.getSubscriptionFeedActivities(CURRENT_USER_ID)).thenReturn(List.of());
+
+                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
+                        .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data").isEmpty());
             }
         }
@@ -580,63 +479,24 @@ class WorkspaceControllerTest {
         }
 
         @Test
-        @DisplayName("returns empty list when followed projects have no activities")
-        void subscriptionFeed_returnsEmptyWhenNoActivities() throws Exception {
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of(10L));
-                when(projectActivityMapper.selectList(any())).thenReturn(List.of());
-
-                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.code").value(200))
-                        .andExpect(jsonPath("$.data").isEmpty());
-            }
-        }
-
-        @Test
-        @DisplayName("only shows activities for explicitly followed projects")
-        void subscriptionFeed_onlyShowsFollowedProjectActivities() throws Exception {
-            Project followed = buildProject(10L, "Followed");
+        @DisplayName("别名路径 /api/v1/feed 转发到 subscription-feed 返回相同结构")
+        void subscriptionFeed_aliasPathWorks() throws Exception {
             ProjectActivity activity = buildActivity(1L, 10L, OTHER_USER_ID, "STATUS_CHANGED", "Status updated");
 
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                // User only follows project 10, not 20
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of(10L));
-                when(projectActivityMapper.selectList(any())).thenReturn(List.of(activity));
-                when(projectService.listByIds(List.of(10L))).thenReturn(List.of(followed));
+                when(workspaceService.getSubscriptionFeedActivities(CURRENT_USER_ID))
+                        .thenReturn(List.of(activity));
+                when(workspaceService.resolveProjectNames(List.of(10L)))
+                        .thenReturn(Map.of(10L, "Followed"));
+                when(workspaceService.resolveUserNames(List.of(OTHER_USER_ID)))
+                        .thenReturn(Map.of(OTHER_USER_ID, "Other User"));
 
-                User actor = new User();
-                actor.setId(OTHER_USER_ID);
-                actor.setRealName("Other User");
-                when(userService.getByIds(List.of(OTHER_USER_ID))).thenReturn(Map.of(OTHER_USER_ID, actor));
-
-                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
+                mockMvc.perform(get("/api/v1/feed"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].targetName").value("Followed"));
-            }
-        }
-
-        @Test
-        @DisplayName("returns empty when follows exist but all project IDs empty")
-        void subscriptionFeed_returnsEmptyWhenFollowListEmpty() throws Exception {
-            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
-
-                // listFollowedTargetIds returns empty (no follows), so falls back to membership
-                when(subscriptionService.listFollowedTargetIds(CURRENT_USER_ID, "PROJECT"))
-                        .thenReturn(List.of());
-                when(projectMapper.findByMemberId(CURRENT_USER_ID)).thenReturn(List.of());
-
-                mockMvc.perform(get("/api/v1/workspaces/subscription-feed"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.data").isEmpty());
             }
         }
     }
@@ -648,8 +508,8 @@ class WorkspaceControllerTest {
     class RecentDocumentsTests {
 
         @Test
-        @DisplayName("returns recently accessed documents scoped to current user")
-        void recentDocuments_scopedToCurrentUser() throws Exception {
+        @DisplayName("返回 Service 提供的最近文档列表")
+        void recentDocuments_returnsServiceDocuments() throws Exception {
             Document doc = new Document();
             doc.setId(1L);
             doc.setTitle("Recent Doc");
@@ -659,38 +519,204 @@ class WorkspaceControllerTest {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(documentAccessLogService.getRecentAccessedDocuments(CURRENT_USER_ID, 10))
-                        .thenReturn(List.of(doc));
+                when(workspaceService.getRecentDocuments(CURRENT_USER_ID, 10)).thenReturn(List.of(doc));
 
                 mockMvc.perform(get("/api/v1/workspaces/recent-documents"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.length()").value(1))
                         .andExpect(jsonPath("$.data[0].title").value("Recent Doc"));
+
+                verify(workspaceService).getRecentDocuments(CURRENT_USER_ID, 10);
             }
         }
 
         @Test
-        @DisplayName("falls back to user-created documents when no access history")
-        void recentDocuments_fallbackToCreatedDocs() throws Exception {
-            Document doc = new Document();
-            doc.setId(2L);
-            doc.setTitle("My Doc");
-            doc.setCreatorId(CURRENT_USER_ID);
-            doc.setDeleted(false);
-            doc.setUpdateTime(LocalDateTime.of(2025, 10, 5, 10, 0));
-
+        @DisplayName("Service 返回空列表时响应为空数组")
+        void recentDocuments_emptyList() throws Exception {
             try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
                 securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
 
-                when(documentAccessLogService.getRecentAccessedDocuments(CURRENT_USER_ID, 10))
-                        .thenReturn(List.of());
-                when(documentMapper.selectList(any())).thenReturn(List.of(doc));
+                when(workspaceService.getRecentDocuments(CURRENT_USER_ID, 10)).thenReturn(List.of());
 
                 mockMvc.perform(get("/api/v1/workspaces/recent-documents"))
                         .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data").isEmpty());
+            }
+        }
+    }
+
+    // ========== workspaces list / detail / personalized-cards tests ==========
+
+    @Nested
+    @DisplayName("GET /api/v1/workspaces (list & detail)")
+    class WorkspaceListTests {
+
+        @Test
+        @DisplayName("工作空间列表返回 Service 聚合的摘要数据")
+        void listWorkspaces_returnsSummaries() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.listWorkspaceSummaries(CURRENT_USER_ID))
+                        .thenReturn(List.of(new IWorkspaceService.WorkspaceSummary(
+                                1L, "My Org", "my-org", "desc", 1L,
+                                3, 1, 5L,
+                                LocalDateTime.of(2025, 1, 1, 0, 0),
+                                LocalDateTime.of(2025, 6, 1, 0, 0))));
+
+                mockMvc.perform(get("/api/v1/workspaces"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.length()").value(1))
-                        .andExpect(jsonPath("$.data[0].title").value("My Doc"));
+                        .andExpect(jsonPath("$.data[0].id").value(1))
+                        .andExpect(jsonPath("$.data[0].name").value("My Org"))
+                        .andExpect(jsonPath("$.data[0].code").value("my-org"))
+                        .andExpect(jsonPath("$.data[0].projectCount").value(3))
+                        .andExpect(jsonPath("$.data[0].ownedProjectCount").value(1))
+                        .andExpect(jsonPath("$.data[0].membershipCount").value(5))
+                        .andExpect(jsonPath("$.data[0].createdAt").value("2025-01-01 00:00:00"));
+
+                verify(workspaceService).listWorkspaceSummaries(CURRENT_USER_ID);
+            }
+        }
+
+        @Test
+        @DisplayName("工作空间详情按 id 过滤返回匹配项")
+        void workspaceDetail_returnsMatchingById() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.listWorkspaceSummaries(CURRENT_USER_ID))
+                        .thenReturn(List.of(new IWorkspaceService.WorkspaceSummary(
+                                1L, "My Org", "my-org", "desc", 1L,
+                                3, 1, 5L, null, null)));
+
+                mockMvc.perform(get("/api/v1/workspaces/1"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.id").value(1))
+                        .andExpect(jsonPath("$.data.name").value("My Org"));
+            }
+        }
+
+        @Test
+        @DisplayName("工作空间详情不存在时返回 404")
+        void workspaceDetail_notFoundReturns404() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.listWorkspaceSummaries(CURRENT_USER_ID)).thenReturn(List.of());
+
+                mockMvc.perform(get("/api/v1/workspaces/999"))
+                        .andExpect(result -> {
+                            int httpStatus = result.getResponse().getStatus();
+                            String body = result.getResponse().getContentAsString();
+                            boolean isExpected = httpStatus == 404 ||
+                                    (httpStatus == 200 && body.contains("404"));
+                            assert isExpected : "Expected 404 but got status=" + httpStatus + " body=" + body;
+                        });
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/v1/workspaces/personalized-cards")
+    class PersonalizedCardsTests {
+
+        @Test
+        @DisplayName("无保存偏好时返回角色默认卡片配置")
+        void personalizedCards_noPreferences_returnsDefaults() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.getUserPreferences(CURRENT_USER_ID)).thenReturn(null);
+                when(workspaceService.getCardConfig(anyString(), eq(CURRENT_USER_ID)))
+                        .thenReturn(Map.of());
+
+                mockMvc.perform(get("/api/v1/workspaces/personalized-cards"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200))
+                        .andExpect(jsonPath("$.data").isArray())
+                        .andExpect(jsonPath("$.data.length()").value(4));
+            }
+        }
+
+        @Test
+        @DisplayName("带 config 的卡片被填充 config 字段")
+        void personalizedCards_populatesConfigFromService() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.getUserPreferences(CURRENT_USER_ID)).thenReturn(null);
+                // pm-projects 卡片有 config
+                when(workspaceService.getCardConfig("pm-projects", CURRENT_USER_ID))
+                        .thenReturn(Map.of("metric", "active-count"));
+                when(workspaceService.getCardConfig("pm-health", CURRENT_USER_ID)).thenReturn(Map.of());
+                when(workspaceService.getCardConfig("pm-changes", CURRENT_USER_ID)).thenReturn(Map.of());
+                when(workspaceService.getCardConfig("pm-activities", CURRENT_USER_ID)).thenReturn(Map.of());
+
+                mockMvc.perform(get("/api/v1/workspaces/personalized-cards")
+                                .param("role", "PROJECT_ADMIN"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data[0].id").value("pm-projects"))
+                        .andExpect(jsonPath("$.data[0].config.metric").value("active-count"));
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/v1/workspaces/personalized-cards/order")
+    class SaveCardOrderTests {
+
+        @Test
+        @DisplayName("保存成功返回 success=true")
+        void saveCardOrder_success() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.saveCardOrder(eq(CURRENT_USER_ID), eq("PROJECT_MEMBER"), anyList()))
+                        .thenReturn(true);
+
+                mockMvc.perform(post("/api/v1/workspaces/personalized-cards/order")
+                                .contentType("application/json")
+                                .content("{\"cardIds\":[\"dev-tasks\",\"dev-bugs\"]}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.success").value(true));
+            }
+        }
+
+        @Test
+        @DisplayName("用户不存在时返回 success=false")
+        void saveCardOrder_userNotFound() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                when(workspaceService.saveCardOrder(eq(CURRENT_USER_ID), eq("PROJECT_MEMBER"), anyList()))
+                        .thenReturn(false);
+
+                mockMvc.perform(post("/api/v1/workspaces/personalized-cards/order")
+                                .contentType("application/json")
+                                .content("{\"cardIds\":[\"dev-tasks\"]}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.success").value(false))
+                        .andExpect(jsonPath("$.data.message").value("用户不存在"));
+            }
+        }
+
+        @Test
+        @DisplayName("cardIds 为空时直接返回 success=false 不调用 Service")
+        void saveCardOrder_emptyCardIds() throws Exception {
+            try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+                securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(CURRENT_USER_ID));
+
+                mockMvc.perform(post("/api/v1/workspaces/personalized-cards/order")
+                                .contentType("application/json")
+                                .content("{}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.success").value(false));
+
+                verify(workspaceService, never())
+                        .saveCardOrder(nullable(Long.class), nullable(String.class), anyList());
             }
         }
     }
@@ -708,13 +734,6 @@ class WorkspaceControllerTest {
         cr.setCreateTime(LocalDateTime.of(2025, 10, 1, 10, 0));
         cr.setUpdateTime(LocalDateTime.of(2025, 10, 2, 10, 0));
         return cr;
-    }
-
-    private Project buildProject(Long id, String name) {
-        Project p = new Project();
-        p.setId(id);
-        p.setName(name);
-        return p;
     }
 
     private Task buildTask(Long id, String title, Integer status, Long assigneeId, Long projectId) {

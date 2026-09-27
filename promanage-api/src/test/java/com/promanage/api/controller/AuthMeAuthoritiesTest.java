@@ -2,8 +2,6 @@ package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.entity.User;
-import com.promanage.infrastructure.security.JwtTokenProvider;
-import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.entity.Permission;
 import com.promanage.service.entity.Role;
 import com.promanage.service.IAuthService;
@@ -51,13 +49,7 @@ class AuthMeAuthoritiesTest {
     private IUserService userService;
 
     @Mock
-    private JwtTokenProvider jwtTokenProvider;
-
-    @Mock
     private IPasswordService passwordService;
-
-    @Mock
-    private TokenBlacklistService tokenBlacklistService;
 
     @InjectMocks
     private AuthController authController;
@@ -185,9 +177,9 @@ class AuthMeAuthoritiesTest {
         when(userService.getUserPermissions(30L)).thenReturn(List.of(
                 perm("user:list"), perm("user:list") // 重复以验证去重
         ));
-        when(jwtTokenProvider.generateToken(eq("tester"), eq(30L), eq("ROLE_USER"), nullable(Long.class)))
+        when(authService.generateAccessToken(eq("tester"), eq(30L), eq("ROLE_USER"), nullable(Long.class)))
                 .thenReturn("access-token");
-        when(jwtTokenProvider.getJwtExpirationMs()).thenReturn(3600000L);
+        when(authService.getAccessTokenExpirationSeconds()).thenReturn(3600L);
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

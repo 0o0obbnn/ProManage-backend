@@ -241,15 +241,17 @@ class NotificationServiceImplTest {
     void testGetNotificationsByRelatedData_Success() {
         Long relatedId = 1L;
         String relatedType = "TASK";
+        Long userId = 100L;
         List<Notification> expectedNotifications = Arrays.asList(testNotification);
 
-        when(notificationMapper.findByRelatedData(relatedId, relatedType)).thenReturn(expectedNotifications);
+        when(notificationMapper.findByRelatedData(relatedId, relatedType, userId)).thenReturn(expectedNotifications);
 
-        List<Notification> result = notificationService.getNotificationsByRelatedData(relatedId, relatedType);
+        List<Notification> result = notificationService.getNotificationsByRelatedData(relatedId, relatedType, userId);
 
         assertNotNull(result);
         assertEquals(1, result.size());
-        verify(notificationMapper).findByRelatedData(relatedId, relatedType);
+        // SP-2 S9: userId 必须透传到 mapper,确保 SQL 按 user_id 过滤(防止跨用户越权)
+        verify(notificationMapper).findByRelatedData(relatedId, relatedType, userId);
     }
 
     @Test

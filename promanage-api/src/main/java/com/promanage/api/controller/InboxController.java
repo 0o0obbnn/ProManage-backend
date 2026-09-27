@@ -1,5 +1,8 @@
 package com.promanage.api.controller;
 
+import com.promanage.api.dto.request.BatchInboxItemRequest;
+import com.promanage.api.dto.request.InboxApprovalCommentRequest;
+import com.promanage.api.dto.request.InboxReassignRequest;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
@@ -9,6 +12,7 @@ import com.promanage.service.IInboxService;
 import com.promanage.service.IPermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,8 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/inbox")
@@ -58,27 +60,30 @@ public class InboxController {
     @PostMapping("/items/read")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量标记已读")
-    public Result<Map<String, Object>> batchMarkInboxItemsRead(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> batchMarkInboxItemsRead(@Valid @RequestBody(required = false) BatchInboxItemRequest request) {
         Long userId = currentUserId();
-        IInboxService.BatchActionResult result = inboxService.batchMarkRead(userId, extractItemIds(payload));
+        List<Long> itemIds = request == null || request.getItemIds() == null ? List.of() : request.getItemIds();
+        IInboxService.BatchActionResult result = inboxService.batchMarkRead(userId, itemIds);
         return Result.success(Map.of("success", result.isSuccess(), "affectedCount", result.getAffectedCount()));
     }
 
     @PostMapping("/items/claim")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量认领")
-    public Result<Map<String, Object>> batchClaimInboxItems(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> batchClaimInboxItems(@RequestBody(required = false) BatchInboxItemRequest request) {
         Long userId = currentUserId();
-        IInboxService.BatchActionResult result = inboxService.batchClaim(userId, extractItemIds(payload));
+        List<Long> itemIds = request == null || request.getItemIds() == null ? List.of() : request.getItemIds();
+        IInboxService.BatchActionResult result = inboxService.batchClaim(userId, itemIds);
         return Result.success(Map.of("success", result.isSuccess(), "affectedCount", result.getAffectedCount()));
     }
 
     @PostMapping("/items/archive")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量归档")
-    public Result<Map<String, Object>> batchArchiveInboxItems(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> batchArchiveInboxItems(@RequestBody(required = false) BatchInboxItemRequest request) {
         Long userId = currentUserId();
-        IInboxService.BatchActionResult result = inboxService.batchArchive(userId, extractItemIds(payload));
+        List<Long> itemIds = request == null || request.getItemIds() == null ? List.of() : request.getItemIds();
+        IInboxService.BatchActionResult result = inboxService.batchArchive(userId, itemIds);
         return Result.success(Map.of("success", result.isSuccess(), "affectedCount", result.getAffectedCount()));
     }
 
@@ -97,12 +102,12 @@ public class InboxController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "审批通过")
     public Result<Map<String, Object>> approveInboxItem(@PathVariable Long approvalId,
-                                                         @RequestBody(required = false) Map<String, Object> payload) {
+                                                         @RequestBody(required = false) InboxApprovalCommentRequest request) {
         Long userId = currentUserId();
         if (!permissionService.canApproveChangeRequest(userId, approvalId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "没有权限审批此变更请求");
         }
-        String comment = payload == null ? null : String.valueOf(payload.get("comment"));
+        String comment = request == null ? null : request.getComment();
         boolean success = inboxService.approve(userId, approvalId, comment);
         return Result.success(Map.of("success", success));
     }
@@ -111,12 +116,12 @@ public class InboxController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "审批拒绝")
     public Result<Map<String, Object>> rejectInboxItem(@PathVariable Long approvalId,
-                                                        @RequestBody(required = false) Map<String, Object> payload) {
+                                                        @RequestBody(required = false) InboxApprovalCommentRequest request) {
         Long userId = currentUserId();
         if (!permissionService.canApproveChangeRequest(userId, approvalId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "没有权限审批此变更请求");
         }
-        String comment = payload == null ? null : String.valueOf(payload.get("comment"));
+        String comment = request == null ? null : request.getComment();
         boolean success = inboxService.reject(userId, approvalId, comment);
         return Result.success(Map.of("success", success));
     }
@@ -125,15 +130,15 @@ public class InboxController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "审批转交")
     public Result<Map<String, Object>> reassignInboxItem(@PathVariable Long approvalId,
-                                                          @RequestBody(required = false) Map<String, Object> payload) {
+                                                          @RequestBody(required = false) InboxReassignRequest request) {
         Long userId = currentUserId();
         // 仅当前审批人（inboxService.reassign 内部校验 reviewerId == userId）或项目管理员可转交
         if (!permissionService.canApproveChangeRequest(userId, approvalId)
                 && !permissionService.canAccessChangeRequest(userId, approvalId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "没有权限转交此审批");
         }
-        Long targetAssigneeId = payload == null ? null : toLong(payload.get("targetAssigneeId"));
-        String comment = payload == null ? null : String.valueOf(payload.get("comment"));
+        Long targetAssigneeId = request == null ? null : request.getTargetAssigneeId();
+        String comment = request == null ? null : request.getComment();
         boolean success = inboxService.reassign(userId, approvalId, targetAssigneeId, comment);
         return Result.success(Map.of("success", success));
     }
@@ -141,31 +146,5 @@ public class InboxController {
     private Long currentUserId() {
         return SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<Long> extractItemIds(Map<String, Object> payload) {
-        if (payload == null) {
-            return List.of();
-        }
-        Object itemIds = payload.get("itemIds");
-        if (!(itemIds instanceof List<?> list)) {
-            return List.of();
-        }
-        return list.stream().map(this::toLong).filter(Objects::nonNull).collect(Collectors.toList());
-    }
-
-    private Long toLong(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
     }
 }

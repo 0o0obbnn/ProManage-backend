@@ -39,7 +39,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Comment addComment(Long documentId, String content, Long userId) {
         // BOLA防范：校验用户对文档的可访问性
         documentPermissionService.validateDocumentAccess(documentId, userId);
@@ -61,7 +61,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Comment addAnnotation(Long documentId, String content, Long userId,
                                  String originalText, String suggestedText, String annotationAnchor) {
         documentPermissionService.validateDocumentAccess(documentId, userId);
@@ -87,7 +87,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Comment acceptAnnotation(Long commentId, Long userId) {
         Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {
@@ -151,7 +151,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Comment undoAcceptAnnotation(Long commentId, Long userId) {
         Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {
@@ -218,7 +218,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteComment(Long commentId, Long userId) {
         Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {

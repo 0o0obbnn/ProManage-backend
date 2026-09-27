@@ -13,9 +13,7 @@ import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.dto.request.DocumentUploadRequest;
 import com.promanage.service.dto.request.UpdateDocumentRequest;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
-import com.promanage.service.dto.response.DocumentFolderDTO;
 import com.promanage.service.entity.Document;
-import com.promanage.service.entity.DocumentFolder;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.entity.Project;
 import com.promanage.infrastructure.minio.MinioService;
@@ -341,19 +339,6 @@ public class DocumentServiceImpl implements IDocumentService {
             log.error("批量获取项目名称失败, projectIds={}", projectIds, e);
             return Collections.emptyMap();
         }
-    }
-
-    public List<DocumentFolder> getDocumentFolders(Long projectId) {
-        log.info("获取文档文件夹树形结构, projectId={}", projectId);
-
-        List<IDocumentFolderService.DocumentFolderTreeNode> treeNodes = documentFolderService.getFolderTree(projectId);
-
-        return convertTreeNodesToFolders(treeNodes);
-    }
-
-    private List<DocumentFolder> convertTreeNodesToFolders(List<IDocumentFolderService.DocumentFolderTreeNode> treeNodes) {
-        // Mock implementation
-        return List.of();
     }
 
     @Override

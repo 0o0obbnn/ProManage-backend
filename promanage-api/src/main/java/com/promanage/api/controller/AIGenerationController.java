@@ -8,7 +8,6 @@ import com.promanage.dto.AIGenerationTaskResponse;
 import com.promanage.dto.ReviewDecisionRequest;
 import com.promanage.dto.ReviewDecisionResponse;
 import com.promanage.dto.ReviewQueueResponse;
-import com.promanage.infrastructure.security.CustomUserDetails;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.service.IAiAgentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,9 +34,7 @@ public class AIGenerationController {
     private final IAiAgentService aiAgentService;
 
     private Long getCurrentOrganizationId() {
-        return SecurityUtils.getCurrentUser()
-                .filter(user -> user instanceof CustomUserDetails)
-                .map(user -> ((CustomUserDetails) user).getOrganizationId())
+        return SecurityUtils.getCurrentOrganizationId()
                 .orElse(0L); // Default fallback organization
     }
 

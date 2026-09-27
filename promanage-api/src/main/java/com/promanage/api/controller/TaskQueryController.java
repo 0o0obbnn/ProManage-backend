@@ -5,6 +5,7 @@ import com.promanage.api.dto.response.TaskDetailResponse;
 import com.promanage.api.dto.response.TaskResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.enums.TaskStatus;
 import com.promanage.common.enums.Priority;
@@ -82,7 +83,7 @@ public class TaskQueryController {
             @RequestParam(required = false) Long reporterId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
 
         log.info("获取项目任务列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, assigneeId={}, reporterId={}",
@@ -141,7 +142,7 @@ public class TaskQueryController {
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) Long reporterId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
 
         int total = tasks.size();
@@ -187,7 +188,7 @@ public class TaskQueryController {
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) Long reporterId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
         Set<String> tags = new LinkedHashSet<>();
         for (Task task : tasks) {
@@ -216,13 +217,13 @@ public class TaskQueryController {
     @Operation(summary = "获取任务详情", description = "获取任务的详细信息")
     public Result<TaskDetailResponse> getTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务详情请求, taskId={}, userId={}", taskId, userId);
 
         Task task = taskService.getTaskById(taskId);
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
         TaskDetailResponse response = convertToTaskDetailResponse(task);
@@ -248,7 +249,7 @@ public class TaskQueryController {
             @RequestParam(defaultValue = "20") Integer size) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务评论列表请求, taskId={}, userId={}, page={}, size={}", taskId, userId, page, size);
 
@@ -274,7 +275,7 @@ public class TaskQueryController {
     @Operation(summary = "任务附件列表（兼容路径）")
     public Result<List<Map<String, Object>>> getTaskAttachments(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         List<TaskAttachment> attachments = taskService.listTaskAttachments(taskId, userId);
         List<Map<String, Object>> payload = attachments.stream().map(attachment -> {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -328,7 +329,7 @@ public class TaskQueryController {
     @Operation(summary = "获取任务依赖列表", description = "获取任务的所有前置任务（依赖关系）")
     public Result<List<TaskResponse>> getTaskDependencies(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务依赖列表请求, taskId={}, userId={}", taskId, userId);
 

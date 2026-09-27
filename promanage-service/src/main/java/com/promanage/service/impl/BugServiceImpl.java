@@ -148,7 +148,7 @@ public class BugServiceImpl implements IBugService {
         Bug bug = requireBug(id);
         BugStatus current = BugStatus.fromCode(bug.getStatus());
         if (current == null) {
-            throw new BusinessException("当前缺陷状态异常: " + bug.getStatus());
+            throw new BusinessException(ResultCode.INVALID_STATUS, "当前缺陷状态异常: " + bug.getStatus());
         }
         BugStatus target = BugStatus.fromCode(newStatus);
         if (target == null) {

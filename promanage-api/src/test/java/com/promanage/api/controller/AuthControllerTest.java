@@ -2,8 +2,6 @@ package com.promanage.api.controller;
 
 import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.common.entity.User;
-import com.promanage.infrastructure.security.JwtTokenProvider;
-import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.entity.Role;
 import com.promanage.service.IAuthService;
 import com.promanage.service.IPasswordService;
@@ -43,13 +41,7 @@ class AuthControllerTest {
     private IUserService userService;
 
     @Mock
-    private JwtTokenProvider jwtTokenProvider;
-
-    @Mock
     private IPasswordService passwordService;
-
-    @Mock
-    private TokenBlacklistService tokenBlacklistService;
 
     @InjectMocks
     private AuthController authController;
@@ -77,8 +69,8 @@ class AuthControllerTest {
 
         when(authService.authenticate("tester@example.com", "Test@123456")).thenReturn(user);
         when(userService.getUserRoles(1L)).thenReturn(List.of(role));
-        when(jwtTokenProvider.generateToken(eq("tester"), eq(1L), eq("ROLE_USER"), nullable(Long.class))).thenReturn("access-token");
-        when(jwtTokenProvider.getJwtExpirationMs()).thenReturn(3600000L);
+        when(authService.generateAccessToken(eq("tester"), eq(1L), eq("ROLE_USER"), nullable(Long.class))).thenReturn("access-token");
+        when(authService.getAccessTokenExpirationSeconds()).thenReturn(3600L);
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -107,9 +99,9 @@ class AuthControllerTest {
         user.setDeleted(false);
         user.setStatus(0);
 
-        when(tokenBlacklistService.isBlacklisted("refresh-token")).thenReturn(false);
-        when(jwtTokenProvider.validateToken("refresh-token")).thenReturn(true);
-        when(jwtTokenProvider.getUsernameFromToken("refresh-token")).thenReturn("tester");
+        when(authService.isTokenBlacklisted("refresh-token")).thenReturn(false);
+        when(authService.isTokenValid("refresh-token")).thenReturn(true);
+        when(authService.extractUsername("refresh-token")).thenReturn("tester");
         when(userService.getByUsername("tester")).thenReturn(user);
 
         mockMvc.perform(post("/api/v1/auth/refresh")

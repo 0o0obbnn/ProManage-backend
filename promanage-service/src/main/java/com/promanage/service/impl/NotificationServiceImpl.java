@@ -40,13 +40,13 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     private final List<NotificationDeliveryChannel> deliveryChannels;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean sendNotification(Long userId, String type, String title, String content) {
         return sendNotification(userId, type, title, content, null, null, null);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean sendNotification(Long userId, String type, String title, String content,
                                   Long relatedId, String relatedType, Long creatorId) {
         try {
@@ -94,13 +94,13 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean sendNotificationBatch(List<Long> userIds, String type, String title, String content) {
         return sendNotificationBatch(userIds, type, title, content, null, null, null);
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean sendNotificationBatch(List<Long> userIds, String type, String title, String content,
                                        Long relatedId, String relatedType, Long creatorId) {
         try {
@@ -200,7 +200,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int dispatchDigestNotificationsNow() {
         return dispatchDigestNotificationsInternal();
     }
@@ -297,7 +297,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean markAsRead(Long notificationId, Long userId) {
         try {
             // 获取当前用户
@@ -333,7 +333,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean markAsReadBatch(List<Long> notificationIds, Long userId) {
         try {
             // 获取当前用户
@@ -360,7 +360,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean markAllAsRead(Long userId) {
         try {
             // 获取当前用户
@@ -384,7 +384,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotification(Long notificationId, Long userId) {
         try {
             // 获取当前用户
@@ -438,7 +438,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteNotificationBatch(List<Long> notificationIds, Long userId) {
         try {
             // 获取当前用户
@@ -465,7 +465,7 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int clearReadNotifications(Long userId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
@@ -504,7 +504,8 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
     @Override
     @Transactional(readOnly = true)
-    public List<Notification> getNotificationsByRelatedData(Long relatedId, String relatedType) {
-        return notificationMapper.findByRelatedData(relatedId, relatedType);
+    public List<Notification> getNotificationsByRelatedData(Long relatedId, String relatedType, Long userId) {
+        // SP-2 S9: 强制按 userId 过滤,防止跨用户越权读取通知(原实现无 user_id 过滤可拉全系统通知)
+        return notificationMapper.findByRelatedData(relatedId, relatedType, userId);
     }
 }

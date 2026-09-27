@@ -85,4 +85,77 @@ public interface IAuthService {
      * @param newPassword 新密码
      */
     void resetPassword(String email, String code, String newPassword);
+
+    /**
+     * 生成访问令牌（委托 JwtTokenProvider.generateToken）
+     *
+     * @param username 用户名
+     * @param userId 用户 ID
+     * @param authorities 权限列表（逗号分隔）
+     * @param organizationId 组织 ID
+     * @return JWT 访问令牌
+     */
+    String generateAccessToken(String username, Long userId, String authorities, Long organizationId);
+
+    /**
+     * 生成刷新令牌（委托 JwtTokenProvider.generateRefreshToken）
+     *
+     * @param username 用户名
+     * @return JWT 刷新令牌
+     */
+    String generateRefreshToken(String username);
+
+    /**
+     * 访问令牌有效期（秒）= JwtTokenProvider.getJwtExpirationMs() / 1000
+     *
+     * @return 有效期秒数
+     */
+    long getAccessTokenExpirationSeconds();
+
+    /**
+     * 作废用户之前会话令牌（B2 多端挤退，委托 TokenBlacklistService.invalidatePreviousSession）
+     *
+     * @param userId 用户 ID
+     * @param newToken 新令牌
+     */
+    void invalidatePreviousSession(Long userId, String newToken);
+
+    /**
+     * 令牌加黑名单（登出，委托 TokenBlacklistService.blacklistToken）
+     *
+     * @param token 令牌
+     */
+    void blacklistToken(String token);
+
+    /**
+     * 令牌是否已加黑名单（委托 TokenBlacklistService.isBlacklisted）
+     *
+     * @param token 令牌
+     * @return true 若已黑名单
+     */
+    boolean isTokenBlacklisted(String token);
+
+    /**
+     * 令牌是否有效（签名+过期，委托 JwtTokenProvider.validateToken）
+     *
+     * @param token 令牌
+     * @return true 若有效
+     */
+    boolean isTokenValid(String token);
+
+    /**
+     * 从令牌提取用户名（委托 JwtTokenProvider.getUsernameFromToken）
+     *
+     * @param token 令牌
+     * @return 用户名
+     */
+    String extractUsername(String token);
+
+    /**
+     * 从令牌提取用户 ID（WS 握手用，委托 JwtTokenProvider.getUserIdFromToken）
+     *
+     * @param token 令牌
+     * @return 用户 ID
+     */
+    Long extractUserId(String token);
 }

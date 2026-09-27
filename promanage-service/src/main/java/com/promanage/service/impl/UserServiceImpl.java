@@ -7,6 +7,7 @@ import com.promanage.common.config.UserProperties;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.common.util.PasswordGenerator;
 import com.promanage.service.entity.Permission;
 import com.promanage.service.entity.Role;
 import com.promanage.common.entity.User;
@@ -105,6 +106,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
+    // SP-2(NEW-2) 核实: User 为单组织模型(organization_id 单值),#id/#username/#email 均全局唯一,
+    // 本类 @Cacheable 的 key 不跨租户污染,无需加 organizationId。
     @Cacheable(value = "users:id", key = "#id", unless = "#result == null")
     public User getById(Long id) {
         log.info("查询用户详情, id={}", id);
@@ -403,6 +406,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
         }
 
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
+
         // 检查用户是否存在
         User user = getByIdWithoutPermissionCheck(id);
 
@@ -443,6 +450,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
         }
 
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
+
         // 检查用户是否存在
         User user = getByIdWithoutPermissionCheck(id);
 
@@ -460,6 +471,43 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "users:id", key = "#id")
+    public String resetPasswordToRandom(Long id) {
+        log.info("重置密码为随机强密码, userId={}", id);
+        Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
+        if (!permissionService.isSuperAdmin(currentUserId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "只有系统管理员才能重置用户密码");
+        }
+        User user = getByIdWithoutPermissionCheck(id);
+        String plain = generateStrongPassword();
+        user.setPassword(passwordEncoder.encode(plain));
+        userMapper.updateById(user);
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+        log.info("随机密码重置成功, userId={}", id);
+        return plain;
+    }
+
+    /** SP-4 S10: 生成满足强度校验的随机密码,循环≤10次防 SecureRandom 偶发被拒(避 V1.2 踩坑) */
+    private String generateStrongPassword() {
+        int minLen = userProperties.getPasswordMinLength();
+        int maxLen = userProperties.getPasswordMaxLength();
+        int len = Math.min(Math.max(minLen + 2, 12), maxLen);
+        for (int i = 0; i < 10; i++) {
+            String candidate = PasswordGenerator.generate(len);
+            try {
+                passwordService.validatePasswordStrength(candidate, minLen, maxLen);
+                return candidate;
+            } catch (BusinessException ignored) {
+                // 强度校验未过(偶发,如随机恰含连续/重复字符),重试
+            }
+        }
+        throw new BusinessException(ResultCode.OPERATION_FAILED, "无法生成符合条件的强密码,请重试");
+    }
+
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "users:id", key = "#id")
     public void resetPasswordByVerification(Long id, String newPassword) {
         log.info("通过验证码重置密码, userId={}", id);
 
@@ -467,6 +515,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         if (StringUtils.isBlank(newPassword)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
         }
+
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
 
         // 检查用户是否存在
         User user = getByIdWithoutPermissionCheck(id);

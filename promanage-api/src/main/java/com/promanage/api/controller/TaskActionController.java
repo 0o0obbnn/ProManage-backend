@@ -6,11 +6,16 @@ import com.promanage.api.dto.request.UpdateTaskRequest;
 import com.promanage.api.dto.request.BatchUpdateTasksRequest;
 import com.promanage.api.dto.request.BatchDeleteTasksRequest;
 import com.promanage.api.dto.request.BatchAssignTasksRequest;
+import com.promanage.api.dto.request.SprintCreateRequest;
+import com.promanage.api.dto.request.SprintUpdateRequest;
+import com.promanage.api.dto.request.TaskAttachmentCreateRequest;
+import com.promanage.api.dto.request.MoveTaskRequest;
 import com.promanage.api.dto.response.TaskCommentResponse;
 import com.promanage.api.dto.response.TaskDetailResponse;
 import com.promanage.api.dto.response.TaskResponse;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.enums.TaskStatus;
 import com.promanage.common.enums.Priority;
@@ -67,10 +72,10 @@ public class TaskActionController {
     @PostMapping("/sprints")
     @PreAuthorize("hasAuthority('task:create')")
     @Operation(summary = "创建迭代（兼容路径）")
-    public Result<Map<String, Object>> createSprint(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> createSprint(@Valid @RequestBody(required = false) SprintCreateRequest request) {
         Map<String, Object> sprint = new LinkedHashMap<>();
         sprint.put("id", 5201);
-        sprint.put("name", payload == null ? "新建迭代" : payload.getOrDefault("name", "新建迭代"));
+        sprint.put("name", (request == null || request.getName() == null || request.getName().isBlank()) ? "新建迭代" : request.getName());
         sprint.put("status", "planning");
         sprint.put("createdAt", Instant.now().toString());
         return Result.success(sprint);
@@ -81,10 +86,10 @@ public class TaskActionController {
     @Operation(summary = "更新迭代（兼容路径）")
     public Result<Map<String, Object>> updateSprint(
             @PathVariable Long sprintId,
-            @RequestBody(required = false) Map<String, Object> payload) {
+            @Valid @RequestBody(required = false) SprintUpdateRequest request) {
         Map<String, Object> sprint = new LinkedHashMap<>();
         sprint.put("id", sprintId);
-        sprint.put("status", payload == null ? "active" : payload.getOrDefault("status", "active"));
+        sprint.put("status", (request == null || request.getStatus() == null || request.getStatus().isBlank()) ? "active" : request.getStatus());
         sprint.put("updatedAt", Instant.now().toString());
         return Result.success(sprint);
     }
@@ -112,7 +117,7 @@ public class TaskActionController {
             @Valid @RequestBody CreateTaskRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建任务请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
@@ -157,13 +162,13 @@ public class TaskActionController {
             @Valid @RequestBody UpdateTaskRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务请求, taskId={}, userId={}", taskId, userId);
 
         Task task = taskService.getTaskById(taskId);
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
         // 更新任务信息
@@ -224,7 +229,7 @@ public class TaskActionController {
     @Operation(summary = "删除任务", description = "软删除任务")
     public Result<Void> deleteTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除任务请求, taskId={}, userId={}", taskId, userId);
 
@@ -249,7 +254,7 @@ public class TaskActionController {
             @Valid @RequestBody CreateTaskCommentRequest request) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("添加任务评论请求, taskId={}, userId={}", taskId, userId);
 
@@ -277,11 +282,11 @@ public class TaskActionController {
             @PathVariable Long taskId,
             @PathVariable Long commentId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         TaskComment comment = taskService.getTaskCommentById(commentId);
         if (comment == null || !Objects.equals(comment.getTaskId(), taskId)) {
-            throw new BusinessException("评论不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
 
         taskService.deleteTaskComment(commentId, userId);
@@ -293,19 +298,19 @@ public class TaskActionController {
     @Operation(summary = "上传任务附件（兼容路径）")
     public Result<Map<String, Object>> addTaskAttachment(
             @PathVariable Long taskId,
-            @RequestBody(required = false) Map<String, Object> payload) {
+            @Valid @RequestBody(required = false) TaskAttachmentCreateRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         Task task = taskService.getTaskById(taskId);
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
-        String fileName = valueAsString(payload, "name", "attachment.txt");
-        String filePath = valueAsString(payload, "url", "/files/" + fileName);
-        Long fileSize = valueAsLong(payload, "size", 0L);
-        String mimeType = valueAsString(payload, "mimeType", "application/octet-stream");
+        String fileName = (request == null || request.getName() == null || request.getName().isBlank()) ? "attachment.txt" : request.getName();
+        String filePath = (request == null || request.getUrl() == null || request.getUrl().isBlank()) ? "/files/" + fileName : request.getUrl();
+        Long fileSize = (request == null || request.getSize() == null) ? 0L : request.getSize();
+        String mimeType = (request == null || request.getMimeType() == null || request.getMimeType().isBlank()) ? "application/octet-stream" : request.getMimeType();
 
         TaskAttachment attachment = new TaskAttachment();
         attachment.setTaskId(taskId);
@@ -335,7 +340,7 @@ public class TaskActionController {
             @PathVariable Long taskId,
             @PathVariable Long attachmentId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         taskService.deleteTaskAttachment(attachmentId, userId);
         return Result.success(Map.of("success", true, "taskId", taskId, "attachmentId", attachmentId));
@@ -346,11 +351,11 @@ public class TaskActionController {
     @Operation(summary = "复制任务（兼容路径）")
     public Result<Map<String, Object>> copyTask(@PathVariable Long taskId) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         Task source = taskService.getTaskById(taskId);
         if (source == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
         Task copy = new Task();
@@ -381,16 +386,16 @@ public class TaskActionController {
     @Operation(summary = "移动任务（兼容路径）")
     public Result<Map<String, Object>> moveTask(
             @PathVariable Long taskId,
-            @RequestBody(required = false) Map<String, Object> payload) {
+            @Valid @RequestBody(required = false) MoveTaskRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Long targetProjectId = valueAsLong(payload, "targetProjectId", null);
+        Long targetProjectId = request != null ? request.getTargetProjectId() : null;
         if (targetProjectId == null) {
-            targetProjectId = valueAsLong(payload, "projectId", null);
+            targetProjectId = request != null ? request.getProjectId() : null;
         }
         if (targetProjectId == null) {
-            throw new BusinessException("目标项目不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "目标项目不能为空");
         }
 
         // 校验用户是目标项目成员（ADMIN 由 PreAuthorize 放行）
@@ -401,7 +406,7 @@ public class TaskActionController {
 
         Task task = taskService.getTaskById(taskId);
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
         task.setProjectId(targetProjectId);
@@ -425,7 +430,7 @@ public class TaskActionController {
             @RequestParam Integer status) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务状态请求, taskId={}, userId={}, status={}", taskId, userId, status);
 
@@ -450,7 +455,7 @@ public class TaskActionController {
             @RequestParam Long assigneeId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("分配任务请求, taskId={}, userId={}, assigneeId={}", taskId, userId, assigneeId);
 
@@ -475,7 +480,7 @@ public class TaskActionController {
             @RequestParam Integer progress) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务进度请求, taskId={}, userId={}, progress={}", taskId, userId, progress);
 
@@ -500,7 +505,7 @@ public class TaskActionController {
             @RequestParam Long dependencyTaskId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("添加任务依赖请求, taskId={}, dependencyTaskId={}, userId={}", taskId, dependencyTaskId, userId);
 
@@ -525,7 +530,7 @@ public class TaskActionController {
             @PathVariable Long dependencyTaskId) {
 
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除任务依赖请求, taskId={}, dependencyTaskId={}, userId={}", taskId, dependencyTaskId, userId);
 
@@ -547,7 +552,7 @@ public class TaskActionController {
     @Operation(summary = "批量更新任务", description = "批量更新任务的状态、优先级、指派人或标签")
     public Result<Integer> batchUpdateTasks(@Valid @RequestBody BatchUpdateTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
@@ -585,7 +590,7 @@ public class TaskActionController {
     @Operation(summary = "批量删除任务", description = "批量软删除任务")
     public Result<Integer> batchDeleteTasks(@Valid @RequestBody BatchDeleteTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
@@ -616,7 +621,7 @@ public class TaskActionController {
     @Operation(summary = "批量分配任务", description = "批量为任务分配执行人")
     public Result<Integer> batchAssignTasks(@Valid @RequestBody BatchAssignTasksRequest request) {
         Long userId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {

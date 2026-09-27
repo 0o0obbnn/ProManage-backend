@@ -4,6 +4,7 @@ import com.promanage.api.dto.request.CreateTimeTrackingRequest;
 import com.promanage.api.dto.request.UpdateTimeTrackingRequest;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.Result;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.dto.TaskTimeTrackingDTO;
@@ -69,7 +70,7 @@ public class TaskTimeTrackingController {
             @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取时间追踪记录列表, currentUserId={}, taskId={}, userId={}, projectId={}, status={}, startDate={}, endDate={}, page={}, size={}", 
                 currentUserId, taskId, userId, projectId, status, startDate, endDate, page, size);
@@ -80,7 +81,7 @@ public class TaskTimeTrackingController {
         if (userId == null) {
             userId = currentUserId;
         } else if (!userId.equals(currentUserId)) {
-            throw new BusinessException("没有权限查询其他用户的记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查询其他用户的记录");
         }
 
         PageResult<TaskTimeTrackingDTO> result = timeTrackingService.listTimeTracking(
@@ -103,7 +104,7 @@ public class TaskTimeTrackingController {
             @Parameter(description = "任务ID") @PathVariable Long taskId) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("根据任务ID获取时间追踪记录, taskId={}, currentUserId={}", taskId, currentUserId);
 
@@ -131,14 +132,14 @@ public class TaskTimeTrackingController {
             @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("根据用户ID获取时间追踪记录, userId={}, currentUserId={}, startDate={}, endDate={}", 
                 userId, currentUserId, startDate, endDate);
 
         // 普通用户只能查询自己的记录
         if (!currentUserId.equals(userId)) {
-            throw new BusinessException("没有权限查询其他用户的记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查询其他用户的记录");
         }
 
         List<TaskTimeTrackingDTO> result = timeTrackingService.getTimeTrackingByUserId(userId, startDate, endDate);
@@ -157,7 +158,7 @@ public class TaskTimeTrackingController {
     @Operation(summary = "创建时间追踪记录", description = "创建一个新的时间追踪记录")
     public Result<TaskTimeTrackingDTO> createTimeTracking(@Valid @RequestBody CreateTimeTrackingRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建时间追踪记录, currentUserId={}, taskId={}", currentUserId, request.getTaskId());
 
@@ -190,17 +191,17 @@ public class TaskTimeTrackingController {
             @Valid @RequestBody UpdateTimeTrackingRequest request) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新时间追踪记录, id={}, currentUserId={}", id, currentUserId);
 
         // 检查权限
         TaskTimeTrackingDTO existing = timeTrackingService.getTimeTrackingById(id);
         if (existing == null) {
-            throw new BusinessException("时间追踪记录不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "时间追踪记录不存在");
         }
         if (!currentUserId.equals(existing.getUserId())) {
-            throw new BusinessException("没有权限修改此记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限修改此记录");
         }
 
         TaskTimeTrackingDTO dto = new TaskTimeTrackingDTO();
@@ -230,17 +231,17 @@ public class TaskTimeTrackingController {
     @Operation(summary = "删除时间追踪记录", description = "删除指定的时间追踪记录")
     public Result<Void> deleteTimeTracking(@Parameter(description = "记录ID") @PathVariable Long id) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除时间追踪记录, id={}, currentUserId={}", id, currentUserId);
 
         // 检查权限
         TaskTimeTrackingDTO existing = timeTrackingService.getTimeTrackingById(id);
         if (existing == null) {
-            throw new BusinessException("时间追踪记录不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "时间追踪记录不存在");
         }
         if (!currentUserId.equals(existing.getUserId())) {
-            throw new BusinessException("没有权限删除此记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限删除此记录");
         }
 
         boolean success = timeTrackingService.deleteTimeTracking(id);
@@ -266,7 +267,7 @@ public class TaskTimeTrackingController {
             @Parameter(description = "工作描述") @RequestParam(required = false) String workDescription) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("开始任务计时, taskId={}, currentUserId={}", taskId, currentUserId);
 
@@ -286,17 +287,17 @@ public class TaskTimeTrackingController {
     @Operation(summary = "结束任务计时", description = "结束指定的时间追踪计时")
     public Result<Void> endTimeTracking(@Parameter(description = "记录ID") @PathVariable Long id) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("结束任务计时, id={}, currentUserId={}", id, currentUserId);
 
         // 检查权限
         TaskTimeTrackingDTO existing = timeTrackingService.getTimeTrackingById(id);
         if (existing == null) {
-            throw new BusinessException("时间追踪记录不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "时间追踪记录不存在");
         }
         if (!currentUserId.equals(existing.getUserId())) {
-            throw new BusinessException("没有权限操作此记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此记录");
         }
 
         boolean success = timeTrackingService.endTimeTracking(id);
@@ -318,17 +319,17 @@ public class TaskTimeTrackingController {
     @Operation(summary = "暂停任务计时", description = "暂停指定的时间追踪计时")
     public Result<Void> pauseTimeTracking(@Parameter(description = "记录ID") @PathVariable Long id) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("暂停任务计时, id={}, currentUserId={}", id, currentUserId);
 
         // 检查权限
         TaskTimeTrackingDTO existing = timeTrackingService.getTimeTrackingById(id);
         if (existing == null) {
-            throw new BusinessException("时间追踪记录不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "时间追踪记录不存在");
         }
         if (!currentUserId.equals(existing.getUserId())) {
-            throw new BusinessException("没有权限操作此记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此记录");
         }
 
         boolean success = timeTrackingService.pauseTimeTracking(id);
@@ -350,17 +351,17 @@ public class TaskTimeTrackingController {
     @Operation(summary = "恢复任务计时", description = "恢复指定的时间追踪计时")
     public Result<Void> resumeTimeTracking(@Parameter(description = "记录ID") @PathVariable Long id) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("恢复任务计时, id={}, currentUserId={}", id, currentUserId);
 
         // 检查权限
         TaskTimeTrackingDTO existing = timeTrackingService.getTimeTrackingById(id);
         if (existing == null) {
-            throw new BusinessException("时间追踪记录不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "时间追踪记录不存在");
         }
         if (!currentUserId.equals(existing.getUserId())) {
-            throw new BusinessException("没有权限操作此记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此记录");
         }
 
         boolean success = timeTrackingService.resumeTimeTracking(id);
@@ -383,7 +384,7 @@ public class TaskTimeTrackingController {
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     public Result<Double> getTotalHoursByTask(@Parameter(description = "任务ID") @PathVariable Long taskId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务总工时, taskId={}, currentUserId={}", taskId, currentUserId);
 
@@ -411,14 +412,14 @@ public class TaskTimeTrackingController {
             @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
 
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取用户总工时, userId={}, currentUserId={}, startDate={}, endDate={}", 
                 userId, currentUserId, startDate, endDate);
 
         // 普通用户只能查询自己的记录
         if (!currentUserId.equals(userId)) {
-            throw new BusinessException("没有权限查询其他用户的记录");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查询其他用户的记录");
         }
 
         Double totalHours = timeTrackingService.getTotalHoursByUser(userId, startDate, endDate);
@@ -438,7 +439,7 @@ public class TaskTimeTrackingController {
     @PreAuthorize("@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN')")
     public Result<Double> getTotalHoursByProject(@Parameter(description = "项目ID") @PathVariable Long projectId) {
         Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException("请先登录"));
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取项目总工时, projectId={}, currentUserId={}", projectId, currentUserId);
 

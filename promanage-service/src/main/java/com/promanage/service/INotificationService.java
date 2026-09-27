@@ -85,7 +85,7 @@ public interface INotificationService {
     /**
      * 根据相关数据获取通知
      */
-    List<Notification> getNotificationsByRelatedData(Long relatedId, String relatedType);
+    List<Notification> getNotificationsByRelatedData(Long relatedId, String relatedType, Long userId);
 
     /**
      * 手动触发一次摘要通知分发，返回本轮处理的分组数量。

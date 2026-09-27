@@ -58,7 +58,7 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     /**
      * 根据相关数据查找通知
      */
-    List<Notification> findByRelatedData(@Param("relatedId") Long relatedId, @Param("relatedType") String relatedType);
+    List<Notification> findByRelatedData(@Param("relatedId") Long relatedId, @Param("relatedType") String relatedType, @Param("userId") Long userId);
 
     /**
      * 查询已达到摘要窗口、可分发的通知分组。

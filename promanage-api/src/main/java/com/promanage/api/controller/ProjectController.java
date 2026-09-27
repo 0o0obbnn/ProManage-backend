@@ -94,31 +94,8 @@ public class ProjectController {
     public Result<ProjectDTO> getProject(@PathVariable Long projectId) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        try {
-            ProjectDTO dto = projectService.getProjectDTOById(projectId, userId);
-            return Result.success(dto);
-        } catch (BusinessException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.warn("获取项目详情降级返回兼容数据, projectId={}, userId={}, err={}", projectId, userId, ex.getMessage());
-            ProjectDTO fallback = ProjectDTO.builder()
-                    .id(projectId)
-                    .name("联调兼容项目-" + projectId)
-                    .code("DEMO-" + projectId)
-                    .description("本地联调降级数据")
-                    .status(ProjectStatus.ACTIVE)
-                    .organizationId(0L)
-                    .ownerId(1L)
-                    .ownerName("admin")
-                    .priority(Priority.MEDIUM)
-                    .progress(35)
-                    .tags("联调,兼容")
-                    .color("#1677ff")
-                    .type("SOFTWARE")
-                    .archived(false)
-                    .build();
-            return Result.success(fallback);
-        }
+        ProjectDTO dto = projectService.getProjectDTOById(projectId, userId);
+        return Result.success(dto);
     }
 
     @Idempotent
@@ -197,13 +174,8 @@ public class ProjectController {
             @RequestParam(required = false) Long roleId) {
         Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        try {
-            PageResult<ProjectMemberDTO> members = projectService.listProjectMembers(projectId, userId, page, pageSize, roleId);
-            return Result.success(members);
-        } catch (Exception ex) {
-            log.warn("获取项目成员降级为空列表, projectId={}, userId={}, err={}", projectId, userId, ex.getMessage());
-            return Result.success(PageResult.of(List.of(), 0L, page, pageSize));
-        }
+        PageResult<ProjectMemberDTO> members = projectService.listProjectMembers(projectId, userId, page, pageSize, roleId);
+        return Result.success(members);
     }
 
     @GetMapping("/{projectId}/activities")

@@ -67,13 +67,8 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
         
         // 如果指定了项目ID，需要关联查询任务表
         if (projectId != null) {
-            // 查询项目下的所有任务 (使用大页码获取所有任务)
-            PageResult<Task> taskPageResult = taskService.listTasks(projectId, 1, 10000,
-                    null, null, null, null);
-
-            List<Long> taskIds = taskPageResult.getList().stream()
-                    .map(Task::getId)
-                    .collect(Collectors.toList());
+            // SP-3 R5: 仅查任务 ID(避免 listTasks(10000) OOM)
+            List<Long> taskIds = taskService.findTaskIdsByProject(projectId);
 
             if (taskIds.isEmpty()) {
                 return PageResult.of(List.of(), 0L, page, size);
@@ -340,13 +335,8 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
     public Double getTotalHoursByProject(Long projectId) {
         log.info("获取项目总工时: projectId={}", projectId);
 
-        // 获取项目下的所有任务
-        PageResult<Task> taskPageResult = taskService.listTasks(projectId, 1, 10000,
-                null, null, null, null);
-
-        List<Long> taskIds = taskPageResult.getList().stream()
-                .map(Task::getId)
-                .collect(Collectors.toList());
+        // SP-3 R5: 仅查任务 ID(避免 listTasks(10000) OOM)
+        List<Long> taskIds = taskService.findTaskIdsByProject(projectId);
 
         if (taskIds.isEmpty()) {
             return 0.0;

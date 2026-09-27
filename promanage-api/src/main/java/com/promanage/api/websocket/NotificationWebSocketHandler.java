@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 
 import java.util.List;
-import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.service.IAuthService;
 /**
  * 通知WebSocket处理器
  */
@@ -20,12 +20,12 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
 
     private final ObjectMapper objectMapper;
     private final WebSocketSessionManager sessionManager;
-    private final JwtTokenProvider jwtTokenProvider;
-    
-    public NotificationWebSocketHandler(ObjectMapper objectMapper, WebSocketSessionManager sessionManager, JwtTokenProvider jwtTokenProvider) {
+    private final IAuthService authService;
+
+    public NotificationWebSocketHandler(ObjectMapper objectMapper, WebSocketSessionManager sessionManager, IAuthService authService) {
         this.objectMapper = objectMapper;
         this.sessionManager = sessionManager;
-        this.jwtTokenProvider = jwtTokenProvider;
+        this.authService = authService;
     }
 
     @Override
@@ -153,8 +153,8 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
                     String[] parts = protocolHeader.split(",");
                     for (String part : parts) {
                         String trimmedPart = part.trim();
-                        if (!trimmedPart.equals("promanage-auth") && jwtTokenProvider.validateToken(trimmedPart)) {
-                            return jwtTokenProvider.getUserIdFromToken(trimmedPart);
+                        if (!trimmedPart.equals("promanage-auth") && authService.isTokenValid(trimmedPart)) {
+                            return authService.extractUserId(trimmedPart);
                         }
                     }
                 }
@@ -167,8 +167,8 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
                 for (String param : params) {
                     if (param.startsWith("token=")) {
                         String token = param.substring(6);
-                        if (jwtTokenProvider.validateToken(token)) {
-                            return jwtTokenProvider.getUserIdFromToken(token);
+                        if (authService.isTokenValid(token)) {
+                            return authService.extractUserId(token);
                         }
                     }
                 }

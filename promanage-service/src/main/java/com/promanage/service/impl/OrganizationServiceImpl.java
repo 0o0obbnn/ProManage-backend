@@ -14,6 +14,7 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.dto.OrganizationSettingsDTO;
+import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.IOrganizationService;
 import com.promanage.service.ILicenseService;
 import com.promanage.service.entity.Project;
@@ -368,8 +369,10 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void addMember(Long organizationId, Long userId, String roleCode) {
+        // SP-2 S8: 对象级校验下沉 Service —— 仅目标组织管理员可增删成员，防止跨组织越权
+        assertOrganizationAdmin(SecurityUtils.getCurrentUserIdOrThrow(), organizationId);
         log.info("添加组织成员, 组织ID: {}, 用户ID: {}, 角色: {}", organizationId, userId, roleCode);
         loadActiveOrganizationOrThrow(organizationId);
         User user = userService.getById(userId);
@@ -381,8 +384,10 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void removeMember(Long organizationId, Long userId) {
+        // SP-2 S8: 对象级校验下沉 Service —— 仅目标组织管理员可增删成员，防止跨组织越权
+        assertOrganizationAdmin(SecurityUtils.getCurrentUserIdOrThrow(), organizationId);
         log.info("移除组织成员, 组织ID: {}, 用户ID: {}", organizationId, userId);
         User user = userService.getById(userId);
         if (user != null && organizationId.equals(user.getOrganizationId())) {

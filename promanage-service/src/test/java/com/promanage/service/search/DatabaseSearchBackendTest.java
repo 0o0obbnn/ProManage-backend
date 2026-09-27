@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class DatabaseSearchBackendTest {
 
   private static final String KEYWORD = "alpha";
+  private static final Long ORG_ID = 1L;
 
   @Mock
   private DocumentMapper documentMapper;
@@ -51,33 +52,33 @@ class DatabaseSearchBackendTest {
     stubTaskRows(List.of(row(201L)));
 
     PageResult<ISearchService.SearchResult> result =
-        backend.globalSearch(KEYWORD, "all", List.of(), 2, 2);
+        backend.globalSearch(KEYWORD, "all", List.of(), 2, 2, ORG_ID);
 
     assertThat(result.getTotal()).isEqualTo(7L);
     assertThat(result.getList())
         .extracting(ISearchService.SearchResult::getType, ISearchService.SearchResult::getId)
         .containsExactly(tuple("document", 3L), tuple("document", 4L));
 
-    verify(documentMapper).searchDocuments(eq(KEYWORD), isNull(), eq(0), eq(4));
-    verify(projectMapper).searchProjects(eq(KEYWORD), eq(0), eq(4));
-    verify(taskMapper).searchTasks(eq(KEYWORD), isNull(), eq(0), eq(4));
+    verify(documentMapper).searchDocuments(eq(KEYWORD), isNull(), eq(0), eq(4), eq(ORG_ID));
+    verify(projectMapper).searchProjects(eq(KEYWORD), eq(0), eq(4), eq(ORG_ID));
+    verify(taskMapper).searchTasks(eq(KEYWORD), isNull(), eq(0), eq(4), eq(ORG_ID));
   }
 
   private void stubDocumentRows(List<SearchResultDTO> rows) {
-    when(documentMapper.countSearchDocuments(KEYWORD, null)).thenReturn((long) rows.size());
-    when(documentMapper.searchDocuments(eq(KEYWORD), isNull(), anyInt(), anyInt()))
+    when(documentMapper.countSearchDocuments(KEYWORD, null, ORG_ID)).thenReturn((long) rows.size());
+    when(documentMapper.searchDocuments(eq(KEYWORD), isNull(), anyInt(), anyInt(), eq(ORG_ID)))
         .thenAnswer(invocation -> slice(rows, invocation.getArgument(2), invocation.getArgument(3)));
   }
 
   private void stubProjectRows(List<SearchResultDTO> rows) {
-    when(projectMapper.countSearchProjects(KEYWORD)).thenReturn((long) rows.size());
-    when(projectMapper.searchProjects(eq(KEYWORD), anyInt(), anyInt()))
+    when(projectMapper.countSearchProjects(KEYWORD, ORG_ID)).thenReturn((long) rows.size());
+    when(projectMapper.searchProjects(eq(KEYWORD), anyInt(), anyInt(), eq(ORG_ID)))
         .thenAnswer(invocation -> slice(rows, invocation.getArgument(1), invocation.getArgument(2)));
   }
 
   private void stubTaskRows(List<SearchResultDTO> rows) {
-    when(taskMapper.countSearchTasks(KEYWORD, null)).thenReturn((long) rows.size());
-    when(taskMapper.searchTasks(eq(KEYWORD), isNull(), anyInt(), anyInt()))
+    when(taskMapper.countSearchTasks(KEYWORD, null, ORG_ID)).thenReturn((long) rows.size());
+    when(taskMapper.searchTasks(eq(KEYWORD), isNull(), anyInt(), anyInt(), eq(ORG_ID)))
         .thenAnswer(invocation -> slice(rows, invocation.getArgument(2), invocation.getArgument(3)));
   }
 

@@ -31,7 +31,8 @@ public class DatabaseSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> globalSearch(
-      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize) {
+      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize,
+      Long organizationId) {
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(new ArrayList<>(), 0L, page, pageSize);
     }
@@ -45,13 +46,13 @@ public class DatabaseSearchBackend implements SearchBackend {
     if (selectedTypes.contains("document")) {
       if (projectIds == null || projectIds.isEmpty()) {
         PageResult<ISearchService.SearchResult> docResults =
-            searchDocuments(keyword, null, 1, mergedFetchLimit);
+            searchDocuments(keyword, null, 1, mergedFetchLimit, organizationId);
         allResults.addAll(docResults.getList());
         totalCount += docResults.getTotal();
       } else {
         for (Long projectId : projectIds) {
           PageResult<ISearchService.SearchResult> docResults =
-              searchDocuments(keyword, projectId, 1, mergedFetchLimit);
+              searchDocuments(keyword, projectId, 1, mergedFetchLimit, organizationId);
           allResults.addAll(docResults.getList());
           totalCount += docResults.getTotal();
         }
@@ -60,7 +61,7 @@ public class DatabaseSearchBackend implements SearchBackend {
 
     if (selectedTypes.contains("project")) {
       PageResult<ISearchService.SearchResult> projResults =
-          searchProjects(keyword, 1, mergedFetchLimit);
+          searchProjects(keyword, 1, mergedFetchLimit, organizationId);
       allResults.addAll(projResults.getList());
       totalCount += projResults.getTotal();
     }
@@ -68,13 +69,13 @@ public class DatabaseSearchBackend implements SearchBackend {
     if (selectedTypes.contains("task")) {
       if (projectIds == null || projectIds.isEmpty()) {
         PageResult<ISearchService.SearchResult> taskResults =
-            searchTasks(keyword, null, 1, mergedFetchLimit);
+            searchTasks(keyword, null, 1, mergedFetchLimit, organizationId);
         allResults.addAll(taskResults.getList());
         totalCount += taskResults.getTotal();
       } else {
         for (Long projectId : projectIds) {
           PageResult<ISearchService.SearchResult> taskResults =
-              searchTasks(keyword, projectId, 1, mergedFetchLimit);
+              searchTasks(keyword, projectId, 1, mergedFetchLimit, organizationId);
           allResults.addAll(taskResults.getList());
           totalCount += taskResults.getTotal();
         }
@@ -93,14 +94,14 @@ public class DatabaseSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> searchDocuments(
-      String keyword, Long projectId, Integer page, Integer pageSize) {
+      String keyword, Long projectId, Integer page, Integer pageSize, Long organizationId) {
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(new ArrayList<>(), 0L, page, pageSize);
     }
 
     List<SearchResultDTO> documents =
-        documentMapper.searchDocuments(keyword, projectId, (page - 1) * pageSize, pageSize);
-    Long total = documentMapper.countSearchDocuments(keyword, projectId);
+        documentMapper.searchDocuments(keyword, projectId, (page - 1) * pageSize, pageSize, organizationId);
+    Long total = documentMapper.countSearchDocuments(keyword, projectId, organizationId);
 
     List<ISearchService.SearchResult> results =
         documents.stream()
@@ -123,10 +124,10 @@ public class DatabaseSearchBackend implements SearchBackend {
   }
 
   private PageResult<ISearchService.SearchResult> searchProjects(
-      String keyword, Integer page, Integer pageSize) {
+      String keyword, Integer page, Integer pageSize, Long organizationId) {
     List<SearchResultDTO> projects =
-        projectMapper.searchProjects(keyword, (page - 1) * pageSize, pageSize);
-    Long total = projectMapper.countSearchProjects(keyword);
+        projectMapper.searchProjects(keyword, (page - 1) * pageSize, pageSize, organizationId);
+    Long total = projectMapper.countSearchProjects(keyword, organizationId);
 
     List<ISearchService.SearchResult> results =
         projects.stream()
@@ -149,10 +150,10 @@ public class DatabaseSearchBackend implements SearchBackend {
   }
 
   private PageResult<ISearchService.SearchResult> searchTasks(
-      String keyword, Long projectId, Integer page, Integer pageSize) {
+      String keyword, Long projectId, Integer page, Integer pageSize, Long organizationId) {
     List<SearchResultDTO> tasks =
-        taskMapper.searchTasks(keyword, projectId, (page - 1) * pageSize, pageSize);
-    Long total = taskMapper.countSearchTasks(keyword, projectId);
+        taskMapper.searchTasks(keyword, projectId, (page - 1) * pageSize, pageSize, organizationId);
+    Long total = taskMapper.countSearchTasks(keyword, projectId, organizationId);
 
     List<ISearchService.SearchResult> results =
         tasks.stream()

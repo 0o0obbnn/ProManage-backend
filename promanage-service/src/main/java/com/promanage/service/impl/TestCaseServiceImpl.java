@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.result.PageResult;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.IBugService;
 import com.promanage.service.entity.TestCase;
@@ -20,8 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 测试用例服务实现类
@@ -67,7 +73,7 @@ public class TestCaseServiceImpl implements ITestCaseService {
         log.info("Getting test case by id: {}", testCaseId);
         TestCase testCase = testCaseMapper.selectById(testCaseId);
         if (testCase == null) {
-            throw new BusinessException("测试用例不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试用例不存在");
         }
         return testCase;
     }
@@ -83,6 +89,10 @@ public class TestCaseServiceImpl implements ITestCaseService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteTestCase(Long testCaseId, Long userId) {
+        // SP-2 S7: 对象级校验下沉 Service —— 仅创建者可删除,覆盖批量删除(batchDelete 循环调本方法)
+        if (!hasTestCaseDeletePermission(testCaseId, userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权删除此测试用例");
+        }
         log.info("Deleting test case: {} by user: {}", testCaseId, userId);
         TestCase testCase = new TestCase();
         testCase.setId(testCaseId);
@@ -205,6 +215,11 @@ public class TestCaseServiceImpl implements ITestCaseService {
         // Validate test case exists（同时保留引用，供 B9 自动建 Bug 取 projectId）
         TestCase tc = getTestCaseById(testCaseId);
 
+        // SP-2 S7: 执行权限校验,覆盖批量执行(batchExecute 循环调本方法)
+        if (!hasTestCaseExecutePermission(testCaseId, executorId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权执行此测试用例");
+        }
+
         // Map result string to integer
         Integer resultCode = mapResultStringToCode(result);
 
@@ -282,7 +297,7 @@ public class TestCaseServiceImpl implements ITestCaseService {
      */
     private Integer mapResultStringToCode(String result) {
         if (result == null) {
-            throw new BusinessException("执行结果不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "执行结果不能为空");
         }
 
         switch (result.toUpperCase()) {
@@ -295,7 +310,7 @@ public class TestCaseServiceImpl implements ITestCaseService {
             case "SKIP":
                 return RESULT_SKIP;
             default:
-                throw new BusinessException("无效的执行结果: " + result);
+                throw new BusinessException(ResultCode.PARAM_ERROR, "无效的执行结果: " + result);
         }
     }
 
@@ -359,6 +374,14 @@ public class TestCaseServiceImpl implements ITestCaseService {
         log.info("Copying test case: {} with new title: {}", testCaseId, newTitle);
 
         TestCase original = getTestCaseById(testCaseId);
+
+        // SP-2 S7: 源用例查看权限 + 目标项目创建权限(目标项目=源项目),覆盖批量复制
+        if (!hasTestCaseViewPermission(testCaseId, userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权查看此测试用例");
+        }
+        if (!hasProjectTestCaseCreatePermission(original.getProjectId(), userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权在此项目创建测试用例");
+        }
 
         TestCase copy = new TestCase();
         copy.setProjectId(original.getProjectId());
@@ -658,5 +681,187 @@ public class TestCaseServiceImpl implements ITestCaseService {
     @Override
     public ITestCaseService.TestCaseImportResult importTestCases(Long projectId, String fileUrl, Long userId) {
         return importExportHelper.importTestCases(projectId, fileUrl, userId);
+    }
+
+    // ==================== 相似测试用例推荐 (Track A 启发式) ====================
+
+    private static final Set<String> STOP_WORDS = Set.of(
+            "the", "a", "an", "of", "in", "to", "for", "and", "or",
+            "is", "are", "was", "were", "be", "been", "being", "have", "has", "had",
+            "do", "does", "did", "will", "would", "shall", "should", "may", "might",
+            "can", "could", "on", "at", "by", "with", "from", "as", "into", "through",
+            "的", "了", "在", "是", "我", "有", "和", "就", "不", "人", "都", "一",
+            "一个", "上", "也", "很", "到", "说", "要", "去", "你", "会", "着",
+            "没有", "看", "好", "自己", "这", "那"
+    );
+
+    @Override
+    public List<ITestCaseService.SimilarTestCase> findSimilarTestCases(Long testCaseId, int limit) {
+        log.info("Finding similar test cases for testCaseId={}, limit={}", testCaseId, limit);
+
+        TestCase source = testCaseMapper.selectById(testCaseId);
+        if (source == null || Boolean.TRUE.equals(source.getDeleted())) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "测试用例不存在");
+        }
+
+        // 加载同项目下的候选用例（不含自身、不含已删除）
+        List<TestCase> candidates = testCaseMapper.selectList(
+                new LambdaQueryWrapper<TestCase>()
+                        .eq(TestCase::getProjectId, source.getProjectId())
+                        .eq(TestCase::getDeleted, false)
+                        .ne(TestCase::getId, testCaseId));
+
+        Set<String> sourceTags = parseTags(source.getTags());
+        Set<String> sourceTitleTokens = tokenize(source.getTitle());
+        Set<String> sourceStepTokens = tokenize(source.getSteps());
+
+        List<ITestCaseService.SimilarTestCase> results = new ArrayList<>();
+
+        for (TestCase candidate : candidates) {
+            List<String> signals = new ArrayList<>();
+            double score = computeSimilarityScore(source, candidate, sourceTags,
+                    sourceTitleTokens, sourceStepTokens, signals);
+
+            if (score > 0.05) {
+                ITestCaseService.SimilarTestCase similar = new ITestCaseService.SimilarTestCase();
+                similar.setId(candidate.getId());
+                similar.setTitle(candidate.getTitle());
+                similar.setType(candidate.getType());
+                similar.setStatus(candidate.getStatus());
+                similar.setPriority(candidate.getPriority());
+                similar.setModule(candidate.getModule());
+                similar.setTags(candidate.getTags());
+                similar.setSimilarityScore(Math.round(score * 100.0) / 100.0);
+                similar.setMatchedSignals(signals);
+                results.add(similar);
+            }
+        }
+
+        results.sort((a, b) -> Double.compare(
+                b.getSimilarityScore() != null ? b.getSimilarityScore() : 0,
+                a.getSimilarityScore() != null ? a.getSimilarityScore() : 0));
+
+        if (results.size() > limit) {
+            results = results.subList(0, limit);
+        }
+
+        log.info("Found {} similar test cases for testCaseId={}", results.size(), testCaseId);
+        return results;
+    }
+
+    /**
+     * 计算源用例与候选用例的综合相似度分数
+     * <p>
+     * 加权维度（总分上限 1.0）：
+     * - 标签 Jaccard 相似度: 权重 0.35（强信号，语义分类）
+     * - 标题关键词重叠: 权重 0.25（主题相关性）
+     * - 步骤关键词重叠: 权重 0.20（测试场景相似）
+     * - 同模块加分: 权重 0.10
+     * - 同类型加分: 权重 0.10
+     * </p>
+     */
+    private double computeSimilarityScore(TestCase source, TestCase candidate,
+                                          Set<String> sourceTags,
+                                          Set<String> sourceTitleTokens,
+                                          Set<String> sourceStepTokens,
+                                          List<String> signals) {
+        double score = 0.0;
+
+        // 1. 标签 Jaccard 相似度
+        Set<String> candidateTags = parseTags(candidate.getTags());
+        if (!sourceTags.isEmpty() && !candidateTags.isEmpty()) {
+            double tagJaccard = jaccardSimilarity(sourceTags, candidateTags);
+            if (tagJaccard > 0) {
+                score += 0.35 * tagJaccard;
+                Set<String> common = new HashSet<>(sourceTags);
+                common.retainAll(candidateTags);
+                for (String tag : common) {
+                    signals.add("shared_tag:" + tag);
+                }
+            }
+        }
+
+        // 2. 标题关键词重叠
+        Set<String> candidateTitleTokens = tokenize(candidate.getTitle());
+        if (!sourceTitleTokens.isEmpty() && !candidateTitleTokens.isEmpty()) {
+            double titleOverlap = jaccardSimilarity(sourceTitleTokens, candidateTitleTokens);
+            if (titleOverlap > 0) {
+                score += 0.25 * titleOverlap;
+                Set<String> common = new HashSet<>(sourceTitleTokens);
+                common.retainAll(candidateTitleTokens);
+                for (String token : common) {
+                    signals.add("title_keyword:" + token);
+                }
+            }
+        }
+
+        // 3. 步骤关键词重叠
+        Set<String> candidateStepTokens = tokenize(candidate.getSteps());
+        if (!sourceStepTokens.isEmpty() && !candidateStepTokens.isEmpty()) {
+            double stepOverlap = jaccardSimilarity(sourceStepTokens, candidateStepTokens);
+            if (stepOverlap > 0) {
+                score += 0.20 * stepOverlap;
+                Set<String> common = new HashSet<>(sourceStepTokens);
+                common.retainAll(candidateStepTokens);
+                for (String token : common) {
+                    signals.add("step_keyword:" + token);
+                }
+            }
+        }
+
+        // 4. 同模块加分
+        if (source.getModule() != null && source.getModule().equals(candidate.getModule())) {
+            score += 0.10;
+            signals.add("same_module:" + source.getModule());
+        }
+
+        // 5. 同类型加分
+        if (source.getType() != null && source.getType().equals(candidate.getType())) {
+            score += 0.10;
+            signals.add("same_type:" + source.getType());
+        }
+
+        return Math.min(Math.round(score * 100.0) / 100.0, 1.0);
+    }
+
+    /**
+     * 解析标签字符串（逗号分隔，支持中英文逗号）
+     */
+    private Set<String> parseTags(String tags) {
+        if (tags == null || tags.isBlank()) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(tags.split("[,，]"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * 文本分词（按空白和标点切分，过滤停用词和过短词）
+     */
+    private Set<String> tokenize(String text) {
+        if (text == null || text.isBlank()) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(text.toLowerCase().split("[\\s\\p{Punct}]+"))
+                .filter(s -> s.length() >= 2)
+                .filter(s -> !STOP_WORDS.contains(s))
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Jaccard 相似度：|A ∩ B| / |A ∪ B|
+     */
+    private double jaccardSimilarity(Set<String> a, Set<String> b) {
+        if (a.isEmpty() || b.isEmpty()) {
+            return 0.0;
+        }
+        Set<String> intersection = new HashSet<>(a);
+        intersection.retainAll(b);
+        Set<String> union = new HashSet<>(a);
+        union.addAll(b);
+        return (double) intersection.size() / union.size();
     }
 }

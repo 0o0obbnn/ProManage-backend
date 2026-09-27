@@ -7,7 +7,7 @@ spring:
       - com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://db.xtzvxjvhvfmaghrznqli.supabase.co:5432/postgres?sslmode=require}
+    url: ${DB_URL}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -56,7 +56,7 @@ mybatis-plus:
   type-aliases-package: com.promanage.service.entity
 
 jwt:
-  secret: ${JWT_SECRET:VGVjaG5pY2FsU2VjcmV0S2V5UGxlYXNlQ2hhbmdlTWV0b09uZVBsZWFzZUxvbmdlclNlY3JldEtleUZvckRldk9ubHk=}
+  secret: ${JWT_SECRET:promanage-test-jwt-secret-not-for-production-use-replace-in-ci-via-jwt-secret-env-var-0123456789abcdef}
   expiration: 3600000
   refresh-expiration: 86400000
   issuer: ProManage

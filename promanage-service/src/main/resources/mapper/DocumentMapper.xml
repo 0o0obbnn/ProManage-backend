@@ -6,7 +6,7 @@
     <select id="searchDocuments" resultType="com.promanage.service.dto.SearchResultDTO">
         SELECT d.id, d.title, d.content, d.project_id as projectId, d.creator_id as creatorId,
                d.created_at as createTime, d.updated_at as updateTime,
-               u.username as creatorName, p.name as projectName 
+               u.username as creatorName, p.name as projectName
         FROM tb_document d
         LEFT JOIN tb_user u ON d.creator_id = u.id
         LEFT JOIN tb_project p ON d.project_id = p.id
@@ -17,6 +17,7 @@
         <if test="projectId != null">
             AND d.project_id = #{projectId}
         </if>
+        AND p.organization_id = #{organizationId}
         ORDER BY d.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
@@ -24,6 +25,7 @@
     <!-- 统计搜索文档数量 -->
     <select id="countSearchDocuments" resultType="java.lang.Long">
         SELECT COUNT(*) FROM tb_document d
+        LEFT JOIN tb_project p ON d.project_id = p.id
         WHERE d.deleted = false
         <if test="keyword != null and keyword != ''">
             AND (d.title LIKE CONCAT('%', #{keyword}, '%') OR d.content LIKE CONCAT('%', #{keyword}, '%'))
@@ -31,13 +33,16 @@
         <if test="projectId != null">
             AND d.project_id = #{projectId}
         </if>
+        AND p.organization_id = #{organizationId}
     </select>
 
     <!-- 根据关键词获取不重复的文档标题（用于搜索建议） -->
     <select id="getDistinctTitlesByKeyword" resultType="string">
-        SELECT DISTINCT title FROM tb_document
-        WHERE deleted = false AND title LIKE CONCAT('%', #{keyword}, '%')
-        ORDER BY created_at DESC
+        SELECT DISTINCT d.title FROM tb_document d
+        LEFT JOIN tb_project p ON d.project_id = p.id
+        WHERE d.deleted = false AND d.title LIKE CONCAT('%', #{keyword}, '%')
+              AND p.organization_id = #{organizationId}
+        ORDER BY d.created_at DESC
         LIMIT 10
     </select>
 

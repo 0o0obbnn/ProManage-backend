@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Task;
@@ -22,7 +23,7 @@ public class TaskBatchHelper {
     private final TaskMapper taskMapper;
     private final UserMapper userMapper;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchUpdateTasks(List<Long> taskIds, Integer status, Integer priority,
                                Long assigneeId, String tags, Long userId,
                                ITaskService taskService) {
@@ -30,7 +31,7 @@ public class TaskBatchHelper {
                 taskIds, status, priority, assigneeId, tags, userId);
 
         if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "任务ID列表不能为空");
         }
 
         if (assigneeId != null) {
@@ -90,12 +91,12 @@ public class TaskBatchHelper {
         return successCount;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchDeleteTasks(List<Long> taskIds, Long userId, ITaskService taskService) {
         log.info("批量删除任务, taskIds={}, userId={}", taskIds, userId);
 
         if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "任务ID列表不能为空");
         }
 
         int successCount = 0;
@@ -129,17 +130,17 @@ public class TaskBatchHelper {
         return successCount;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int batchAssignTasks(List<Long> taskIds, Long assigneeId, Long userId,
                                 ITaskService taskService) {
         log.info("批量分配任务, taskIds={}, assigneeId={}, userId={}", taskIds, assigneeId, userId);
 
         if (taskIds == null || taskIds.isEmpty()) {
-            throw new BusinessException("任务ID列表不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "任务ID列表不能为空");
         }
 
         if (assigneeId == null) {
-            throw new BusinessException("指派人ID不能为空");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "指派人ID不能为空");
         }
 
         validateUserExists(assigneeId);
@@ -169,14 +170,14 @@ public class TaskBatchHelper {
     private void validateUserExists(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null || user.getDeleted()) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
     }
 
     private void validateStatusTransition(Integer oldStatus, Integer newStatus) {
         if (oldStatus.equals(newStatus)) return;
         if (oldStatus == 3 || oldStatus == 4) {
-            throw new BusinessException("已完成或已取消的任务不能再改变状态");
+            throw new BusinessException(ResultCode.INVALID_STATUS, "已完成或已取消的任务不能再改变状态");
         }
     }
 }

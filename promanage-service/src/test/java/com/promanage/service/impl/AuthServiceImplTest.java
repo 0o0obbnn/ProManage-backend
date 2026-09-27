@@ -5,6 +5,8 @@ import com.promanage.common.exception.BusinessException;
 import com.promanage.common.entity.User;
 import com.promanage.service.IEmailService;
 import com.promanage.service.IUserService;
+import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.infrastructure.security.TokenBlacklistService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +51,12 @@ class AuthServiceImplTest {
     @Mock
     private ValueOperations<String, String> valueOperations;
 
+    @Mock
+    private JwtTokenProvider jwtTokenProvider;
+
+    @Mock
+    private TokenBlacklistService tokenBlacklistService;
+
     private AuthServiceImpl authService;
 
     private User testUser;
@@ -57,7 +65,7 @@ class AuthServiceImplTest {
     void setUp() throws Exception {
         // AuthServiceImpl has constructor injection for userService, passwordEncoder, emailService
         // and @Autowired(required=false) for redisTemplate (field injection)
-        authService = new AuthServiceImpl(userService, passwordEncoder, emailService);
+        authService = new AuthServiceImpl(userService, passwordEncoder, emailService, jwtTokenProvider, tokenBlacklistService);
 
         // Inject redisTemplate mock via reflection since it's @Autowired(required=false) field injection
         Field redisTemplateField = AuthServiceImpl.class.getDeclaredField("redisTemplate");
@@ -194,7 +202,7 @@ class AuthServiceImplTest {
     @DisplayName("resetPassword should fail gracefully when Redis is unavailable and code cannot be verified")
     void shouldFailWhenRedisUnavailable_forPasswordReset() throws Exception {
         // given - authService constructed without redisTemplate (it is @Autowired(required=false))
-        AuthServiceImpl authServiceNoRedis = new AuthServiceImpl(userService, passwordEncoder, emailService);
+        AuthServiceImpl authServiceNoRedis = new AuthServiceImpl(userService, passwordEncoder, emailService, jwtTokenProvider, tokenBlacklistService);
         // redisTemplate is null inside, so isRedisAvailable() returns false
 
         String email = "forgot@example.com";
@@ -235,7 +243,7 @@ class AuthServiceImplTest {
         }
 
         // verify lock key was set on the 5th attempt
-        verify(valueOperations).set(eq(lockKey), eq("1"), eq(30L), eq(java.util.concurrent.TimeUnit.MINUTES));
+        verify(valueOperations).set(eq(lockKey), any(), eq(30L), eq(java.util.concurrent.TimeUnit.MINUTES));  // SP-4 S13: 锁值改为 UUID
 
         // 6th attempt: lock key now exists → blocked BEFORE password is checked.
         // hasKey returns true, so authenticate() throws immediately.
@@ -272,7 +280,7 @@ class AuthServiceImplTest {
     @DisplayName("B1: authentication proceeds normally when Redis is unavailable (graceful degradation)")
     void shouldDegradeWhenRedisUnavailable() throws Exception {
         // authService WITHOUT redisTemplate injected → isRedisAvailable() returns false
-        AuthServiceImpl authServiceNoRedis = new AuthServiceImpl(userService, passwordEncoder, emailService);
+        AuthServiceImpl authServiceNoRedis = new AuthServiceImpl(userService, passwordEncoder, emailService, jwtTokenProvider, tokenBlacklistService);
 
         String email = "noredis@example.com";
         String password = "CorrectPwd123";

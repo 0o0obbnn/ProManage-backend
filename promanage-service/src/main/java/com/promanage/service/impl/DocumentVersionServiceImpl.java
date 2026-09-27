@@ -36,6 +36,8 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     private IPermissionService permissionService;
 
     @Override
+    // SP-2(NEW-2) 核实: #documentId 为主键全局唯一(每条版本归属唯一文档/租户),
+    // 本类 @Cacheable 的 key 不跨租户污染,无需加 organizationId。
     @Cacheable(value = "documentVersions", key = "#documentId")
     public List<DocumentVersion> listVersions(Long documentId, Long userId) {
         log.info("查询文档版本列表, documentId={}, userId={}", documentId, userId);

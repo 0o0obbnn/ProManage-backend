@@ -1,6 +1,10 @@
 package com.promanage.api.controller;
 
+import com.promanage.api.dto.request.BatchIdRequest;
 import com.promanage.api.dto.request.CreateDocumentFolderRequest;
+import com.promanage.api.dto.request.CreateDocumentVersionRequest;
+import com.promanage.api.dto.request.MoveDocumentRequest;
+import com.promanage.api.dto.request.UpdateDocumentTagsRequest;
 import com.promanage.api.dto.request.UpdateDocumentFolderRequest;
 import com.promanage.api.dto.response.DocumentDetailResponse;
 import com.promanage.api.dto.response.DocumentFolderResponse;
@@ -105,9 +109,9 @@ public class DocumentActionController {
     @PostMapping("/documents/batch-delete")
     @Operation(summary = "批量删除文档（兼容路径）")
     @PreAuthorize("hasAuthority('document:delete')")
-    public Result<Map<String, Object>> batchDeleteDocuments(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> batchDeleteDocuments(@RequestBody(required = false) BatchIdRequest request) {
         Long currentUserId = currentUserId();
-        List<Long> ids = readIdList(payload, "ids");
+        List<Long> ids = request != null && request.getIds() != null ? request.getIds() : List.of();
         // 逐文档权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
             for (Long docId : ids) {
@@ -124,8 +128,8 @@ public class DocumentActionController {
     @Operation(summary = "更新文档标签（兼容路径）")
     @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> updateDocumentTags(@PathVariable Long documentId,
-                                                          @RequestBody(required = false) Map<String, Object> payload) {
-        List<String> tags = readStringList(payload, "tags");
+                                                          @RequestBody(required = false) UpdateDocumentTagsRequest payload) {
+        List<String> tags = payload != null && payload.getTags() != null ? payload.getTags() : List.of();
         UpdateDocumentRequest request = new UpdateDocumentRequest();
         request.setTags(tags);
         request.setChangelog("update tags");
@@ -137,10 +141,10 @@ public class DocumentActionController {
     @Operation(summary = "创建文档版本（兼容路径）")
     @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> createDocumentVersion(@PathVariable Long documentId,
-                                                             @RequestBody(required = false) Map<String, Object> payload) {
+                                                             @RequestBody(required = false) CreateDocumentVersionRequest payload) {
         Long currentUserId = currentUserId();
-        String changeLog = payload == null ? "manual version checkpoint"
-                : String.valueOf(payload.getOrDefault("changeLog", "manual version checkpoint"));
+        String changeLog = payload == null || payload.getChangeLog() == null ? "manual version checkpoint"
+                : payload.getChangeLog();
         String version = documentVersionService.autoCreateVersion(documentId, changeLog, currentUserId);
         return Result.success(Map.of("documentId", documentId, "version", version));
     }
@@ -161,12 +165,10 @@ public class DocumentActionController {
     @Operation(summary = "移动文档（兼容路径）")
     @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> moveDocument(@PathVariable Long documentId,
-                                                    @RequestBody(required = false) Map<String, Object> payload) {
+                                                    @RequestBody(required = false) MoveDocumentRequest payload) {
         Long currentUserId = currentUserId();
-        Long folderId = firstNonNullLong(
-                readLong(payload, "targetFolderId"),
-                readLong(payload, "folderId")
-        );
+        Long folderId = payload == null ? null
+                : (payload.getTargetFolderId() != null ? payload.getTargetFolderId() : payload.getFolderId());
         if (folderId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "targetFolderId/folderId 不能为空");
         }
@@ -193,6 +195,7 @@ public class DocumentActionController {
     @PreAuthorize("hasAuthority('document:update') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> shareDocument(@PathVariable Long documentId,
                                                      @RequestBody(required = false) Map<String, Object> payload) {
+        // 动态载荷保留 Map：分享配置字段未固定，整体透传回响应，不做字段级校验
         Map<String, Object> share = payload == null ? Map.of() : payload;
         return Result.success(Map.of("success", true, "documentId", documentId, "share", share));
     }

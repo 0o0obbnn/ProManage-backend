@@ -79,7 +79,7 @@ class UnauthorizedAccess401Test {
                         .param("pageSize", "20"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").exists());
+                .andExpect(jsonPath("$.title").exists());  // RFC 9457 ProblemDetail 用 title(非 message)
     }
 
     @Test

@@ -62,7 +62,7 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void generateAndSave(Long documentId, String content, String contentType) {
         if (content == null || content.isBlank()) {
             log.debug("文档内容为空，跳过锚点生成, documentId={}", documentId);

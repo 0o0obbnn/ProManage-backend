@@ -32,8 +32,13 @@
     <rule ref="category/java/design.xml">
         <!-- Exclude rules that are too strict -->
         <exclude name="LawOfDemeter"/>
-        <exclude name="AvoidCatchingGenericException"/>
         <exclude name="SignatureDeclareThrowsException"/>
+        <!-- SP-6 B-P1-12: 这 5 个在下面单条引用并配 properties,在此 exclude 避免重复引用;AvoidCatchingGenericException 恢复(渐进 failOnViolation=false) -->
+        <exclude name="NcssCount"/>
+        <exclude name="CyclomaticComplexity"/>
+        <exclude name="TooManyFields"/>
+        <exclude name="TooManyMethods"/>
+        <exclude name="ExcessiveParameterList"/>
     </rule>
 
     <!-- Error Prone -->

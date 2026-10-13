@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_ROOT="$(cd "${BACKEND_ROOT}/.." && pwd)"
 BACKEND_ENV_FILE="${BACKEND_ROOT}/.env"
-FRONTEND_ENV_FILE="${PROJECT_ROOT}/promanage-frontend/.env.development"
+FRONTEND_ENV_FILE="${PROJECT_ROOT}/promanage-frontend-react/.env.development"
 
 echo "== ProManage Integration Preflight =="
 echo "PWD: $(pwd)"

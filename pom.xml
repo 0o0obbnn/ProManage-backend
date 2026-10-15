@@ -470,6 +470,12 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
+                    <configuration>
+                        <!-- H1 门禁修复：跨模块执行 `mvnw test -Dtest=X` 时，无匹配测试的模块
+                             不再以 "No tests matching pattern" 失败（默认 failIfNoSpecifiedTests=true），
+                             否则 reactor 在第一个无匹配模块即中断；不带 -Dtest 的全量测试行为不变。 -->
+                        <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>

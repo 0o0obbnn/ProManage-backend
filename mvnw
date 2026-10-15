@@ -43,10 +43,21 @@ if [ -n "$JAVA_HOME" ]; then
     exit 1
   fi
 else
-  JAVACMD="java"
-  if ! command -v java >/dev/null 2>&1; then
-    echo "ERROR: JAVA_HOME is not set and no 'java' command found in PATH." >&2
-    exit 1
+  # H1 门禁修复：非交互 shell（无 profile 注入的 JAVA_HOME）下 PATH 中的
+  # /usr/bin/java 是 macOS stub，会以 "Unable to locate a Java Runtime" 失败。
+  # 按常见安装位置回退探测：macOS 系统注册 JDK -> sdkman。
+  if [ -x /usr/libexec/java_home ] && /usr/libexec/java_home >/dev/null 2>&1; then
+    JAVA_HOME=$(/usr/libexec/java_home)
+    JAVACMD="$JAVA_HOME/bin/java"
+  elif [ -x "$HOME/.sdkman/candidates/java/current/bin/java" ]; then
+    JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+    JAVACMD="$JAVA_HOME/bin/java"
+  else
+    JAVACMD="java"
+    if ! command -v java >/dev/null 2>&1; then
+      echo "ERROR: JAVA_HOME is not set and no 'java' command found in PATH." >&2
+      exit 1
+    fi
   fi
 fi
 

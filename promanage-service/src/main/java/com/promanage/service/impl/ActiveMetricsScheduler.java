@@ -2,6 +2,7 @@ package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.entity.Organization;
+import com.promanage.infrastructure.tenant.TenantContext;
 import com.promanage.service.entity.UsageSnapshot;
 import com.promanage.service.mapper.OrganizationMapper;
 import com.promanage.service.mapper.UsageSnapshotMapper;
@@ -66,16 +67,24 @@ public class ActiveMetricsScheduler {
                 continue;
             }
 
-            int activeUsers = userEventMapper.countActiveUsers(since, orgId);
-            int activeTeams = userEventMapper.countActiveTeams(since, orgId);
+            // #3 修复: @Scheduled 线程无 TenantContext，会让 TenantLineInnerInterceptor 把
+            // tb_user_event / tb_usage_snapshot 的 SQL 改写成 organization_id = 0（WAU/WAT 恒 0、快照重复插入）。
+            // 逐组织补齐租户上下文，finally 清理防止 ThreadLocal 泄漏到线程池。
+            TenantContext.setTenantId(orgId);
+            try {
+                int activeUsers = userEventMapper.countActiveUsers(since, orgId);
+                int activeTeams = userEventMapper.countActiveTeams(since, orgId);
 
-            Map<String, Integer> orgMetrics = new ConcurrentHashMap<>();
-            orgMetrics.put("weeklyActiveUsers", activeUsers);
-            orgMetrics.put("weeklyActiveTeams", activeTeams);
+                Map<String, Integer> orgMetrics = new ConcurrentHashMap<>();
+                orgMetrics.put("weeklyActiveUsers", activeUsers);
+                orgMetrics.put("weeklyActiveTeams", activeTeams);
 
-            metricsCache.put(orgId, orgMetrics);
-            upsertUsageSnapshot(orgId, snapshotDate, activeUsers);
-            log.info("周活跃度指标聚合完毕: orgId={}, WAU={}, WAT={}", orgId, activeUsers, activeTeams);
+                metricsCache.put(orgId, orgMetrics);
+                upsertUsageSnapshot(orgId, snapshotDate, activeUsers);
+                log.info("周活跃度指标聚合完毕: orgId={}, WAU={}, WAT={}", orgId, activeUsers, activeTeams);
+            } finally {
+                TenantContext.clear();
+            }
         }
     }
 

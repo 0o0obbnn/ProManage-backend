@@ -21,6 +21,7 @@ import com.promanage.service.IPasswordService;
 import com.promanage.service.IUserService;
 import com.promanage.service.IPermissionService;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.infrastructure.security.TokenBlacklistService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -61,6 +62,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     private final IPasswordService passwordService;
     private final IPermissionService permissionService;
     private final ILicenseService licenseService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -426,6 +428,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         // 清除缓存以防缓存不一致
         evictUserCache(user.getId(), user.getUsername(), user.getEmail());
 
+        // #7 修复: 改密成功后吊销该用户既有活跃会话（旧 JWT 立即失效，防止存活至自然过期）
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+
         log.info("修改密码成功, userId={}", id);
     }
 
@@ -464,6 +469,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         // 清除缓存以防缓存不一致
         evictUserCache(user.getId(), user.getUsername(), user.getEmail());
 
+        // #7 修复: 管理员重置密码后吊销目标用户既有活跃会话
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+
         log.info("重置密码成功, userId={}", id);
     }
 
@@ -483,6 +491,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         user.setPassword(passwordEncoder.encode(plain));
         userMapper.updateById(user);
         evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+        // #7 修复: 随机密码重置后吊销目标用户既有活跃会话
+        tokenBlacklistService.invalidateActiveSession(user.getId());
         log.info("随机密码重置成功, userId={}", id);
         return plain;
     }
@@ -529,6 +539,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
         // 清除缓存以防缓存不一致
         evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
+        // #7 修复: 验证码重置密码后吊销该用户既有活跃会话（防止持有旧 token 的攻击者继续操作）
+        tokenBlacklistService.invalidateActiveSession(user.getId());
 
         log.info("通过验证码重置密码成功, userId={}", id);
     }

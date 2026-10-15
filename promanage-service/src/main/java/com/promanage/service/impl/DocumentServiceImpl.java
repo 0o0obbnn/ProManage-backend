@@ -47,6 +47,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -708,10 +709,19 @@ public class DocumentServiceImpl implements IDocumentService {
         }
         // Local disk storage fallback
         try {
-            String filename = System.currentTimeMillis() + "-" + file.getOriginalFilename();
+            // #2 防御纵深: 原始文件名客户端可控（Servlet 容器不保证剥离路径分隔符）——
+            // 存储主名改用 UUID，仅保留白名单化的扩展名，并做 normalize + startsWith 目录边界校验（与读端防护对齐）
+            String filename = System.currentTimeMillis() + "-"
+                    + UUID.randomUUID().toString().replace("-", "")
+                    + extractSafeExtension(file.getOriginalFilename());
             Path uploadPath = Paths.get(localUploadDir);
             Files.createDirectories(uploadPath);
-            Path targetPath = uploadPath.resolve(filename);
+            Path targetPath = uploadPath.resolve(filename).normalize();
+            Path uploadRoot = uploadPath.normalize().toAbsolutePath();
+            if (!targetPath.toAbsolutePath().startsWith(uploadRoot)) {
+                log.warn("上传文件名路径越界已拒绝, originalName={}", file.getOriginalFilename());
+                throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "非法的文件名");
+            }
             Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
             log.info("文件保存到本地磁盘: {}", targetPath.toAbsolutePath());
             return "/api/v1/documents/files/" + filename;
@@ -719,6 +729,24 @@ public class DocumentServiceImpl implements IDocumentService {
             log.error("文件保存到本地磁盘失败: {}", e.getMessage(), e);
             throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "文件保存失败: " + e.getMessage());
         }
+    }
+
+    /**
+     * #2: 从原始文件名提取白名单化的扩展名（含"."），剥离一切路径成分。
+     * 仅用于保留下载时 Content-Type 推断；文件主名已改用 UUID，用户输入不再参与存储路径。
+     */
+    private String extractSafeExtension(String originalFilename) {
+        if (originalFilename == null || originalFilename.isBlank()) {
+            return "";
+        }
+        String fileName = Paths.get(originalFilename).getFileName().toString();
+        int dotIndex = fileName.lastIndexOf('.');
+        // 无扩展名或以点开头（隐藏文件形态）一律视为无扩展名
+        if (dotIndex <= 0) {
+            return "";
+        }
+        String ext = fileName.substring(dotIndex);
+        return ext.matches("\\.[A-Za-z0-9]{1,10}") ? ext : "";
     }
 
     /**

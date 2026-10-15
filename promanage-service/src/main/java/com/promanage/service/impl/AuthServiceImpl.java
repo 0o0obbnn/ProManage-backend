@@ -319,20 +319,27 @@ public class AuthServiceImpl implements IAuthService {
         log.info("发送密码重置验证码, email={}", email);
 
         // 验证邮箱是否存在
+        // #5 修复: 账号枚举防护 —— 未注册邮箱不再回显差异化的 NOT_FOUND，静默返回即可，
+        // Controller 对外统一返回"验证码已发送到您的邮箱"，注册状态差异只留在日志
         User user = userService.getByEmail(email);
         if (user == null || user.getDeleted()) {
-            log.warn("邮箱未注册, email={}", email);
-            throw new BusinessException(ResultCode.NOT_FOUND, "该邮箱未注册");
+            log.warn("邮箱未注册，静默忽略发送请求, email={}", email);
+            return;
+        }
+
+        // #6 修复: Redis 不可用时验证码无任何存储（本类不存在内存存储），若照常发邮件，
+        // 用户会收到验证码却永远无法通过校验（静默黑洞）——改为 fail-fast 拒绝发送
+        if (!isRedisAvailable()) {
+            log.error("Redis 不可用，密码重置验证码无法存储，拒绝发送, email={}", email);
+            throw new BusinessException(ResultCode.SERVICE_UNAVAILABLE, "服务暂时不可用，请稍后重试");
         }
 
         // H1: 同一邮箱发送频率限制 —— 60 秒内只允许发送一次，防止验证码重复请求与邮件轰炸
-        if (isRedisAvailable()) {
-            Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
-                    RESET_CODE_SEND_PREFIX + email, "1", RESET_CODE_SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
-            if (!Boolean.TRUE.equals(acquired)) {
-                log.warn("验证码发送过于频繁, email={}", email);
-                throw new BusinessException(ResultCode.TOO_MANY_REQUESTS, "发送过于频繁，请稍后再试");
-            }
+        Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
+                RESET_CODE_SEND_PREFIX + email, "1", RESET_CODE_SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
+        if (!Boolean.TRUE.equals(acquired)) {
+            log.warn("验证码发送过于频繁, email={}", email);
+            throw new BusinessException(ResultCode.TOO_MANY_REQUESTS, "发送过于频繁，请稍后再试");
         }
 
         // 生成6位数字验证码
@@ -340,13 +347,9 @@ public class AuthServiceImpl implements IAuthService {
 
         // 存入Redis，有效期5分钟
         String key = RESET_CODE_PREFIX + email;
-        if (isRedisAvailable()) {
-            redisTemplate.opsForValue().set(key, code, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
-            // 新验证码生效，重置同一邮箱上一轮的失败计数（重新开始防爆破窗口）
-            redisTemplate.delete(RESET_CODE_FAIL_PREFIX + email);
-        } else {
-            log.warn("Redis 不可用，密码重置验证码仅在内存中有效");
-        }
+        redisTemplate.opsForValue().set(key, code, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+        // 新验证码生效，重置同一邮箱上一轮的失败计数（重新开始防爆破窗口）
+        redisTemplate.delete(RESET_CODE_FAIL_PREFIX + email);
 
         // 发送邮件
         try {

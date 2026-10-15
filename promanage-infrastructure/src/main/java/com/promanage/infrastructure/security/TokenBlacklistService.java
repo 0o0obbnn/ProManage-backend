@@ -116,6 +116,32 @@ public class TokenBlacklistService {
     }
 
     /**
+     * #7 修复: 改密/重置密码后吊销用户当前活跃会话。
+     * <p>
+     * 读取 session:active:{userId} 中登记的 token 加入黑名单并移除登记，
+     * 使该用户已签发的 JWT 立即失效（旧 token 不再存活至自然过期）。
+     * 尽力而为：Redis 异常时仅记录日志，不阻断改密主流程。
+     *
+     * @param userId 用户ID
+     */
+    public void invalidateActiveSession(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        try {
+            String sessionKey = ACTIVE_SESSION_PREFIX + userId;
+            String activeToken = redisTemplate.opsForValue().get(sessionKey);
+            if (activeToken != null && !activeToken.isBlank()) {
+                blacklistToken(activeToken);
+            }
+            redisTemplate.delete(sessionKey);
+            log.info("用户 {} 活跃会话已吊销（密码已变更）", userId);
+        } catch (Exception e) {
+            log.error("吊销活跃会话失败, userId={}", userId, e);
+        }
+    }
+
+    /**
      * Check if a token is blacklisted
      *
      * @param token JWT token to check
@@ -275,13 +301,14 @@ public class TokenBlacklistService {
 
     /**
      * H4 修复: 用 SCAN 替代 KEYS，避免阻塞 Redis。
+     * #8 修复: 连接纳入 try-with-resources —— 原实现只关闭 cursor，池化模式下每次调用泄漏一个连接。
      */
     private java.util.Set<String> scanKeys(String pattern) {
         java.util.Set<String> keys = new java.util.HashSet<>();
-        try (org.springframework.data.redis.core.Cursor<byte[]> cursor = redisTemplate.getConnectionFactory()
-                .getConnection().scan(
-                    org.springframework.data.redis.core.ScanOptions.scanOptions()
-                        .match(pattern).count(500).build())) {
+        try (org.springframework.data.redis.connection.RedisConnection connection = redisTemplate.getConnectionFactory().getConnection();
+             org.springframework.data.redis.core.Cursor<byte[]> cursor = connection.scan(
+                     org.springframework.data.redis.core.ScanOptions.scanOptions()
+                             .match(pattern).count(500).build())) {
             while (cursor.hasNext()) {
                 keys.add(new String(cursor.next()));
             }

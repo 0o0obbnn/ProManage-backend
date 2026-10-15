@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.util.StringUtils;
 
 /**
  * MinIO configuration.
@@ -23,6 +24,12 @@ public class MinioConfig {
     public MinioClient minioClient(MinioProperties properties) {
         log.info("Configuring MinIO client, endpoint={}, bucket={}",
                 properties.getEndpoint(), properties.getBucket());
+
+        // #12 修复: 凭据默认值已移除，enabled=true 时未显式配置则 fail-fast（启动期 JWT 强度校验同款风格）
+        if (!StringUtils.hasText(properties.getAccessKey()) || !StringUtils.hasText(properties.getSecretKey())) {
+            throw new IllegalStateException(
+                    "minio.enabled=true 时必须显式配置 minio.access-key 与 minio.secret-key（默认凭据已移除）");
+        }
 
         return MinioClient.builder()
                 .endpoint(properties.getEndpoint())

@@ -146,18 +146,18 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
             // 1. 尝试从 Sec-WebSocket-Protocol 获取 token (推荐方式)
             List<String> protocols = session.getHandshakeHeaders().get("Sec-WebSocket-Protocol");
             if (protocols != null && !protocols.isEmpty()) {
-                // 协议格式通常是: promanage-auth, <token>
-                // 我们在前端发送的是: ['promanage-auth', token]
-                // 浏览器可能会将其合并为逗号分隔的字符串
-                for (String protocolHeader : protocols) {
-                    String[] parts = protocolHeader.split(",");
-                    for (String part : parts) {
-                        String trimmedPart = part.trim();
-                        if (!trimmedPart.equals("promanage-auth") && authService.isTokenValid(trimmedPart)) {
-                            return authService.extractUserId(trimmedPart);
-                        }
+            // 协议格式通常是: promanage-auth, <token>
+            // 我们在前端发送的是: ['promanage-auth', token]
+            // 浏览器可能会将其合并为逗号分隔的字符串
+            for (String protocolHeader : protocols) {
+                String[] parts = protocolHeader.split(",");
+                for (String part : parts) {
+                    String trimmedPart = part.trim();
+                    if (!trimmedPart.equals("promanage-auth") && isValidActiveToken(trimmedPart)) {
+                        return authService.extractUserId(trimmedPart);
                     }
                 }
+            }
             }
 
             // 2. 备选方案: 从查询参数中获取 (旧方式，为了向后兼容)
@@ -167,7 +167,7 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
                 for (String param : params) {
                     if (param.startsWith("token=")) {
                         String token = param.substring(6);
-                        if (authService.isTokenValid(token)) {
+                        if (isValidActiveToken(token)) {
                             return authService.extractUserId(token);
                         }
                     }
@@ -177,5 +177,13 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
             log.error("从会话获取用户ID失败: {}", e.getMessage(), e);
         }
         return null;
+    }
+
+    /**
+     * #4 修复: WebSocket 握手认证与 HTTP 路径（JwtAuthenticationFilter）对齐——
+     * 除验签外还须检查黑名单，已登出/被挤退的 token 不允许建立连接接收通知流。
+     */
+    private boolean isValidActiveToken(String token) {
+        return authService.isTokenValid(token) && !authService.isTokenBlacklisted(token);
     }
 }

@@ -308,6 +308,37 @@ class DocumentServiceImplTest {
             Document result = documentService.upload(request, 99L);
             assertNotNull(result);
         }
+
+        @Test
+        void shouldSanitizeStoragePath_whenOriginalNameContainsPathTraversal() throws Exception {
+            // #2 回归: 原始文件名带路径遍历成分时，存储名必须剥离路径并落在上传目录内
+            DocumentUploadRequest request = new DocumentUploadRequest();
+            request.setProjectId(1L);
+            request.setTitle("穿越文件名");
+            request.setFile(new MockMultipartFile("file", "../../etc/passwd.pdf",
+                    "application/pdf", "content".getBytes()));
+
+            doNothing().when(documentPermissionService).validateProjectCreateAccess(1L, 99L);
+            when(documentMapper.insert(any(Document.class))).thenAnswer(invocation -> {
+                Document doc = invocation.getArgument(0);
+                doc.setId(1L);
+                return 1;
+            });
+
+            Document result = documentService.upload(request, 99L);
+            assertNotNull(result);
+
+            String fileUrl = result.getFileUrl();
+            assertNotNull(fileUrl);
+            assertFalse(fileUrl.contains(".."), "fileUrl 不应包含路径遍历成分: " + fileUrl);
+
+            String storedName = fileUrl.substring(fileUrl.lastIndexOf('/') + 1);
+            var uploadRoot = java.nio.file.Paths.get("./target/uploads").normalize().toAbsolutePath();
+            var stored = uploadRoot.resolve(storedName).normalize();
+            assertTrue(stored.toAbsolutePath().startsWith(uploadRoot),
+                    "文件必须落在上传目录内: " + stored);
+            assertTrue(stored.toFile().exists(), "存储文件应真实写入: " + stored);
+        }
     }
 
     @Test

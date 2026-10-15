@@ -73,6 +73,9 @@ class UserServiceImplTest {
     @Mock
     private com.promanage.service.IPermissionService permissionService;
 
+    @Mock
+    private com.promanage.infrastructure.security.TokenBlacklistService tokenBlacklistService;
+
     @InjectMocks
     private UserServiceImpl userService;
 

@@ -225,12 +225,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private boolean isPasswordResetEndpoint(String uri) {
         String path = StringUtils.trimTrailingCharacter(uri, '/');
-        return PATH_MATCHER.match("/**/auth/reset-password", path) || PATH_MATCHER.match("/**/auth/reset/password", path);
+        // H1: 修复路径失配 —— SecurityConfig 白名单中的真实端点为 /api/v1/auth/reset-password
+        return PATH_MATCHER.match("/api/v1/auth/reset-password", path);
     }
 
     private boolean isForgotPasswordEndpoint(String uri) {
         String path = StringUtils.trimTrailingCharacter(uri, '/');
-        return PATH_MATCHER.match("/**/auth/forgot-password", path) || PATH_MATCHER.match("/**/auth/forgot/password", path);
+        // H1: 修复路径失配 —— 真实端点为 /api/v1/auth/forgot-password/send-code 与
+        // /api/v1/auth/forgot-password/reset，旧模式 /**/auth/forgot-password 均无法命中
+        return PATH_MATCHER.match("/api/v1/auth/forgot-password/*", path);
     }
 
     @Override

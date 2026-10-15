@@ -63,6 +63,11 @@ public class AuthServiceImpl implements IAuthService {
     private static final String REGISTER_LOCK_PREFIX = "register_lock:";
     private static final int CODE_EXPIRATION_MINUTES = 5;
     private static final int REGISTER_LOCK_TIMEOUT_SECONDS = 10;
+    // H1: 验证码防爆破 —— 同一邮箱校验失败计数与发送频率限制
+    private static final String RESET_CODE_FAIL_PREFIX = "password_reset_fail:";
+    private static final String RESET_CODE_SEND_PREFIX = "password_reset_send:";
+    private static final int MAX_RESET_CODE_VERIFY_FAILURES = 5;
+    private static final int RESET_CODE_SEND_INTERVAL_SECONDS = 60;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private boolean isRedisAvailable() {
@@ -320,6 +325,16 @@ public class AuthServiceImpl implements IAuthService {
             throw new BusinessException(ResultCode.NOT_FOUND, "该邮箱未注册");
         }
 
+        // H1: 同一邮箱发送频率限制 —— 60 秒内只允许发送一次，防止验证码重复请求与邮件轰炸
+        if (isRedisAvailable()) {
+            Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
+                    RESET_CODE_SEND_PREFIX + email, "1", RESET_CODE_SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
+            if (!Boolean.TRUE.equals(acquired)) {
+                log.warn("验证码发送过于频繁, email={}", email);
+                throw new BusinessException(ResultCode.TOO_MANY_REQUESTS, "发送过于频繁，请稍后再试");
+            }
+        }
+
         // 生成6位数字验证码
         String code = String.format("%06d", RANDOM.nextInt(1000000));
 
@@ -327,6 +342,8 @@ public class AuthServiceImpl implements IAuthService {
         String key = RESET_CODE_PREFIX + email;
         if (isRedisAvailable()) {
             redisTemplate.opsForValue().set(key, code, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+            // 新验证码生效，重置同一邮箱上一轮的失败计数（重新开始防爆破窗口）
+            redisTemplate.delete(RESET_CODE_FAIL_PREFIX + email);
         } else {
             log.warn("Redis 不可用，密码重置验证码仅在内存中有效");
         }
@@ -357,8 +374,43 @@ public class AuthServiceImpl implements IAuthService {
         }
 
         boolean valid = storedCode.equals(code);
+        if (!valid) {
+            // H1: 防爆破 —— 校验失败计数，达到上限直接作废当前验证码
+            recordResetCodeFailure(email, key);
+        }
         log.info("验证码验证结果, email={}, valid={}", email, valid);
         return valid;
+    }
+
+    /**
+     * H1: 记录同一邮箱的验证码校验失败次数，累计 5 次后作废当前验证码，
+     * 防止对 6 位数字验证码进行暴力枚举（配合 RateLimitFilter 的 IP 级限流形成双层防护）。
+     * <p>
+     * 计数器与验证码同生命周期（首次失败时设置 5 分钟 TTL），
+     * 且 sendPasswordResetCode 下发新验证码时会删除计数器，保证每轮验证码独立计数。
+     * </p>
+     *
+     * @param email   用户邮箱
+     * @param codeKey 当前验证码的 Redis key
+     */
+    private void recordResetCodeFailure(String email, String codeKey) {
+        if (!isRedisAvailable()) {
+            return;
+        }
+        try {
+            String failKey = RESET_CODE_FAIL_PREFIX + email;
+            Long failures = redisTemplate.opsForValue().increment(failKey);
+            if (failures != null && failures == 1L) {
+                redisTemplate.expire(failKey, CODE_EXPIRATION_MINUTES, TimeUnit.MINUTES);
+            }
+            if (failures != null && failures >= MAX_RESET_CODE_VERIFY_FAILURES) {
+                redisTemplate.delete(codeKey);
+                log.warn("验证码校验失败次数达到上限，已作废验证码, email={}, failures={}", email, failures);
+            }
+        } catch (Exception e) {
+            // 计数失败不阻断校验主流程（Redis 降级场景），IP 级限流仍然生效
+            log.warn("Redis 记录验证码失败计数异常: {}", e.getMessage());
+        }
     }
 
     @Override

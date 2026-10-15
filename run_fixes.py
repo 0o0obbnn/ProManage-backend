@@ -21,7 +21,7 @@ import urllib.request
 import zlib
 
 # ======================== 配置 ========================
-PAT = os.environ.get("SUPABASE_PAT", "***REMOVED-SUPABASE-PAT***")
+PAT = os.environ.get("SUPABASE_PAT", "")
 PROJECT_REF = os.environ.get("SUPABASE_PROJECT_REF", "xtzvxjvhvfmaghrznqli")
 API_URL = ("https://api.supabase.com/v1/projects/"
            + PROJECT_REF + "/database/query")

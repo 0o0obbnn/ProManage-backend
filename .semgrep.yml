@@ -1,38 +1,75 @@
-# ProManage 后端 Semgrep 规则（SP-6 B-P1-13）
-# WARNING 级，不阻塞 build；CI 集成（`semgrep ci`）后续接 GitHub Actions
+# ProManage Semgrep Rules (backend repo copy)
+# Source: docs/current/09-ai-context/AI开发治理方案.md §4.2
+# Migrated 2026-10-20 from workspace-root .semgrep.yml; paths de-prefixed to repo root.
+# TS rules are kept here as the canonical copy but are inert in this repo
+# (no TypeScript sources); the frontend repository runs them via .semgrep-frontend.yml.
+# License note: Semgrep core is LGPL v2.1. Opengrep / CodeQL are alternatives.
+
 rules:
-  - id: promanage-requestbody-map-needs-valid
+  # ===== Java — AI anti-patterns =====
+
+  - id: promanage-java-empty-catch
+    pattern: catch ($E $X) { }
+    message: "禁止空 catch 块。异常必须处理或抛到全局异常处理器（ADR0004 Problem Details）。"
+    languages: [java]
+    severity: ERROR
+    paths:
+      include:
+        - "**/src/main/**/*.java"
+
+  - id: promanage-java-disabled-test
+    pattern: "@Disabled"
+    message: "禁止 @Disabled 跳过测试。如需临时禁用，必须在 PR 说明理由并由 reviewer 批准。"
+    languages: [java]
+    severity: ERROR
+    paths:
+      include:
+        - "**/src/test/**/*.java"
+
+  - id: promanage-java-mock-residue
+    pattern-regex: "prepopulate|mock data|// TODO.*impl|hardcod"
+    message: "禁止 mock/prepopulate/TODO-impl 残留在业务代码。mock 数据仅限测试目录。"
+    languages: [java]
+    severity: ERROR
+    paths:
+      include:
+        - "**/src/main/**/*.java"
+
+  - id: promanage-java-transactional-missing-rollback
+    pattern: "@Transactional"
+    pattern-not: "@Transactional(rollbackFor = Exception.class)"
+    message: "@Transactional 必须 rollbackFor = Exception.class（开发规范 §2.7）"
     languages: [java]
     severity: WARNING
-    message: "@RequestBody Map 应改为 DTO + @Valid（承重墙 输入校验）"
-    patterns:
-      - pattern: '@RequestBody Map<...> $VAR'
-      - pattern-not: '@RequestBody @Valid Map<...> $VAR'
-  - id: promanage-result-error-swallow
-    languages: [java]
-    severity: WARNING
-    message: Controller 不应用 Result.error 吞异常，交 GlobalExceptionHandler（ADR0004）
-    pattern: 'return Result.error(...);'
-  - id: promanage-empty-catch
-    languages: [java]
-    severity: WARNING
-    message: 空 catch 吞异常
-    pattern-either:
-      - pattern: 'catch ($T $E) { }'
-      - pattern: 'catch ($T $E) {}'
-  - id: promanage-mock-residue
-    languages: [java]
-    severity: WARNING
-    message: 生产代码疑似 mock 残留（R3）
-    pattern-either:
-      - pattern: 'if ($ID == 5201)'
-      - pattern: 'if ($ID == 4201)'
-      - pattern: '"联调兼容项目"'
-  - id: promanage-hardcoded-secret
-    languages: [generic]
-    severity: WARNING
-    message: 疑似硬编码密钥/凭据（Q4/Q5/Q8）
-    pattern-either:
-      - pattern: 'TechnicalSecretKey'
-      - pattern: 'minioadmin'
-      - pattern: 'supabase.co'
+    paths:
+      include:
+        - "**/src/main/**/*.java"
+
+  # ===== TypeScript — canonical copy, inert in this repo =====
+
+  - id: promanage-ts-z-any
+    pattern: z.any()
+    message: "禁止 z.any() 绕过类型校验。请定义具体 schema。"
+    languages: [typescript]
+    severity: ERROR
+    paths:
+      include:
+        - "src/**"
+
+  - id: promanage-ts-console-log
+    pattern: console.log(...)
+    message: "禁止在 src/ 下新增 console.log。使用结构化 logger 或在提交前移除。"
+    languages: [typescript]
+    severity: ERROR
+    paths:
+      include:
+        - "src/**"
+
+  - id: promanage-ts-file-level-eslint-disable
+    pattern-regex: "^/\\*\\s*eslint-disable"
+    message: "禁止文件级 eslint-disable。逐行禁用具体规则，或修复根本问题。"
+    languages: [typescript]
+    severity: ERROR
+    paths:
+      include:
+        - "src/**"

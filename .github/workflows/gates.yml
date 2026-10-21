@@ -52,10 +52,10 @@ jobs:
           java-version: 21
           cache: maven
       - name: Verify (tests + JaCoCo check) and Checkstyle
-        run: ./mvnw -B verify checkstyle:check
-    # JaCoCo `check` (bound to verify) enforces the BUNDLE coverage floor in pom.xml.
+        run: ./mvnw -B verify checkstyle:check pmd:check
+    # failOnViolation=false per pom SP-6 progressive plan: warn-only, flip to hard fail after baseline.
     # Checkstyle (google_checks, failsOnError=true) fails the build on style violations.
-    # PMD intentionally not invoked: pmd-ruleset.xml has a known XML error (see pom.xml).
+    # PMD re-enabled 2026-10-21: ruleset well-formed (xmllint), full-reactor pmd:check exit 0. 
 
   # ── G3: PIT mutation testing (service module) ────────────────────────
   pit:

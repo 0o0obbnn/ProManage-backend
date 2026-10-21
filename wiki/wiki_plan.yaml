@@ -1,0 +1,40 @@
+# Qoder Repo Wiki 计划 — promanage-backend
+# 模板：architecture（总览 + 架构 + 模块/主题页）
+template: architecture
+language: zh
+
+documents:
+  - title: 项目总览
+    file: zh/index.md
+    goal: 一句话定位、技术栈、目录结构说明、快速上手（安装/运行/测试），并链接全部其他页面
+    parent: null
+
+  - title: 系统架构
+    file: zh/architecture.md
+    goal: mermaid 整体架构图、核心模块职责与交互、关键数据流（请求流/领域事件流/异步作业流）与治理版 ADR 承重墙
+    parent: 项目总览
+
+  - title: 模块与代码组织
+    file: zh/modules.md
+    goal: Maven 五模块依赖链、各模块职责与内部包结构（service/api/infrastructure 的分包约定）
+    parent: 项目总览
+
+  - title: 安全与多租户
+    file: zh/security.md
+    goal: JWT 认证链与过滤器顺序、RBAC+ABAC 权限体系、租户隔离（TenantContext/TenantInterceptor）、限流与安全响应头
+    parent: 项目总览
+
+  - title: 数据模型与数据库迁移
+    file: zh/data-model.md
+    goal: Flyway 迁移脚本规范、业务域核心表、实体层约定（逻辑删除/乐观锁/审计字段/租户列）、H2 与 PostgreSQL 兼容注意点
+    parent: 项目总览
+
+  - title: 领域事件与异步作业
+    file: zh/event-job.md
+    goal: Transactional Outbox 事件链路（发布/入库/中继/幂等消费）、异步作业框架（JobHandler SPI 与状态机）
+    parent: 项目总览
+
+  - title: REST API 概览
+    file: zh/api.md
+    goal: 39 个 Controller 按业务域分组的端点清单、统一响应与错误契约（Result/ProblemDetail）、分页与幂等键约定、Swagger 入口
+    parent: 项目总览

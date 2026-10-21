@@ -164,3 +164,42 @@ jobs:
             **/target/dependency-check-report.json
           retention-days: 30
           if-no-files-found: ignore
+  # ── G9: Integration tests on real Postgres (ADR0007 cross-tenant) ────
+  # 唤醒 13 个集成测试类（多租户隔离/越权/软删/分页/WebSocket/N+1）
+  # 容器为一次性 CI 专用，口令是占位值，与任何真实系统无关
+  integration:
+    name: "G9 Integration (Postgres)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAVEN_OPTS: "-Xmx2g"
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: promanage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run integration tests (-Pintegration)
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: promanage
+          DB_USERNAME: postgres
+          DB_PASSWORD: test
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          REDIS_HOST: localhost
+        run: ./mvnw -B test -Pintegration -Drun.integration.tests=true

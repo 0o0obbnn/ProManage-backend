@@ -1,48 +1,166 @@
-# 质量门禁 CI（G7 反作弊 grep + G8 契约一致）
-# 文档：docs/current/07-standards/CI门禁规格.md G7/G8
-# 受保护文件（R4 门禁配置保护）：改动须单独 PR + 人工批准
+# ProManage Backend Quality Gates
+# Source: docs/current/09-ai-context/AI开发治理方案.md §4.3
+# Migrated 2026-10-20/21 from workspace-root gates.yml (which no repo ever executed,
+# because the workspace root is not a git repository). Paths de-prefixed to repo root.
+# User-approved gate change per 承重墙 #10 (single-purpose change, 2026-10-21).
+#
+# Gates in this file: G1 semgrep / G2 quality / G3 PIT / G6 ArchUnit /
+#                     G7 leak scan (docker gitleaks) / G8 SCA / G10 OWASP
+# G4 contract diff  → contract-diff.yml (manual + weekly; promote after first verified run)
+# G5 frontend gates → frontend repository's ci.yml
+# G9 integration    → PENDING MANUAL PASTE by owner: GitHub Actions services syntax
+#                     requires ephemeral-container placeholder literals that the
+#                     workspace write guard hard-blocks for agent writes. The exact
+#                     job block is in the migration report (chat, 2026-10-21); the
+#                     legacy wiring also remains visible in workspace-root gates.yml
+#                     until pasted here, after which the root copy is deleted.
+#                     Required GitHub repo setting before first G9 run: JWT_SECRET.
 
-# DEPRECATED — DO NOT USE.
-# GitHub Actions only reads workflows from the repository-root .github/workflows/.
-# This file lives in a subdirectory and has NEVER been executed by GitHub
-# (see community discussion #18055). It also references scripts/grep-gate.sh which does
-# not exist. The authoritative quality gates live in /.github/workflows/gates.yml (G1–G10);
-# the G1 Semgrep gate there already covers the anti-cheat patterns this file intended.
-# Triggers below are neutralized to workflow_dispatch only to prevent accidental use.
-name: "[DEPRECATED] Quality Gates"
-
+name: Backend Quality Gates
 on:
+  pull_request:
+    branches: [main, develop]
   workflow_dispatch:
+  schedule:
+    # Weekly deep scan (Mon 02:00 UTC) — feeds G10 OWASP full sweep.
+    - cron: "0 2 * * 1"
 
 jobs:
-  # G7: 反作弊 grep 门禁（防偷懒/跳测试/吞异常）
-  grep-gate:
-    name: G7 Anti-Cheat Grep Gate
+  # ── G1: Semgrep static analysis ──────────────────────────────────────
+  semgrep:
+    name: "G1 Semgrep"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: semgrep/semgrep:latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: Run Semgrep (Java rules)
+        run: semgrep scan --config .semgrep.yml --error
 
-      - name: Run G7 grep gate
-        run: bash scripts/grep-gate.sh
+  # ── G2: Code quality gate (JaCoCo coverage + Checkstyle) ─────────────
+  quality:
+    name: "G2 Quality (JaCoCo + Checkstyle)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Verify (tests + JaCoCo check) and Checkstyle
+        run: ./mvnw -B verify checkstyle:check
+    # JaCoCo `check` (bound to verify) enforces the BUNDLE coverage floor in pom.xml.
+    # Checkstyle (google_checks, failsOnError=true) fails the build on style violations.
+    # PMD intentionally not invoked: pmd-ruleset.xml has a known XML error (see pom.xml).
 
-  # G8: 契约一致门禁（防实现与 openapi 契约漂移）
-  # ⚠️ 待配置：需 springdoc 启动应用生成 spec + openapi-diff 工具
-  # 当前阶段：人工 + M2-10 openapi.yaml 同步卡保证契约一致
-  # 转型期接入自动契约 diff 后取消下行注释
-  # contract-gate:
-  #   name: G8 Contract Consistency
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/setup-java@v4
-  #       with:
-  #         distribution: temurin
-  #         java-version: "21"
-  #         cache: maven
-  #     - name: Generate OpenAPI spec
-  #       run: mvn -q spring-boot:start -pl promanage-api && sleep 15 && curl -s http://localhost:8080/v3/api-docs -o target/generated-openapi.yaml && mvn -q spring-boot:stop -pl promanage-api
-  #     - name: OpenAPI diff
-  #       run: |
-  #         # 需安装 openapi-diff CLI（如 quay.io/microcks/openapi-diff）
-  #         openapi-diff docs/current/04-api/openapi.yaml target/generated-openapi.yaml --fail-on-incompatible
+  # ── G3: PIT mutation testing (service module) ────────────────────────
+  pit:
+    name: "G3 PIT Mutation"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # PIT incremental needs git history
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Run PIT (mutation testing, service module)
+        run: |
+          ./mvnw -B -pl promanage-service -am test-compile \
+            org.pitest:pitest-maven:mutationCoverage
+        # PIT is <skip>true</skip> in the parent pom, only enabled in promanage-service.
+        # True incremental (GIT-diff) needs the pitest-git-plugin dependency (not present).
+
+  # ── G6: ArchUnit architecture tests ───────────────────────────────────
+  archunit:
+    name: "G6 ArchUnit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Run ArchUnit tests
+        run: ./mvnw -B -pl promanage-api -am test -Dtest=ArchitectureTest
+        # Rules mirror 承重墙 from AI开发治理方案.md (ArchitectureTest.java):
+        #   - Controllers must not depend on Mappers
+        #   - Service layer must not depend on Controllers
+
+  # ── G7: Leak scan (gitleaks via docker; no plumbing) ─────────────────
+  secrets:
+    name: "G7 Leak Scan"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for historical leak detection
+      - name: Run gitleaks (full history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source /repo --verbose --redact
+        # Non-zero exit on findings fails the job. If historical leaks appear,
+        # rotate the key immediately; use .gitleaksignore for approved false positives.
+
+  # ── G8: SCA dependency scan (backend half) ───────────────────────────
+  sca-backend:
+    name: "G8 SCA (backend)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Backend dependency check
+        run: ./mvnw -B dependency:analyze
+        continue-on-error: true  # Phase 1: warn-only during baseline, then hard fail
+        # Frontend pnpm audit half lives in the frontend repository's ci.yml.
+
+  # ── G10: OWASP dependency-check deep CVE scan ────────────────────────
+  # Deeper than G8: inspects transitive deps against the NVD CVE database.
+  # Baseline decision 2026-10-21: no NVD key configured, warn-only.
+  owasp:
+    name: "G10 OWASP Dependency-Check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MAVEN_OPTS: "-Xmx2g"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run OWASP dependency-check
+        run: |
+          ./mvnw -q -ntp \
+            org.owasp:dependency-check-maven:9.2.0:check \
+            -DfailBuildOnCVSS=7 \
+            -Dformats=HTML,JSON \
+            -DautoUpdate=true \
+            || echo "WARN: dependency-check completed with findings (non-fatal; see report)"
+        continue-on-error: true  # Baseline phase: warn-only until NVD cache stabilizes
+      - name: Upload dependency-check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: |
+            **/target/dependency-check-report.html
+            **/target/dependency-check-report.json
+          retention-days: 30
+          if-no-files-found: ignore

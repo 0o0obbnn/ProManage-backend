@@ -113,8 +113,8 @@ def connect():
     ctx = ssl.create_default_context()
     try:
         import certifi; ctx.load_verify_locations(certifi.where())
-    except Exception:
-        pass
+    except (ImportError, OSError):
+        pass  # certifi 缺失或 CA 文件不可读时，回退 ssl 默认系统信任链
     if os.environ.get("ALLOW_INSECURE_TLS") == "1":
         ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
         print("  [warn] TLS verification disabled (ALLOW_INSECURE_TLS=1)")

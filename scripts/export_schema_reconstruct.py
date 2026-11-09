@@ -34,8 +34,8 @@ assert raw.recv(1) == b"S", "server refused TLS"
 ctx = ssl.create_default_context()  # 默认 check_hostname=True + CERT_REQUIRED + 系统根证书
 try:
     import certifi; ctx.load_verify_locations(certifi.where())  # 补足 macOS Python 可能缺失的根证书
-except Exception:
-    pass
+except (ImportError, OSError):
+    pass  # certifi 缺失或 CA 文件不可读时，回退 ssl 默认系统信任链
 if os.environ.get("ALLOW_INSECURE_TLS") == "1":  # 仅在确认非中间人、且本机信任库问题导致握手失败时的临时下策
     ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
     print("  [warn] 已禁用 TLS 证书校验 (ALLOW_INSECURE_TLS=1) — 不推荐,存在中间人风险")

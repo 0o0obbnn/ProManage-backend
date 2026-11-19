@@ -20,11 +20,11 @@ public enum AiReviewAction {
     private final String description;
 
     @JsonCreator
-    public static AiReviewAction fromApiValue(String apiValue) {
+    public static AiReviewAction fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (AiReviewAction e : values()) {
+        for (final AiReviewAction e : values()) {
             if (e.getApiValue().equalsIgnoreCase(apiValue)) {
                 return e;
             }

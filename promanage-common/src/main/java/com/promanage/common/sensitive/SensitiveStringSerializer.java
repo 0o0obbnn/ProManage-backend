@@ -17,15 +17,17 @@ public class SensitiveStringSerializer extends JsonSerializer<String> implements
     private final SensitiveType sensitiveType;
 
     public SensitiveStringSerializer() {
+        super();
         this.sensitiveType = null;
     }
 
-    private SensitiveStringSerializer(SensitiveType sensitiveType) {
+    private SensitiveStringSerializer(final SensitiveType sensitiveType) {
+        super();
         this.sensitiveType = sensitiveType;
     }
 
     @Override
-    public void serialize(String value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+    public void serialize(final String value, final JsonGenerator gen, SerializerProvider serializers) throws IOException {
         if (sensitiveType == null) {
             gen.writeString(value);
             return;
@@ -34,7 +36,7 @@ public class SensitiveStringSerializer extends JsonSerializer<String> implements
     }
 
     @Override
-    public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException {
+    public JsonSerializer<?> createContextual(final SerializerProvider prov, final BeanProperty property) throws JsonMappingException {
         if (property == null) {
             return prov.findNullValueSerializer(property);
         }

@@ -101,16 +101,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final String IP_HEADER_ALT = "X-Real-IP";
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(final HttpServletRequest request,
+                                    final HttpServletResponse response,
+                                    final FilterChain filterChain) throws ServletException, IOException {
         if (!enabled) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String requestURI = request.getRequestURI();
-        String clientIP = getClientIP(request);
+        final String requestURI = request.getRequestURI();
+        final String clientIP = getClientIP(request);
 
         try {
             // Check rate limit based on endpoint
@@ -140,8 +140,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param window    Time window for the limit
      * @throws RateLimitExceededException if limit exceeded
      */
-    private void checkRateLimit(String clientIP, String prefix, int limit, Duration window) {
-        String key = RATE_LIMIT_PREFIX + prefix + clientIP;
+    private void checkRateLimit(final String clientIP, final String prefix, final int limit, final Duration window) {
+        final String key = RATE_LIMIT_PREFIX + prefix + clientIP;
 
         // 原子 INCR + 条件 PEXPIRE：单次 Redis 往返，避免崩溃后 key 无 TTL 永久锁死
         Long currentCount = redisTemplate.execute(
@@ -156,8 +156,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         log.debug("Rate limit check - key: {}, count: {}, limit: {}", key, currentCount, limit);
 
         if (currentCount > limit) {
-            Long ttlSeconds = redisTemplate.getExpire(key);
-            long retryAfterSeconds = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : window.toSeconds();
+            final Long ttlSeconds = redisTemplate.getExpire(key);
+            final long retryAfterSeconds = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : window.toSeconds();
 
             log.warn("Rate limit exceeded - key: {}, count: {}, limit: {}, retryAfter: {}s",
                     key, currentCount, limit, retryAfterSeconds);
@@ -176,12 +176,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param e        RateLimitExceededException
      * @throws IOException if response writing fails
      */
-    private void handleRateLimitExceeded(HttpServletResponse response, RateLimitExceededException e) throws IOException {
+    private void handleRateLimitExceeded(final HttpServletResponse response, final RateLimitExceededException e) throws IOException {
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setContentType("application/json");
         response.setHeader("Retry-After", String.valueOf(e.getRetryAfterSeconds()));
 
-        String responseBody = "{\"code\":429,\"message\":\"" + e.getMessage() + "\",\"retryAfter\":" + e.getRetryAfterSeconds() + "}";
+        final String responseBody = "{\"code\":429,\"message\":\"" + e.getMessage() + "\",\"retryAfter\":" + e.getRetryAfterSeconds() + "}";
         response.getWriter().write(responseBody);
 
         log.warn("Rate limit response sent - message: {}, retryAfter: {}s", e.getMessage(), e.getRetryAfterSeconds());
@@ -193,7 +193,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param request HttpServletRequest
      * @return Client IP address
      */
-    private String getClientIP(HttpServletRequest request) {
+    private String getClientIP(final HttpServletRequest request) {
         // 安全修复(H9)：默认不信任可伪造的 X-Forwarded-For / X-Real-IP —— 否则攻击者每次轮换该头
         // 即可获得全新限流桶，绕过登录/注册/改密的暴力破解防护。
         // 仅当部署在会"重写"(而非透传)这些头的可信代理之后，才显式开启 trust-forwarded-headers。
@@ -213,32 +213,32 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return request.getRemoteAddr();
     }
 
-    private boolean isLoginEndpoint(String uri) {
-        String path = StringUtils.trimTrailingCharacter(uri, '/');
+    private boolean isLoginEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
         return PATH_MATCHER.match("/**/auth/login", path) || PATH_MATCHER.match("/**/auth/signin", path);
     }
 
-    private boolean isRegistrationEndpoint(String uri) {
-        String path = StringUtils.trimTrailingCharacter(uri, '/');
+    private boolean isRegistrationEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
         return PATH_MATCHER.match("/**/auth/register", path) || PATH_MATCHER.match("/**/auth/signup", path);
     }
 
-    private boolean isPasswordResetEndpoint(String uri) {
-        String path = StringUtils.trimTrailingCharacter(uri, '/');
+    private boolean isPasswordResetEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
         // H1: 修复路径失配 —— SecurityConfig 白名单中的真实端点为 /api/v1/auth/reset-password
         return PATH_MATCHER.match("/api/v1/auth/reset-password", path);
     }
 
-    private boolean isForgotPasswordEndpoint(String uri) {
-        String path = StringUtils.trimTrailingCharacter(uri, '/');
+    private boolean isForgotPasswordEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
         // H1: 修复路径失配 —— 真实端点为 /api/v1/auth/forgot-password/send-code 与
         // /api/v1/auth/forgot-password/reset，旧模式 /**/auth/forgot-password 均无法命中
         return PATH_MATCHER.match("/api/v1/auth/forgot-password/*", path);
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+    protected boolean shouldNotFilter(final HttpServletRequest request) {
+        final String uri = request.getRequestURI();
         // Skip rate limiting for static resources and documentation
         return uri.startsWith("/swagger-ui") ||
                 uri.startsWith("/v3/api-docs") ||

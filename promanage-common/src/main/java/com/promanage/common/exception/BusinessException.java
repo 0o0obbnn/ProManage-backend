@@ -20,19 +20,19 @@ public class BusinessException extends RuntimeException {
     /**
      * 错误码
      */
-    private Integer code;
+    private final Integer code;
 
     /**
      * 错误消息
      */
-    private String message;
+    private final String message;
 
     /**
      * 构造函数 - 使用默认错误码
      *
      * @param message 错误消息
      */
-    public BusinessException(String message) {
+    public BusinessException(final String message) {
         super(message);
         this.code = ResultCode.BUSINESS_ERROR.getCode();
         this.message = message;
@@ -44,7 +44,7 @@ public class BusinessException extends RuntimeException {
      * @param code    错误码
      * @param message 错误消息
      */
-    public BusinessException(Integer code, String message) {
+    public BusinessException(final Integer code, final String message) {
         super(message);
         this.code = code;
         this.message = message;
@@ -55,7 +55,7 @@ public class BusinessException extends RuntimeException {
      *
      * @param resultCode 结果码枚举
      */
-    public BusinessException(ResultCode resultCode) {
+    public BusinessException(final ResultCode resultCode) {
         super(resultCode.getMessage());
         this.code = resultCode.getCode();
         this.message = resultCode.getMessage();
@@ -67,8 +67,21 @@ public class BusinessException extends RuntimeException {
      * @param resultCode 结果码枚举
      * @param message    自定义消息
      */
-    public BusinessException(ResultCode resultCode, String message) {
+    public BusinessException(final ResultCode resultCode, final String message) {
         super(message);
+        this.code = resultCode.getCode();
+        this.message = message;
+    }
+
+    /**
+     * 构造函数 - 使用ResultCode、自定义消息和原因
+     *
+     * @param resultCode 结果码枚举
+     * @param message    自定义消息
+     * @param cause      原因
+     */
+    public BusinessException(final ResultCode resultCode, final String message, final Throwable cause) {
+        super(message, cause);
         this.code = resultCode.getCode();
         this.message = message;
     }
@@ -79,7 +92,7 @@ public class BusinessException extends RuntimeException {
      * @param message 错误消息
      * @param cause   原因
      */
-    public BusinessException(String message, Throwable cause) {
+    public BusinessException(final String message, final Throwable cause) {
         super(message, cause);
         this.code = ResultCode.BUSINESS_ERROR.getCode();
         this.message = message;
@@ -92,7 +105,7 @@ public class BusinessException extends RuntimeException {
      * @param message 错误消息
      * @param cause   原因
      */
-    public BusinessException(Integer code, String message, Throwable cause) {
+    public BusinessException(final Integer code, final String message, final Throwable cause) {
         super(message, cause);
         this.code = code;
         this.message = message;

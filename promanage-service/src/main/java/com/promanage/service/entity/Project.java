@@ -23,6 +23,7 @@ import java.time.LocalDate;
 @TableName("tb_project")
 @Schema(description = "项目信息")
 public class Project extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 项目名称

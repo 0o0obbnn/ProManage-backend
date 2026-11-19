@@ -50,22 +50,22 @@ public class DocumentRelationController {
     @GetMapping("/documents/{documentId}/relations")
     @Operation(summary = "获取文档关联", description = "返回文档的显式关联关系和基于标签的推荐关联")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<List<DocumentRelationResponse>> listRelations(@PathVariable Long documentId,
-                                                                @RequestParam(name = "limit", defaultValue = "10") Integer limit) {
-        Long currentUserId = currentUserId();
+    public Result<List<DocumentRelationResponse>> listRelations(@PathVariable final Long documentId,
+                                                                @RequestParam(name = "limit", defaultValue = "10") final Integer limit) {
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
-        List<DocumentRelationResponse> relations = new ArrayList<>();
+        final List<DocumentRelationResponse> relations = new ArrayList<>();
 
-        List<DocumentRelation> persisted = documentRelationService.findRelationsByDocumentId(documentId);
-        for (DocumentRelation rel : persisted) {
-            Long targetId = rel.getSourceDocId().equals(documentId)
+        final List<DocumentRelation> persisted = documentRelationService.findRelationsByDocumentId(documentId);
+        for (final DocumentRelation rel : persisted) {
+            final Long targetId = rel.getSourceDocId().equals(documentId)
                     ? rel.getTargetId() : rel.getSourceDocId();
             try {
-                Document targetDoc = documentService.getById(targetId, currentUserId, false);
-                User creator = rel.getCreatorId() != null ? userService.getById(rel.getCreatorId()) : null;
+                final Document targetDoc = documentService.getById(targetId, currentUserId, false);
+                final User creator = rel.getCreatorId() != null ? userService.getById(rel.getCreatorId()) : null;
                 DocumentUserSummary creatorSummary = null;
                 if (creator != null) {
-                    String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
+                    final String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
                             ? creator.getRealName() : creator.getUsername();
                     creatorSummary = DocumentUserSummary.builder()
                             .id(creator.getId())
@@ -87,14 +87,14 @@ public class DocumentRelationController {
             }
         }
 
-        Set<Long> alreadyListed = persisted.stream()
+        final Set<Long> alreadyListed = persisted.stream()
                 .map(r -> r.getSourceDocId().equals(documentId) ? r.getTargetId() : r.getSourceDocId())
                 .collect(Collectors.toSet());
         documentRelationService.findRelatedByTags(documentId, Math.max(1, limit)).stream()
                 .filter(related -> !alreadyListed.contains(related.getDocument().getId()))
                 .limit(Math.max(0, limit - relations.size()))
                 .forEach(related -> {
-                    com.promanage.service.dto.response.RelatedDocumentDTO.RecommendationReason reason =
+                    final com.promanage.service.dto.response.RelatedDocumentDTO.RecommendationReason reason =
                             related.getRecommendationReason();
                     DocumentRelationResponse.RecommendationReason responseReason = null;
                     if (reason != null) {
@@ -118,20 +118,20 @@ public class DocumentRelationController {
     @PostMapping("/documents/{documentId}/relations")
     @Operation(summary = "创建文档关联", description = "创建并持久化文档之间的显式关联关系")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Result<DocumentRelationResponse>> createRelation(@PathVariable Long documentId,
-                                                                           @Valid @RequestBody CreateDocumentRelationRequest request) {
-        Long currentUserId = currentUserId();
+    public ResponseEntity<Result<DocumentRelationResponse>> createRelation(@PathVariable final Long documentId,
+                                                                           @Valid @RequestBody final CreateDocumentRelationRequest request) {
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
-        Document target = documentService.getById(request.getTargetDocumentId(), currentUserId, false);
+        final Document target = documentService.getById(request.getTargetDocumentId(), currentUserId, false);
 
-        DocumentRelation persisted = documentRelationService.createRelation(
+        final DocumentRelation persisted = documentRelationService.createRelation(
                 documentId, request.getTargetDocumentId(),
                 request.getRelationType(), request.getDescription(), currentUserId);
 
-        User creator = userService.getById(currentUserId);
+        final User creator = userService.getById(currentUserId);
         DocumentUserSummary creatorSummary = null;
         if (creator != null) {
-            String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
+            final String displayName = creator.getRealName() != null && !creator.getRealName().isBlank()
                     ? creator.getRealName() : creator.getUsername();
             creatorSummary = DocumentUserSummary.builder()
                     .id(creator.getId())
@@ -141,7 +141,7 @@ public class DocumentRelationController {
                     .build();
         }
 
-        DocumentRelationResponse relation = DocumentRelationResponse.builder()
+        final DocumentRelationResponse relation = DocumentRelationResponse.builder()
                 .id(persisted.getId())
                 .targetDocument(DocumentResponse.fromEntity(target))
                 .relationType(persisted.getRelationType())
@@ -155,13 +155,13 @@ public class DocumentRelationController {
     @DeleteMapping("/documents/{documentId}/relations/{relationId}")
     @Operation(summary = "删除文档关联", description = "删除指定的文档关联关系")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Result<Void>> deleteRelation(@PathVariable Long documentId,
-                                                        @PathVariable Long relationId) {
-        Long currentUserId = currentUserId();
+    public ResponseEntity<Result<Void>> deleteRelation(@PathVariable final Long documentId,
+                                                        @PathVariable final Long relationId) {
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        List<DocumentRelation> relations = documentRelationService.findRelationsByDocumentId(documentId);
-        DocumentRelation target = relations.stream()
+        final List<DocumentRelation> relations = documentRelationService.findRelationsByDocumentId(documentId);
+        final DocumentRelation target = relations.stream()
                 .filter(r -> r.getId().equals(relationId))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND, "关联关系不存在"));

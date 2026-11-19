@@ -20,6 +20,7 @@ import java.time.LocalDate;
 @TableName("tb_task")
 @Schema(description = "任务信息")
 public class Task extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 任务标题

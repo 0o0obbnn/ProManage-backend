@@ -38,7 +38,7 @@ public final class TenantContext {
      *
      * @param tenantId Tenant ID
      */
-    public static void setTenantId(Long tenantId) {
+    public static void setTenantId(final Long tenantId) {
         TENANT_ID.set(tenantId);
     }
 
@@ -75,7 +75,7 @@ public final class TenantContext {
      * @throws IllegalStateException if tenant ID is not set
      */
     public static Long requireTenantId() {
-        Long tenantId = TENANT_ID.get();
+        final Long tenantId = TENANT_ID.get();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant ID not set in current context");
         }

@@ -51,12 +51,12 @@ public class DocumentFolderResponse {
      * @param folder 文档文件夹实体
      * @return 文档文件夹响应对象
      */
-    public static DocumentFolderResponse fromEntity(DocumentFolder folder) {
+    public static DocumentFolderResponse fromEntity(final DocumentFolder folder) {
         if (folder == null) {
             return null;
         }
 
-        DocumentFolderResponse response = new DocumentFolderResponse();
+        final DocumentFolderResponse response = new DocumentFolderResponse();
         response.setId(folder.getId());
         response.setName(folder.getName());
         response.setDescription(folder.getDescription());

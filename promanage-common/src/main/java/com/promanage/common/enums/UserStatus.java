@@ -44,11 +44,11 @@ public enum UserStatus {
     private final String description;
 
     @JsonCreator
-    public static UserStatus fromApiValue(String apiValue) {
+    public static UserStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (UserStatus status : values()) {
+        for (final UserStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -62,11 +62,11 @@ public enum UserStatus {
      * @param code 状态码
      * @return UserStatus
      */
-    public static UserStatus getByCode(Integer code) {
+    public static UserStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (UserStatus status : values()) {
+        for (final UserStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }

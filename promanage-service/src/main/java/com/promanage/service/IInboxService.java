@@ -41,7 +41,7 @@ public interface IInboxService {
         private final boolean success;
         private final int affectedCount;
 
-        public BatchActionResult(boolean success, int affectedCount) {
+        public BatchActionResult(final boolean success, final int affectedCount) {
             this.success = success;
             this.affectedCount = affectedCount;
         }

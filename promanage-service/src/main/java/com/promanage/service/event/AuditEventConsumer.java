@@ -36,11 +36,11 @@ public class AuditEventConsumer implements EventConsumer {
     }
 
     @Override
-    public void consume(DomainEvent event) {
+    public void consume(final DomainEvent event) {
         log.info("消费领域事件 → 记录审计日志: type={}, aggregate={}/{}",
                 event.getEventType(), event.getAggregateType(), event.getAggregateId());
 
-        AuditLog logEntry = new AuditLog();
+        final AuditLog logEntry = new AuditLog();
         logEntry.setAction(event.getEventType());
         logEntry.setResourceType(event.getAggregateType());
         logEntry.setResourceId(String.valueOf(event.getAggregateId()));

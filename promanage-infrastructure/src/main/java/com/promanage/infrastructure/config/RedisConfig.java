@@ -43,21 +43,21 @@ public class RedisConfig {
      * @return RedisTemplate instance
      */
     @Bean
-    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
+    public RedisTemplate<String, Object> redisTemplate(final RedisConnectionFactory connectionFactory) {
         log.info("Initializing RedisTemplate with JSON serialization");
 
-        RedisTemplate<String, Object> template = new RedisTemplate<>();
+        final RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
         // Create ObjectMapper with JavaTimeModule
-        ObjectMapper objectMapper = secureObjectMapper();
+        final ObjectMapper objectMapper = secureObjectMapper();
 
         // Use GenericJackson2JsonRedisSerializer with custom ObjectMapper
-        GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
+        final GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
             new GenericJackson2JsonRedisSerializer(objectMapper);
 
         // String serializer for keys
-        StringRedisSerializer stringRedisSerializer = new StringRedisSerializer();
+        final StringRedisSerializer stringRedisSerializer = new StringRedisSerializer();
 
         // Set key serializer
         template.setKeySerializer(stringRedisSerializer);
@@ -80,18 +80,18 @@ public class RedisConfig {
      * @return CacheManager instance
      */
     @Bean
-    public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+    public CacheManager cacheManager(final RedisConnectionFactory connectionFactory) {
         log.info("Initializing RedisCacheManager");
 
         // Create ObjectMapper with JavaTimeModule
-        ObjectMapper objectMapper = secureObjectMapper();
+        final ObjectMapper objectMapper = secureObjectMapper();
 
         // Create GenericJackson2JsonRedisSerializer with custom ObjectMapper
-        GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
+        final GenericJackson2JsonRedisSerializer jackson2JsonRedisSerializer =
             new GenericJackson2JsonRedisSerializer(objectMapper);
 
         // Default cache configuration
-        RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
+        final RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
             .entryTtl(Duration.ofHours(1)) // Default 1 hour TTL
             .serializeKeysWith(
                 RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer())
@@ -101,11 +101,11 @@ public class RedisConfig {
             )
             .disableCachingNullValues();
 
-        java.util.Map<String, RedisCacheConfiguration> cacheConfigs = new java.util.HashMap<>();
+        final java.util.Map<String, RedisCacheConfiguration> cacheConfigs = new java.util.HashMap<>();
         cacheConfigs.put("inbox-list", config.entryTtl(Duration.ofSeconds(30)));
         cacheConfigs.put("dashboard", config.entryTtl(Duration.ofSeconds(60)));
 
-        RedisCacheManager cacheManager = RedisCacheManager.builder(connectionFactory)
+        final RedisCacheManager cacheManager = RedisCacheManager.builder(connectionFactory)
             .cacheDefaults(config)
             .withInitialCacheConfigurations(cacheConfigs)
             .transactionAware()
@@ -124,10 +124,10 @@ public class RedisConfig {
      * </p>
      */
     private static ObjectMapper secureObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
+        final ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
         objectMapper.registerModule(new JavaTimeModule());
-        BasicPolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+        final BasicPolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
                 .allowIfSubType("com.promanage.")
                 .allowIfSubType("java.util.")
                 .allowIfSubType("java.time.")

@@ -34,9 +34,10 @@ public class EmailServiceImpl implements IEmailService {
 
     @Override
     @Async
-    public void sendSimpleEmail(String to, String subject, String content) {
+    @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes") // PMD: 原始 RuntimeException 是有意透传给全局处理器的 500 兜底（换 BusinessException 会改变响应语义），附 cause 保留堆栈
+    public void sendSimpleEmail(final String to, final String subject, final String content) {
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
+            final SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(fromEmail);
             message.setTo(to);
             message.setSubject(subject);
@@ -52,10 +53,11 @@ public class EmailServiceImpl implements IEmailService {
 
     @Override
     @Async
-    public void sendHtmlEmail(String to, String subject, String htmlContent) {
+    @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes") // PMD: 原始 RuntimeException 是有意透传给全局处理器的 500 兜底（换 BusinessException 会改变响应语义），附 cause 保留堆栈
+    public void sendHtmlEmail(final String to, final String subject, final String htmlContent) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            final MimeMessage message = mailSender.createMimeMessage();
+            final MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
             helper.setFrom(fromEmail);
             helper.setTo(to);
@@ -71,25 +73,25 @@ public class EmailServiceImpl implements IEmailService {
     }
 
     @Override
-    public void sendPasswordResetCode(String to, String code) {
-        String subject = applicationName + " - 密码重置验证码";
-        String htmlContent = buildPasswordResetEmailHtml(code);
+    public void sendPasswordResetCode(final String to, final String code) {
+        final String subject = applicationName + " - 密码重置验证码";
+        final String htmlContent = buildPasswordResetEmailHtml(code);
         sendHtmlEmail(to, subject, htmlContent);
     }
 
     @Override
-    public void sendWelcomeEmail(String to, String username) {
-        String subject = "欢迎加入 " + applicationName;
-        String htmlContent = buildWelcomeEmailHtml(username);
+    public void sendWelcomeEmail(final String to, final String username) {
+        final String subject = "欢迎加入 " + applicationName;
+        final String htmlContent = buildWelcomeEmailHtml(username);
         sendHtmlEmail(to, subject, htmlContent);
     }
 
     /**
      * 构建密码重置邮件HTML内容
      */
-    private String buildPasswordResetEmailHtml(String code) {
-        String safeApplicationName = escapeHtml(applicationName);
-        String safeCode = escapeHtml(code);
+    private String buildPasswordResetEmailHtml(final String code) {
+        final String safeApplicationName = escapeHtml(applicationName);
+        final String safeCode = escapeHtml(code);
         return """
                 <!DOCTYPE html>
                 <html>
@@ -136,9 +138,9 @@ public class EmailServiceImpl implements IEmailService {
     /**
      * 构建欢迎邮件HTML内容
      */
-    private String buildWelcomeEmailHtml(String username) {
-        String safeApplicationName = escapeHtml(applicationName);
-        String safeUsername = escapeHtml(username);
+    private String buildWelcomeEmailHtml(final String username) {
+        final String safeApplicationName = escapeHtml(applicationName);
+        final String safeUsername = escapeHtml(username);
         return """
                 <!DOCTYPE html>
                 <html>
@@ -185,7 +187,7 @@ public class EmailServiceImpl implements IEmailService {
                 .replace("${username}", safeUsername);
     }
 
-    private String escapeHtml(String value) {
+    private String escapeHtml(final String value) {
         if (value == null) {
             return "";
         }

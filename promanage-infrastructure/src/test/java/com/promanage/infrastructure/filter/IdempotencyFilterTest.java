@@ -71,7 +71,7 @@ class IdempotencyFilterTest {
     void repeatedKey_replaysFirstResponse_andDoesNotReExecuteBusiness() throws Exception {
         // 首次：占位成功，无缓存响应
         when(cacheService.get(anyString())).thenReturn(null, IdempotencyStore.PROCESSING_MARKER);
-        when(cacheService.setIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(true);
+        when(cacheService.putIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(true);
         when(handlerMapping.getHandler(request))
                 .thenReturn(new HandlerExecutionChain(idempotentHandler));
 
@@ -87,14 +87,14 @@ class IdempotencyFilterTest {
         // 验证首次请求执行了业务（chain.doFilter 被调用）
         verify(chain).doFilter(any(), any());
         // 验证占位 + 缓存响应被调用
-        verify(cacheService).setIfAbsent(anyString(), eq(IdempotencyStore.PROCESSING_MARKER), any(Duration.class));
+        verify(cacheService).putIfAbsent(anyString(), eq(IdempotencyStore.PROCESSING_MARKER), any(Duration.class));
         verify(cacheService).set(anyString(), any(CachedResponse.class), any(Duration.class));
     }
 
     @Test
     void differentKeys_bothExecuteNormally() throws Exception {
         when(cacheService.get(anyString())).thenReturn(null);
-        when(cacheService.setIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(true);
+        when(cacheService.putIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(true);
         when(handlerMapping.getHandler(request))
                 .thenReturn(new HandlerExecutionChain(idempotentHandler));
 
@@ -133,7 +133,7 @@ class IdempotencyFilterTest {
     @Test
     void concurrentSameKey_secondReturns409_noDoubleWrite() throws Exception {
         // 首次占位成功；第二次请求时占位已存在但响应未就绪（返回 PROCESSING_MARKER）
-        when(cacheService.setIfAbsent(anyString(), any(), any(Duration.class)))
+        when(cacheService.putIfAbsent(anyString(), any(), any(Duration.class)))
                 .thenReturn(true)   // 首次成功
                 .thenReturn(false); // 并发第二次占位失败
         when(cacheService.get(anyString()))

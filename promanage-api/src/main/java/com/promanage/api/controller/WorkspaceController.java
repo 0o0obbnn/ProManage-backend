@@ -57,14 +57,14 @@ public class WorkspaceController {
     @GetMapping("/v1/workspaces")
     @Operation(summary = "工作空间列表", description = "基于组织与项目成员关系返回当前用户可见工作空间")
     public Result<List<Map<String, Object>>> listWorkspaces() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         return Result.success(buildWorkspaceSummaries(userId));
     }
 
     @GetMapping("/v1/workspaces/{workspaceId}")
     @Operation(summary = "工作空间详情", description = "返回当前用户可见工作空间详情")
-    public Result<Map<String, Object>> workspaceDetail(@PathVariable Long workspaceId) {
-        Long userId = currentUserId();
+    public Result<Map<String, Object>> workspaceDetail(@PathVariable final Long workspaceId) {
+        final Long userId = currentUserId();
         return buildWorkspaceSummaries(userId).stream()
                 .filter(item -> Objects.equals(workspaceId, item.get("id")))
                 .findFirst()
@@ -74,24 +74,24 @@ public class WorkspaceController {
 
     @GetMapping("/v1/workspaces/personalized-cards")
     @Operation(summary = "个性化卡片列表", description = "读取当前用户保存的卡片排序，未保存时返回角色默认配置")
-    public Result<List<Map<String, Object>>> personalizedCards(@RequestParam(required = false) String role) {
-        Long userId = currentUserId();
-        String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
+    public Result<List<Map<String, Object>>> personalizedCards(@RequestParam(required = false) final String role) {
+        final Long userId = currentUserId();
+        final String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
 
-        String preferences = workspaceService.getUserPreferences(userId);
+        final String preferences = workspaceService.getUserPreferences(userId);
         List<Map<String, Object>> cards;
         if (preferences == null || preferences.isBlank()) {
             cards = defaultCardsByRole(effectiveRole);
         } else {
-            List<String> orderedIds = parseCardOrder(preferences, effectiveRole);
+            final List<String> orderedIds = parseCardOrder(preferences, effectiveRole);
             if (orderedIds.isEmpty()) {
                 cards = defaultCardsByRole(effectiveRole);
             } else {
-                Map<String, Map<String, Object>> defaultCardMap = defaultCardsByRole(effectiveRole).stream()
+                final Map<String, Map<String, Object>> defaultCardMap = defaultCardsByRole(effectiveRole).stream()
                         .collect(Collectors.toMap(card -> String.valueOf(card.get("id")), card -> card, (a, b) -> a, LinkedHashMap::new));
-                List<Map<String, Object>> orderedCards = new ArrayList<>();
-                for (String id : orderedIds) {
-                    Map<String, Object> card = defaultCardMap.remove(id);
+                final List<Map<String, Object>> orderedCards = new ArrayList<>();
+                for (final String id : orderedIds) {
+                    final Map<String, Object> card = defaultCardMap.remove(id);
                     if (card != null) {
                         orderedCards.add(card);
                     }
@@ -106,17 +106,17 @@ public class WorkspaceController {
     @PostMapping("/v1/workspaces/personalized-cards/order")
     @Operation(summary = "保存个性化卡片排序", description = "将当前用户卡片顺序写入 tb_user.preferences JSON 字段")
     public Result<Map<String, Object>> saveCardOrder(
-            @Valid @RequestBody(required = false) SaveCardOrderRequest request,
-            @RequestParam(required = false) String role) {
-        Long userId = currentUserId();
-        String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
-        List<String> cardIds = request != null && request.getCardIds() != null ? request.getCardIds() : List.of();
+            @Valid @RequestBody(required = false) final SaveCardOrderRequest request,
+            @RequestParam(required = false) final String role) {
+        final Long userId = currentUserId();
+        final String effectiveRole = role == null || role.isBlank() ? "PROJECT_MEMBER" : role;
+        final List<String> cardIds = request != null && request.getCardIds() != null ? request.getCardIds() : List.of();
 
         if (cardIds.isEmpty()) {
             return Result.success(Map.of("success", false, "message", "cardIds 不能为空"));
         }
 
-        boolean saved = workspaceService.saveCardOrder(userId, effectiveRole, cardIds);
+        final boolean saved = workspaceService.saveCardOrder(userId, effectiveRole, cardIds);
         if (!saved) {
             return Result.success(Map.of("success", false, "message", "用户不存在"));
         }
@@ -126,8 +126,8 @@ public class WorkspaceController {
     @GetMapping("/v1/workspaces/dashboard")
     @Operation(summary = "个性化仪表盘", description = "返回当前用户的仪表盘聚合数据")
     public Result<WorkspaceDashboardResponse> dashboard() {
-        Long userId = currentUserId();
-        DashboardData data = workspaceService.getDashboardData(userId);
+        final Long userId = currentUserId();
+        final DashboardData data = workspaceService.getDashboardData(userId);
 
         return Result.success(WorkspaceDashboardResponse.builder()
                 .pendingTaskCount(data.pendingTaskCount())
@@ -141,14 +141,14 @@ public class WorkspaceController {
     @GetMapping("/v1/workspaces/pending-actions")
     @Operation(summary = "待处理事项", description = "返回当前用户的待审批、分配任务、未读通知")
     public Result<PendingActionsResponse> pendingActions() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
 
-        List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
-        List<ChangeRequest> approvals = workspaceService.findApprovablePending(ownedProjectIds, 10);
+        final List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
+        final List<ChangeRequest> approvals = workspaceService.findApprovablePending(ownedProjectIds, 10);
 
-        List<Task> tasks = workspaceService.getAssignedTasks(userId, 10);
+        final List<Task> tasks = workspaceService.getAssignedTasks(userId, 10);
 
-        List<Notification> notifications = workspaceService.getUnreadNotifications(userId, 10);
+        final List<Notification> notifications = workspaceService.getUnreadNotifications(userId, 10);
 
         return Result.success(PendingActionsResponse.builder()
                 .pendingApprovals(approvals.stream()
@@ -175,39 +175,39 @@ public class WorkspaceController {
     @GetMapping("/v1/workspaces/recent-documents")
     @Operation(summary = "最近文档", description = "返回当前用户最近访问的文档（按实际访问历史排序）")
     public Result<List<Document>> recentDocuments() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         return Result.success(workspaceService.getRecentDocuments(userId, 10));
     }
 
     @GetMapping("/v1/workspaces/activity-stream")
     @Operation(summary = "活动流", description = "返回当前用户相关的最近活动")
     public Result<List<Notification>> activityStream() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         return Result.success(workspaceService.getActivityStream(userId, 20));
     }
 
     @GetMapping("/v1/workspaces/my-change-requests")
     @Operation(summary = "我的变更请求聚合视图", description = "返回当前用户创建的或待当前用户审批的变更请求，支持分页")
     public Result<PageResult<MyChangeRequestsResponse>> myChangeRequests(
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
-        Long userId = currentUserId();
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize) {
+        final Long userId = currentUserId();
 
-        List<ChangeRequest> merged = workspaceService.getMyChangeRequests(userId);
+        final List<ChangeRequest> merged = workspaceService.getMyChangeRequests(userId);
 
-        List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
+        final List<Long> ownedProjectIds = workspaceService.getOwnedProjectIds(userId);
 
-        List<Long> allProjectIds = merged.stream()
+        final List<Long> allProjectIds = merged.stream()
                 .map(ChangeRequest::getProjectId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(allProjectIds);
+        final Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(allProjectIds);
 
-        List<MyChangeRequestsResponse> allItems = new ArrayList<>();
-        for (ChangeRequest cr : merged) {
-            String relation = userId.equals(cr.getCreatorId()) ? "CREATED"
-                    : ("UNDER_REVIEW".equals(cr.getStatus()) && ownedProjectIds.contains(cr.getProjectId()) ? "PENDING_APPROVAL" : "CREATED");
+        final List<MyChangeRequestsResponse> allItems = new ArrayList<>();
+        for (final ChangeRequest cr : merged) {
+            final String relation = userId.equals(cr.getCreatorId()) ? "CREATED"
+                    : "UNDER_REVIEW".equals(cr.getStatus()) && ownedProjectIds.contains(cr.getProjectId()) ? "PENDING_APPROVAL" : "CREATED";
 
             allItems.add(MyChangeRequestsResponse.builder()
                     .id(cr.getId())
@@ -221,16 +221,22 @@ public class WorkspaceController {
         }
 
         allItems.sort((a, b) -> {
-            if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-            if (a.getCreatedAt() == null) return 1;
-            if (b.getCreatedAt() == null) return -1;
+            if (a.getCreatedAt() == null && b.getCreatedAt() == null) {
+                return 0;
+            }
+            if (a.getCreatedAt() == null) {
+                return 1;
+            }
+            if (b.getCreatedAt() == null) {
+                return -1;
+            }
             return b.getCreatedAt().compareTo(a.getCreatedAt());
         });
 
-        int total = allItems.size();
-        int fromIndex = Math.min((page - 1) * pageSize, total);
-        int toIndex = Math.min(fromIndex + pageSize, total);
-        List<MyChangeRequestsResponse> pageList = allItems.subList(fromIndex, toIndex);
+        final int total = allItems.size();
+        final int fromIndex = Math.min((page - 1) * pageSize, total);
+        final int toIndex = Math.min(fromIndex + pageSize, total);
+        final List<MyChangeRequestsResponse> pageList = allItems.subList(fromIndex, toIndex);
 
         return Result.success(PageResult.of(pageList, (long) total, page, pageSize));
     }
@@ -239,28 +245,28 @@ public class WorkspaceController {
     @Operation(summary = "订阅内容动态流", description = "返回当前用户订阅的项目和文档的最近活动动态，最多20条。" +
             "优先使用显式关注数据；当用户没有关注记录时，回退到项目成员关系。")
     public Result<List<SubscriptionFeedResponse>> subscriptionFeed() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
 
-        List<ProjectActivity> activities = workspaceService.getSubscriptionFeedActivities(userId);
+        final List<ProjectActivity> activities = workspaceService.getSubscriptionFeedActivities(userId);
         if (activities == null || activities.isEmpty()) {
             return Result.success(List.of());
         }
 
-        List<Long> projectIds = activities.stream()
+        final List<Long> projectIds = activities.stream()
                 .map(ProjectActivity::getProjectId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(projectIds);
+        final Map<Long, String> projectNameMap = workspaceService.resolveProjectNames(projectIds);
 
-        List<Long> actorIds = activities.stream()
+        final List<Long> actorIds = activities.stream()
                 .map(ProjectActivity::getUserId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, String> actorNameMap = workspaceService.resolveUserNames(actorIds);
+        final Map<Long, String> actorNameMap = workspaceService.resolveUserNames(actorIds);
 
-        List<SubscriptionFeedResponse> feed = activities.stream()
+        final List<SubscriptionFeedResponse> feed = activities.stream()
                 .map(activity -> SubscriptionFeedResponse.builder()
                         .id(activity.getId())
                         .activityType(activity.getActivityType())
@@ -285,11 +291,11 @@ public class WorkspaceController {
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
     }
 
-    private List<Map<String, Object>> buildWorkspaceSummaries(Long userId) {
-        List<WorkspaceSummary> summaries = workspaceService.listWorkspaceSummaries(userId);
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (WorkspaceSummary s : summaries) {
-            Map<String, Object> workspace = new LinkedHashMap<>();
+    private List<Map<String, Object>> buildWorkspaceSummaries(final Long userId) {
+        final List<WorkspaceSummary> summaries = workspaceService.listWorkspaceSummaries(userId);
+        final List<Map<String, Object>> result = new ArrayList<>();
+        for (final WorkspaceSummary s : summaries) {
+            final Map<String, Object> workspace = new LinkedHashMap<>();
             workspace.put("id", s.id());
             workspace.put("name", s.name());
             workspace.put("code", s.code());
@@ -306,19 +312,19 @@ public class WorkspaceController {
         return result;
     }
 
-    private String formatTime(LocalDateTime time) {
+    private String formatTime(final LocalDateTime time) {
         return time != null ? time.format(FMT) : null;
     }
 
     @SuppressWarnings("unchecked")
-    private List<String> parseCardOrder(String preferences, String role) {
+    private List<String> parseCardOrder(final String preferences, final String role) {
         try {
-            Map<String, Object> root = new com.fasterxml.jackson.databind.ObjectMapper().readValue(preferences, Map.class);
-            Object workspaceObj = root.get("workspace");
+            final Map<String, Object> root = new com.fasterxml.jackson.databind.ObjectMapper().readValue(preferences, Map.class);
+            final Object workspaceObj = root.get("workspace");
             if (!(workspaceObj instanceof Map<?, ?> workspaceMap)) {
                 return List.of();
             }
-            Object roleObj = workspaceMap.get(role);
+            final Object roleObj = workspaceMap.get(role);
             if (!(roleObj instanceof List<?> list)) {
                 return List.of();
             }
@@ -329,7 +335,7 @@ public class WorkspaceController {
         }
     }
 
-    private List<Map<String, Object>> defaultCardsByRole(String role) {
+    private List<Map<String, Object>> defaultCardsByRole(final String role) {
         // 规范角色码：SUPER_ADMIN / ORGANIZATION_ADMIN / PROJECT_ADMIN / PROJECT_MEMBER
         // 开发者视图映射到 PROJECT_MEMBER（项目成员=一线开发者）
         if ("PROJECT_MEMBER".equals(role) || "ROLE_DEVELOPER".equals(role)) {
@@ -367,8 +373,8 @@ public class WorkspaceController {
         );
     }
 
-    private Map<String, Object> card(String id, String title, String type, String componentName, String role, String size) {
-        Map<String, Object> m = new LinkedHashMap<>();
+    private Map<String, Object> card(final String id, final String title, final String type, final String componentName, final String role, final String size) {
+        final Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("title", title);
         m.put("type", type);
@@ -378,11 +384,11 @@ public class WorkspaceController {
         return m;
     }
 
-    private List<Map<String, Object>> populateCardConfigs(List<Map<String, Object>> cards, Long userId) {
-        List<Map<String, Object>> populated = new ArrayList<>();
-        for (Map<String, Object> card : cards) {
-            Map<String, Object> cardCopy = new LinkedHashMap<>(card);
-            Map<String, Object> config = workspaceService.getCardConfig(String.valueOf(card.get("id")), userId);
+    private List<Map<String, Object>> populateCardConfigs(final List<Map<String, Object>> cards, final Long userId) {
+        final List<Map<String, Object>> populated = new ArrayList<>();
+        for (final Map<String, Object> card : cards) {
+            final Map<String, Object> cardCopy = new LinkedHashMap<>(card);
+            final Map<String, Object> config = workspaceService.getCardConfig(String.valueOf(card.get("id")), userId);
             if (config != null && !config.isEmpty()) {
                 cardCopy.put("config", config);
             }

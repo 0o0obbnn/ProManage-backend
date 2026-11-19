@@ -28,9 +28,9 @@ public class EmailNotificationDeliveryChannel implements NotificationDeliveryCha
         String resolve(Long userId);
     }
 
-    public EmailNotificationDeliveryChannel(IEmailService emailService,
-                                            UserEmailResolver userEmailResolver,
-                                            boolean enabled) {
+    public EmailNotificationDeliveryChannel(final IEmailService emailService,
+                                            final UserEmailResolver userEmailResolver,
+                                            final boolean enabled) {
         this.emailService = emailService;
         this.userEmailResolver = userEmailResolver;
         this.enabled = enabled;
@@ -42,26 +42,26 @@ public class EmailNotificationDeliveryChannel implements NotificationDeliveryCha
     }
 
     @Override
-    public DeliveryResult deliver(Long userId, String title, String content) {
+    public DeliveryResult deliver(final Long userId, final String title, final String content) {
         if (!enabled) {
             log.debug("Email delivery channel is disabled, skipping for userId={}", userId);
             return DeliveryResult.failure(CHANNEL_NAME, "Email channel disabled", 0);
         }
 
-        long start = System.currentTimeMillis();
+        final long start = System.currentTimeMillis();
         try {
-            String email = userEmailResolver.resolve(userId);
+            final String email = userEmailResolver.resolve(userId);
             if (email == null || email.isBlank()) {
                 log.warn("No email address found for userId={}, skipping email delivery", userId);
                 return DeliveryResult.failure(CHANNEL_NAME, "No email address for user " + userId, System.currentTimeMillis() - start);
             }
 
             emailService.sendHtmlEmail(email, title, content);
-            long duration = System.currentTimeMillis() - start;
+            final long duration = System.currentTimeMillis() - start;
             log.info("Email notification delivered to userId={}, duration={}ms", userId, duration);
             return DeliveryResult.success(CHANNEL_NAME, duration);
         } catch (Exception e) {
-            long duration = System.currentTimeMillis() - start;
+            final long duration = System.currentTimeMillis() - start;
             log.error("Email delivery failed for userId={}, error: {}", userId, e.getMessage(), e);
             return DeliveryResult.failure(CHANNEL_NAME, e.getMessage(), duration);
         }

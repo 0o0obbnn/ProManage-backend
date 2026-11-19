@@ -23,9 +23,9 @@ public class TaskNotificationStrategy implements NotificationStrategy {
     private final IProjectService projectService;
 
     @Override
-    public List<Long> getRecipients(Long relatedId, String relatedType, Long operatorId) {
+    public List<Long> getRecipients(final Long relatedId, final String relatedType, final Long operatorId) {
         try {
-            Task task = taskService.getTaskById(relatedId);
+            final Task task = taskService.getTaskById(relatedId);
             if (task == null) {
                 return List.of();
             }
@@ -33,7 +33,7 @@ public class TaskNotificationStrategy implements NotificationStrategy {
             return switch (relatedType) {
                 case "TASK_CREATED", "TASK_UPDATED" -> {
                     // 任务创建和更新通知给项目成员
-                    Project project = projectService.getById(task.getProjectId());
+                    final Project project = projectService.getById(task.getProjectId());
                     if (project != null) {
                         yield List.of(project.getOwnerId(), task.getAssigneeId()).stream()
                             .filter(userId -> userId != null && !userId.equals(operatorId))
@@ -51,7 +51,7 @@ public class TaskNotificationStrategy implements NotificationStrategy {
                 }
                 case "TASK_COMPLETED" -> {
                     // 任务完成通知给项目所有者和创建者
-                    Project project = projectService.getById(task.getProjectId());
+                    final Project project = projectService.getById(task.getProjectId());
                     if (project != null) {
                         yield List.of(project.getOwnerId(), task.getCreatorId()).stream()
                             .filter(userId -> userId != null && !userId.equals(operatorId))
@@ -62,7 +62,7 @@ public class TaskNotificationStrategy implements NotificationStrategy {
                 }
                 case "TASK_OVERDUE" -> {
                     // 任务逾期通知给被分配者和项目所有者
-                    Project project = projectService.getById(task.getProjectId());
+                    final Project project = projectService.getById(task.getProjectId());
                     if (project != null) {
                         yield List.of(task.getAssigneeId(), project.getOwnerId()).stream()
                             .filter(userId -> userId != null && !userId.equals(operatorId))
@@ -80,9 +80,9 @@ public class TaskNotificationStrategy implements NotificationStrategy {
     }
 
     @Override
-    public String generateTitle(Long relatedId, String relatedType, Long operatorId) {
+    public String generateTitle(final Long relatedId, final String relatedType, Long operatorId) {
         try {
-            Task task = taskService.getTaskById(relatedId);
+            final Task task = taskService.getTaskById(relatedId);
             if (task == null) {
                 return "任务通知";
             }
@@ -102,15 +102,15 @@ public class TaskNotificationStrategy implements NotificationStrategy {
     }
 
     @Override
-    public String generateContent(Long relatedId, String relatedType, Long operatorId) {
+    public String generateContent(final Long relatedId, final String relatedType, Long operatorId) {
         try {
-            Task task = taskService.getTaskById(relatedId);
+            final Task task = taskService.getTaskById(relatedId);
             if (task == null) {
                 return "任务相关通知";
             }
             
-            Project project = projectService.getById(task.getProjectId());
-            String projectName = project != null ? project.getName() : "未知项目";
+            final Project project = projectService.getById(task.getProjectId());
+            final String projectName = project != null ? project.getName() : "未知项目";
             
             return switch (relatedType) {
                 case "TASK_CREATED" -> String.format("项目 '%s' 中创建了新任务 '%s'，优先级: %s", 

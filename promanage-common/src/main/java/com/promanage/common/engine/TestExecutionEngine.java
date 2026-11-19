@@ -52,7 +52,7 @@ public interface TestExecutionEngine {
      * @param engineType 引擎类型标识
      * @return 支持返回 true，否则 false
      */
-    default boolean supports(String engineType) {
+    default boolean supports(final String engineType) {
         return engineType != null && engineType().equalsIgnoreCase(engineType);
     }
 

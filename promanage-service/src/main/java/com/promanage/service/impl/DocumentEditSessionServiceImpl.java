@@ -31,8 +31,8 @@ public class DocumentEditSessionServiceImpl implements IDocumentEditSessionServi
     private final DocumentEditSessionMapper editSessionMapper;
 
     @Override
-    public EditSessionResponse startSession(Long documentId, StartEditSessionRequest request, Long editorId) {
-        DocumentEditSession session = new DocumentEditSession();
+    public EditSessionResponse startSession(final Long documentId, StartEditSessionRequest request, final Long editorId) {
+        final DocumentEditSession session = new DocumentEditSession();
         session.setDocumentId(documentId);
         session.setUserId(editorId);
         session.setSessionToken(java.util.UUID.randomUUID().toString());
@@ -44,32 +44,32 @@ public class DocumentEditSessionServiceImpl implements IDocumentEditSessionServi
     }
 
     @Override
-    public EditSessionResponse heartbeat(String sessionToken, HeartbeatEditSessionRequest request, Long editorId) {
-        DocumentEditSession session = findByToken(sessionToken);
+    public EditSessionResponse heartbeat(final String sessionToken, HeartbeatEditSessionRequest request, Long editorId) {
+        final DocumentEditSession session = findByToken(sessionToken);
         session.setLastHeartbeat(LocalDateTime.now());
         editSessionMapper.updateById(session);
         return toResponse(session);
     }
 
     @Override
-    public EditSessionResponse closeSession(String sessionToken, Long editorId) {
-        DocumentEditSession session = findByToken(sessionToken);
+    public EditSessionResponse closeSession(final String sessionToken, Long editorId) {
+        final DocumentEditSession session = findByToken(sessionToken);
         session.setStatus(0);
         editSessionMapper.updateById(session);
         return toResponse(session);
     }
 
     @Override
-    public List<EditSessionResponse> listActiveSessions(Long documentId, Long editorId) {
-        List<DocumentEditSession> sessions = editSessionMapper.selectList(
+    public List<EditSessionResponse> listActiveSessions(final Long documentId, Long editorId) {
+        final List<DocumentEditSession> sessions = editSessionMapper.selectList(
                 new LambdaQueryWrapper<DocumentEditSession>()
                         .eq(DocumentEditSession::getDocumentId, documentId)
                         .eq(DocumentEditSession::getStatus, 1));
         return sessions.stream().map(this::toResponse).toList();
     }
 
-    private DocumentEditSession findByToken(String sessionToken) {
-        DocumentEditSession session = editSessionMapper.selectOne(
+    private DocumentEditSession findByToken(final String sessionToken) {
+        final DocumentEditSession session = editSessionMapper.selectOne(
                 new LambdaQueryWrapper<DocumentEditSession>()
                         .eq(DocumentEditSession::getSessionToken, sessionToken));
         if (session == null) {
@@ -78,8 +78,8 @@ public class DocumentEditSessionServiceImpl implements IDocumentEditSessionServi
         return session;
     }
 
-    private EditSessionResponse toResponse(DocumentEditSession session) {
-        EditSessionResponse resp = new EditSessionResponse();
+    private EditSessionResponse toResponse(final DocumentEditSession session) {
+        final EditSessionResponse resp = new EditSessionResponse();
         resp.setSessionId(session.getSessionToken());
         resp.setDocumentId(session.getDocumentId());
         resp.setEditorId(session.getUserId());

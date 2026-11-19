@@ -1,5 +1,6 @@
 package com.promanage.service.aspect;
 
+import java.util.Locale;
 import com.promanage.common.annotation.PolicyEnforced;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
@@ -54,8 +55,8 @@ public class PolicyEnforcementPoint {
      * 拦截 @PolicyEnforced 标注的方法，执行安全策略检查。
      */
     @Around("@annotation(policyEnforced)")
-    public Object enforcePolicy(ProceedingJoinPoint joinPoint, PolicyEnforced policyEnforced) throws Throwable {
-        String scope = policyEnforced.scope();
+    public Object enforcePolicy(final ProceedingJoinPoint joinPoint, final PolicyEnforced policyEnforced) throws Throwable {
+        final String scope = policyEnforced.scope();
 
         // SUPER_ADMIN 绕过所有策略检查
         if (isSuperAdmin()) {
@@ -64,12 +65,12 @@ public class PolicyEnforcementPoint {
         }
 
         // 查询该 scope 下启用的策略
-        List<SecurityPolicy> activePolicies = securityPolicyService.getActivePoliciesByScope(scope);
+        final List<SecurityPolicy> activePolicies = securityPolicyService.getActivePoliciesByScope(scope);
 
         // 检查是否有 HIGH/CRITICAL 策略需要拒绝
-        boolean shouldDeny = activePolicies.stream()
+        final boolean shouldDeny = activePolicies.stream()
                 .anyMatch(p -> p.getRiskLevel() != null
-                        && DENY_RISK_LEVELS.contains(p.getRiskLevel().toUpperCase()));
+                        && DENY_RISK_LEVELS.contains(p.getRiskLevel().toUpperCase(Locale.ROOT)));
 
         if (shouldDeny) {
             log.warn("安全策略拒绝操作: scope={}, policies={}, user={}",
@@ -88,7 +89,7 @@ public class PolicyEnforcementPoint {
      * 检查当前认证主体是否为 SUPER_ADMIN。
      */
     private boolean isSuperAdmin() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
             return false;
         }

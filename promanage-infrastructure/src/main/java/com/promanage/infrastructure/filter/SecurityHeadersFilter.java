@@ -31,7 +31,7 @@ import java.util.Base64;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SecurityHeadersFilter extends OncePerRequestFilter {
 
-    private static final SecureRandom secureRandom = new SecureRandom();
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     public static final String CSP_NONCE_ATTRIBUTE = "cspNonce";
 
     @Value("${promanage.security.headers.csp.enabled:true}")
@@ -47,21 +47,21 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     private boolean hstsIncludeSubDomains;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(final HttpServletRequest request,
+                                    final HttpServletResponse response,
+                                    final FilterChain filterChain) throws ServletException, IOException {
         if (isWebSocketRequest(request)) {
             filterChain.doFilter(request, response);
             return;
         }
 
         // Generate a unique nonce for this request
-        String nonce = generateNonce();
+        final String nonce = generateNonce();
         request.setAttribute(CSP_NONCE_ATTRIBUTE, nonce);
 
         // Content-Security-Policy
         if (cspEnabled) {
-            String csp = "default-src 'self'; " +
+            final String csp = "default-src 'self'; " +
                     "script-src 'self' 'nonce-" + nonce + "' https://cdn.jsdelivr.net; " +
                     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
                     "img-src 'self' data: https:; " +
@@ -83,7 +83,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 
         // Strict-Transport-Security - Enforces HTTPS
         if (hstsEnabled && request.isSecure()) {
-            StringBuilder hsts = new StringBuilder("max-age=")
+            final StringBuilder hsts = new StringBuilder(64).append("max-age=")
                     .append(hstsMaxAge);
             if (hstsIncludeSubDomains) {
                 hsts.append("; includeSubDomains");
@@ -125,12 +125,12 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private boolean isWebSocketRequest(HttpServletRequest request) {
-        String upgradeHeader = request.getHeader("Upgrade");
-        return upgradeHeader != null && upgradeHeader.equalsIgnoreCase("websocket");
+    private boolean isWebSocketRequest(final HttpServletRequest request) {
+        final String upgradeHeader = request.getHeader("Upgrade");
+        return "websocket".equalsIgnoreCase(upgradeHeader);
     }
 
-    private boolean isSensitiveEndpoint(String uri) {
+    private boolean isSensitiveEndpoint(final String uri) {
         return uri.contains("/auth/") ||
                 uri.contains("/login") ||
                 uri.contains("/register") ||
@@ -140,14 +140,14 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     }
 
     private String generateNonce() {
-        byte[] buffer = new byte[16];
-        secureRandom.nextBytes(buffer);
+        final byte[] buffer = new byte[16];
+        SECURE_RANDOM.nextBytes(buffer);
         return Base64.getEncoder().encodeToString(buffer);
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+    protected boolean shouldNotFilter(final HttpServletRequest request) {
+        final String uri = request.getRequestURI();
         // Skip for static resources and public endpoints
         return uri.endsWith(".css") ||
                 uri.endsWith(".js") ||

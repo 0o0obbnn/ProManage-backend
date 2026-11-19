@@ -21,7 +21,7 @@ public class DocumentDownloadInfoResponse {
     @JsonProperty("content_type")
     private String contentType;
 
-    public static DocumentDownloadInfoResponse from(DocumentDownloadInfo info) {
+    public static DocumentDownloadInfoResponse from(final DocumentDownloadInfo info) {
         return DocumentDownloadInfoResponse.builder()
                 .fileUrl(info.getFileUrl())
                 .fileName(info.getFileName())

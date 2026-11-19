@@ -30,7 +30,7 @@ public class NoopJobHandler implements JobHandler {
     }
 
     @Override
-    public JobResult execute(JobContext context) {
+    public JobResult execute(final JobContext context) {
         log.warn("占位作业处理器执行: jobId={}, type={}（未注册具体处理器，返回 demo 成功）",
                 context.jobId(), context.type());
         context.updateProgress(1.0);

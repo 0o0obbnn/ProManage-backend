@@ -17,12 +17,12 @@ import org.springframework.stereotype.Component;
 public class UnsupportedPreviewRenderer implements DocumentPreviewRenderer {
 
     @Override
-    public PreviewResult render(Document document) {
+    public PreviewResult render(final Document document) {
         if (document == null || document.getId() == null) {
             return PreviewResult.unsupported(null, "Document is null or missing ID");
         }
 
-        String contentType = document.getContentType();
+        final String contentType = document.getContentType();
         if (contentType == null || contentType.isBlank()) {
             return PreviewResult.unsupported(
                     document.getId(),

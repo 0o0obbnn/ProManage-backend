@@ -42,11 +42,11 @@ public class UploadSessionController {
     @Operation(summary = "开始上传会话", description = "创建一个新的分片上传会话")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Result<UploadSessionResponse>> startSession(
-            @Valid @RequestBody StartUploadSessionRequest request) {
+            @Valid @RequestBody final StartUploadSessionRequest request) {
         log.info("开始上传会话请求, projectId={}, fileName={}", request.getProjectId(), request.getFileName());
 
-        Long currentUserId = currentUserId();
-        com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.startSession(request, currentUserId);
+        final Long currentUserId = currentUserId();
+        final com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.startSession(request, currentUserId);
 
         log.info("上传会话创建成功, sessionId={}", response.getSessionId());
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(toApiResponse(response)));
@@ -56,15 +56,15 @@ public class UploadSessionController {
     @Operation(summary = "上传分块", description = "上传一个分块到指定会话")
     @PreAuthorize("isAuthenticated()")
     public Result<UploadSessionResponse> appendChunk(
-            @PathVariable String sessionId,
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("chunkIndex") int chunkIndex) throws java.io.IOException {
+            @PathVariable final String sessionId,
+            @RequestParam("file") final MultipartFile file,
+            @RequestParam("chunkIndex") final int chunkIndex) throws java.io.IOException {
         log.info("上传分块请求, sessionId={}, chunkIndex={}, size={}",
                 sessionId, chunkIndex, file.getSize());
 
-        Long currentUserId = currentUserId();
-        byte[] chunkData = file.getBytes();
-        com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.appendChunk(sessionId, chunkData, chunkIndex, currentUserId);
+        final Long currentUserId = currentUserId();
+        final byte[] chunkData = file.getBytes();
+        final com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.appendChunk(sessionId, chunkData, chunkIndex, currentUserId);
 
         log.info("分块上传成功, sessionId={}, chunkIndex={}", sessionId, chunkIndex);
         return Result.success(toApiResponse(response));
@@ -73,11 +73,11 @@ public class UploadSessionController {
     @PostMapping("/{sessionId}/complete")
     @Operation(summary = "完成上传会话", description = "组装所有分块并创建文档记录")
     @PreAuthorize("isAuthenticated()")
-    public Result<UploadSessionResponse> completeSession(@PathVariable String sessionId) {
+    public Result<UploadSessionResponse> completeSession(@PathVariable final String sessionId) {
         log.info("完成上传会话请求, sessionId={}", sessionId);
 
-        Long currentUserId = currentUserId();
-        com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.completeSession(sessionId, currentUserId);
+        final Long currentUserId = currentUserId();
+        final com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.completeSession(sessionId, currentUserId);
 
         log.info("上传会话完成, sessionId={}, documentId={}", sessionId, response.getDocumentId());
         return Result.success(toApiResponse(response));
@@ -86,11 +86,11 @@ public class UploadSessionController {
     @GetMapping("/{sessionId}/progress")
     @Operation(summary = "获取上传进度", description = "查询上传会话的当前进度和状态")
     @PreAuthorize("isAuthenticated()")
-    public Result<UploadSessionResponse> getProgress(@PathVariable String sessionId) {
+    public Result<UploadSessionResponse> getProgress(@PathVariable final String sessionId) {
         log.info("获取上传进度请求, sessionId={}", sessionId);
 
-        Long currentUserId = currentUserId();
-        com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.getProgress(sessionId, currentUserId);
+        final Long currentUserId = currentUserId();
+        final com.promanage.service.dto.response.UploadSessionResponse response = uploadSessionService.getProgress(sessionId, currentUserId);
 
         return Result.success(toApiResponse(response));
     }
@@ -100,7 +100,7 @@ public class UploadSessionController {
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
     }
 
-    private UploadSessionResponse toApiResponse(com.promanage.service.dto.response.UploadSessionResponse serviceResponse) {
+    private UploadSessionResponse toApiResponse(final com.promanage.service.dto.response.UploadSessionResponse serviceResponse) {
         return UploadSessionResponse.builder()
                 .sessionId(serviceResponse.getSessionId())
                 .status(serviceResponse.getStatus())

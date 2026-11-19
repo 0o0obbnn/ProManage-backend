@@ -38,20 +38,20 @@ public class IdempotencyStore {
      *
      * @return true 表示占位成功（应执行业务）；false 表示已存在（重复请求，应回放）
      */
-    public boolean tryAcquire(String key, Duration ttl) {
-        CacheService cache = cache();
+    public boolean tryAcquire(final String key, final Duration ttl) {
+        final CacheService cache = cache();
         if (cache == null) {
             return true; // Redis 不可用，放行（幂等降级）
         }
-        Boolean acquired = cache.setIfAbsent(key, PROCESSING_MARKER, ttl);
+        final Boolean acquired = cache.putIfAbsent(key, PROCESSING_MARKER, ttl);
         return Boolean.TRUE.equals(acquired);
     }
 
     /**
      * 缓存首次响应，供后续重复请求回放。
      */
-    public void cacheResponse(String key, CachedResponse response, Duration ttl) {
-        CacheService cache = cache();
+    public void cacheResponse(final String key, final CachedResponse response, final Duration ttl) {
+        final CacheService cache = cache();
         if (cache == null) {
             return;
         }
@@ -62,12 +62,12 @@ public class IdempotencyStore {
     /**
      * 读取已缓存的响应（重复请求回放）。返回 null 表示未命中或仍在处理中。
      */
-    public CachedResponse getCachedResponse(String key) {
-        CacheService cache = cache();
+    public CachedResponse getCachedResponse(final String key) {
+        final CacheService cache = cache();
         if (cache == null) {
             return null;
         }
-        Object raw = cache.get(key);
+        final Object raw = cache.get(key);
         if (raw instanceof CachedResponse cached) {
             return cached;
         }
@@ -77,19 +77,16 @@ public class IdempotencyStore {
     /**
      * 判断 key 是否已占位（重复请求识别，与 getCachedResponse 区分：占位但响应未就绪）。
      */
-    public boolean isHeld(String key) {
-        CacheService cache = cache();
-        if (cache == null) {
-            return false;
-        }
-        return PROCESSING_MARKER.equals(cache.get(key));
+    public boolean isHeld(final String key) {
+        final CacheService cache = cache();
+        return cache != null && PROCESSING_MARKER.equals(cache.get(key));
     }
 
     /**
      * 释放占位（业务执行失败时回滚占位，允许后续重试）。
      */
-    public void release(String key) {
-        CacheService cache = cache();
+    public void release(final String key) {
+        final CacheService cache = cache();
         if (cache == null) {
             return;
         }

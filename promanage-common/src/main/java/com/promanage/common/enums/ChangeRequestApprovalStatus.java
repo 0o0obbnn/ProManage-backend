@@ -25,7 +25,7 @@ public enum ChangeRequestApprovalStatus {
 
     private final int order;
 
-    ChangeRequestApprovalStatus(String code, String apiValue, String description, int order) {
+    ChangeRequestApprovalStatus(final String code, final String apiValue, final String description, final int order) {
         this.code = code;
         this.apiValue = apiValue;
         this.description = description;
@@ -33,11 +33,11 @@ public enum ChangeRequestApprovalStatus {
     }
 
     @JsonCreator
-    public static ChangeRequestApprovalStatus fromApiValue(String apiValue) {
+    public static ChangeRequestApprovalStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (ChangeRequestApprovalStatus status : values()) {
+        for (final ChangeRequestApprovalStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -45,7 +45,7 @@ public enum ChangeRequestApprovalStatus {
         return null;
     }
 
-    public static ChangeRequestApprovalStatus fromCode(String code) {
+    public static ChangeRequestApprovalStatus fromCode(final String code) {
         if (code == null) {
             return null;
         }

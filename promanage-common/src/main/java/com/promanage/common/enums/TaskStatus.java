@@ -28,11 +28,11 @@ public enum TaskStatus {
     private final String description;
 
     @JsonCreator
-    public static TaskStatus fromApiValue(String apiValue) {
+    public static TaskStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (TaskStatus status : values()) {
+        for (final TaskStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -40,11 +40,11 @@ public enum TaskStatus {
         return null;
     }
 
-    public static TaskStatus getByCode(Integer code) {
+    public static TaskStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (TaskStatus status : values()) {
+        for (final TaskStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }

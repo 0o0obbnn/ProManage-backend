@@ -5,10 +5,13 @@ import com.promanage.common.entity.User;
 import com.promanage.service.entity.DocumentVersion;
 import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.extern.slf4j.Slf4j;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 
@@ -31,7 +34,9 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "文档版本响应")
+@Slf4j
 public class DocumentVersionResponse {
+
 
     @Schema(description = "版本ID", example = "1")
     private Long id;
@@ -84,7 +89,7 @@ public class DocumentVersionResponse {
      * @param documentVersion DocumentVersion实体
      * @return DocumentVersionResponse对象
      */
-    public static DocumentVersionResponse fromEntity(DocumentVersion documentVersion) {
+    public static DocumentVersionResponse fromEntity(final DocumentVersion documentVersion) {
         if (documentVersion == null) {
             return null;
         }
@@ -115,7 +120,7 @@ public class DocumentVersionResponse {
      * @param userService     用户服务（用于获取创建者信息）
      * @return DocumentVersionResponse对象
      */
-    public static DocumentVersionResponse fromEntityWithUser(DocumentVersion documentVersion, IUserService userService) {
+    public static DocumentVersionResponse fromEntityWithUser(final DocumentVersion documentVersion, final IUserService userService) {
         if (documentVersion == null) {
             return null;
         }
@@ -127,7 +132,7 @@ public class DocumentVersionResponse {
 
         if (documentVersion.getCreatorId() != null) {
             try {
-                User creator = userService.getById(documentVersion.getCreatorId());
+                final User creator = userService.getById(documentVersion.getCreatorId());
                 if (creator != null) {
                     creatorName = creator.getRealName();
                     creatorAvatar = creator.getAvatar();
@@ -139,7 +144,7 @@ public class DocumentVersionResponse {
                             .build();
                 }
             } catch (Exception e) {
-                // 如果获取用户信息失败，保持为null
+                log.debug("获取版本创建者用户信息失败, creatorId={}, 保持为null", documentVersion.getCreatorId(), e);
             }
         }
 

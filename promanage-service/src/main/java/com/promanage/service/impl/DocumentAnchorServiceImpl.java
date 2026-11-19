@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.entity.DocumentAnchor;
 import com.promanage.service.mapper.DocumentAnchorMapper;
@@ -52,18 +53,18 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     private final DocumentAnchorMapper documentAnchorMapper;
 
     @Override
-    public List<DocumentAnchor> listAnchors(Long documentId) {
+    public List<DocumentAnchor> listAnchors(final Long documentId) {
         return documentAnchorMapper.findByDocumentId(documentId);
     }
 
     @Override
-    public DocumentAnchor getAnchor(Long documentId, String anchorKey) {
+    public DocumentAnchor getAnchor(final Long documentId, final String anchorKey) {
         return documentAnchorMapper.findByDocumentIdAndAnchorKey(documentId, anchorKey);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void generateAndSave(Long documentId, String content, String contentType) {
+    public void generateAndSave(final Long documentId, final String content, final String contentType) {
         if (content == null || content.isBlank()) {
             log.debug("文档内容为空，跳过锚点生成, documentId={}", documentId);
             return;
@@ -72,7 +73,7 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         // Delete existing anchors for this document
         deleteAnchorsByDocumentId(documentId);
 
-        List<DocumentAnchor> anchors = new ArrayList<>();
+        final List<DocumentAnchor> anchors = new ArrayList<>();
         if (CONTENT_TYPE_HTML.equalsIgnoreCase(contentType)) {
             anchors.addAll(parseHtmlHeadings(documentId, content));
             anchors.addAll(parseHtmlParagraphs(documentId, content));
@@ -82,7 +83,7 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
             anchors.addAll(parseMarkdownParagraphs(documentId, content));
         }
 
-        for (DocumentAnchor anchor : anchors) {
+        for (final DocumentAnchor anchor : anchors) {
             documentAnchorMapper.insert(anchor);
         }
 
@@ -92,15 +93,15 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * 解析markdown标题行生成锚点
      */
-    List<DocumentAnchor> parseMarkdownHeadings(Long documentId, String content) {
-        String[] lines = content.split("\n");
-        Map<String, Integer> slugCount = new LinkedHashMap<>();
-        List<DocumentAnchor> anchors = new ArrayList<>();
+    List<DocumentAnchor> parseMarkdownHeadings(final Long documentId, final String content) {
+        final String[] lines = content.split("\n");
+        final Map<String, Integer> slugCount = new LinkedHashMap<>();
+        final List<DocumentAnchor> anchors = new ArrayList<>();
 
         for (int i = 0; i < lines.length; i++) {
-            Matcher matcher = MARKDOWN_HEADING.matcher(lines[i]);
+            final Matcher matcher = MARKDOWN_HEADING.matcher(lines[i]);
             if (matcher.find()) {
-                String headingText = matcher.group(2).trim();
+                final String headingText = matcher.group(2).trim();
                 addHeadingAnchor(documentId, headingText, i + 1, slugCount, anchors);
             }
         }
@@ -110,20 +111,20 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * 解析HTML标题标签生成锚点
      */
-    List<DocumentAnchor> parseHtmlHeadings(Long documentId, String content) {
-        String[] lines = content.split("\n");
-        Matcher matcher = HTML_HEADING.matcher(content);
-        Map<String, Integer> slugCount = new LinkedHashMap<>();
-        List<DocumentAnchor> anchors = new ArrayList<>();
+    List<DocumentAnchor> parseHtmlHeadings(final Long documentId, final String content) {
+        final String[] lines = content.split("\n");
+        final Matcher matcher = HTML_HEADING.matcher(content);
+        final Map<String, Integer> slugCount = new LinkedHashMap<>();
+        final List<DocumentAnchor> anchors = new ArrayList<>();
 
         while (matcher.find()) {
-            String rawText = matcher.group(2).trim();
-            String headingText = HTML_TAG_STRIP.matcher(rawText).replaceAll("").trim();
+            final String rawText = matcher.group(2).trim();
+            final String headingText = HTML_TAG_STRIP.matcher(rawText).replaceAll("").trim();
             if (headingText.isBlank()) {
                 continue;
             }
             // Approximate line number by counting newlines before match start
-            int lineNumber = countLineNumber(lines, matcher.start());
+            final int lineNumber = countLineNumber(lines, matcher.start());
             addHeadingAnchor(documentId, headingText, lineNumber, slugCount, anchors);
         }
         return anchors;
@@ -132,20 +133,20 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * 解析HTML段落标签生成锚点
      */
-    List<DocumentAnchor> parseHtmlParagraphs(Long documentId, String content) {
-        String[] lines = content.split("\n");
-        Matcher matcher = HTML_PARAGRAPH.matcher(content);
-        List<DocumentAnchor> anchors = new ArrayList<>();
+    List<DocumentAnchor> parseHtmlParagraphs(final Long documentId, final String content) {
+        final String[] lines = content.split("\n");
+        final Matcher matcher = HTML_PARAGRAPH.matcher(content);
+        final List<DocumentAnchor> anchors = new ArrayList<>();
         int paragraphIndex = 1;
 
         while (matcher.find()) {
-            String rawText = matcher.group(1).trim();
-            String paragraphText = HTML_TAG_STRIP.matcher(rawText).replaceAll("").trim();
+            final String rawText = matcher.group(1).trim();
+            final String paragraphText = HTML_TAG_STRIP.matcher(rawText).replaceAll("").trim();
             if (paragraphText.isBlank()) {
                 continue;
             }
             // Approximate line number by counting newlines before match start
-            int lineNumber = countLineNumber(lines, matcher.start());
+            final int lineNumber = countLineNumber(lines, matcher.start());
             addParagraphAnchor(documentId, paragraphText, lineNumber, paragraphIndex, anchors);
             paragraphIndex++;
         }
@@ -155,14 +156,14 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * 解析markdown非空段落行生成锚点
      */
-    List<DocumentAnchor> parseMarkdownParagraphs(Long documentId, String content) {
-        String[] lines = content.split("\n");
-        List<DocumentAnchor> anchors = new ArrayList<>();
+    List<DocumentAnchor> parseMarkdownParagraphs(final Long documentId, final String content) {
+        final String[] lines = content.split("\n");
+        final List<DocumentAnchor> anchors = new ArrayList<>();
         int paragraphIndex = 1;
         boolean insideCodeFence = false;
 
         for (int i = 0; i < lines.length; i++) {
-            String line = lines[i].trim();
+            final String line = lines[i].trim();
 
             if (MARKDOWN_CODE_FENCE.matcher(line).matches()) {
                 insideCodeFence = !insideCodeFence;
@@ -184,11 +185,11 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * Create and add a paragraph anchor.
      */
-    private void addParagraphAnchor(Long documentId, String paragraphText, int lineNumber,
-                                    int paragraphIndex, List<DocumentAnchor> anchors) {
-        String anchorKey = "p-" + paragraphIndex;
+    private void addParagraphAnchor(final Long documentId, final String paragraphText, final int lineNumber,
+                                    final int paragraphIndex, final List<DocumentAnchor> anchors) {
+        final String anchorKey = "p-" + paragraphIndex;
 
-        DocumentAnchor anchor = new DocumentAnchor();
+        final DocumentAnchor anchor = new DocumentAnchor();
         anchor.setDocumentId(documentId);
         anchor.setAnchorKey(anchorKey);
         anchor.setLabel(truncateSourceText(paragraphText)); // V2: source_text → label
@@ -201,16 +202,16 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
     /**
      * Create and add a heading anchor with duplicate slug normalization.
      */
-    private void addHeadingAnchor(Long documentId, String headingText, int lineNumber,
-                                  Map<String, Integer> slugCount, List<DocumentAnchor> anchors) {
-        String baseSlug = slugify(headingText);
+    private void addHeadingAnchor(final Long documentId, final String headingText, final int lineNumber,
+                                  final Map<String, Integer> slugCount, final List<DocumentAnchor> anchors) {
+        final String baseSlug = slugify(headingText);
         if (baseSlug.isBlank()) {
             return;
         }
 
-        String finalSlug = deduplicateSlug(baseSlug, slugCount);
+        final String finalSlug = deduplicateSlug(baseSlug, slugCount);
 
-        DocumentAnchor anchor = new DocumentAnchor();
+        final DocumentAnchor anchor = new DocumentAnchor();
         anchor.setDocumentId(documentId);
         anchor.setAnchorKey(finalSlug);
         anchor.setLabel(headingText); // V2: source_text → label
@@ -224,21 +225,20 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
      * Convert heading text to URL-friendly slug.
      * Lowercase, replace non-alphanumeric with hyphens, strip leading/trailing hyphens, collapse repeated hyphens.
      */
-    String slugify(String text) {
+    String slugify(final String text) {
         if (text == null || text.isBlank()) {
             return "";
         }
-        String slug = text.toLowerCase()
+        return text.toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9\\u4e00-\\u9fff]+", "-")
                 .replaceAll("^-+|-+$", "");
-        return slug;
     }
 
     /**
      * Handle duplicate slugs by appending -2, -3, etc.
      */
-    private String deduplicateSlug(String baseSlug, Map<String, Integer> slugCount) {
-        int count = slugCount.getOrDefault(baseSlug, 0) + 1;
+    private String deduplicateSlug(final String baseSlug, final Map<String, Integer> slugCount) {
+        final int count = slugCount.getOrDefault(baseSlug, 0) + 1;
         slugCount.put(baseSlug, count);
 
         if (count == 1) {
@@ -247,7 +247,7 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         return baseSlug + "-" + count;
     }
 
-    private boolean isMarkdownParagraphLine(String line) {
+    private boolean isMarkdownParagraphLine(final String line) {
         return !line.isBlank()
                 && !MARKDOWN_HEADING.matcher(line).matches()
                 && !MARKDOWN_LIST_ITEM.matcher(line).matches()
@@ -258,14 +258,14 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
                 && !MARKDOWN_TABLE_ROW.matcher(line).matches();
     }
 
-    private String truncateSourceText(String paragraphText) {
+    private String truncateSourceText(final String paragraphText) {
         if (paragraphText.length() <= SOURCE_TEXT_PREVIEW_LENGTH) {
             return paragraphText;
         }
         return paragraphText.substring(0, SOURCE_TEXT_PREVIEW_LENGTH) + "...";
     }
 
-    private int countLineNumber(String[] lines, int charOffset) {
+    private int countLineNumber(final String[] lines, final int charOffset) {
         int cumulative = 0;
         for (int i = 0; i < lines.length; i++) {
             cumulative += lines[i].length() + 1;
@@ -276,8 +276,8 @@ public class DocumentAnchorServiceImpl implements IDocumentAnchorService {
         return lines.length;
     }
 
-    private void deleteAnchorsByDocumentId(Long documentId) {
-        LambdaQueryWrapper<DocumentAnchor> wrapper = new LambdaQueryWrapper<>();
+    private void deleteAnchorsByDocumentId(final Long documentId) {
+        final LambdaQueryWrapper<DocumentAnchor> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DocumentAnchor::getDocumentId, documentId);
         documentAnchorMapper.delete(wrapper);
     }

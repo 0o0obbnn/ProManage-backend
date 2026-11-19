@@ -18,7 +18,7 @@ public class AuditLogServiceImpl implements IAuditLogService {
     private final AuditLogMapper auditLogMapper;
 
     @Override
-    public void save(AuditLog auditLog) {
+    public void save(final AuditLog auditLog) {
         if (auditLog == null) {
             return;
         }
@@ -26,12 +26,12 @@ public class AuditLogServiceImpl implements IAuditLogService {
     }
 
     @Override
-    public Page<AuditLog> queryAuditLogs(Page<AuditLog> pageParam, LambdaQueryWrapper<AuditLog> wrapper) {
+    public Page<AuditLog> queryAuditLogs(final Page<AuditLog> pageParam, final LambdaQueryWrapper<AuditLog> wrapper) {
         return auditLogMapper.selectPage(pageParam, wrapper);
     }
 
     @Override
-    public AuditLog getAuditLogById(Long id) {
+    public AuditLog getAuditLogById(final Long id) {
         return auditLogMapper.selectById(id);
     }
 }

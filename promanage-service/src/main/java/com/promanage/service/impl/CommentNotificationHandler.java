@@ -30,13 +30,13 @@ public class CommentNotificationHandler {
     private final DocumentMapper documentMapper;
 
     @Async("asyncTaskExecutor")
-    public void processMentionsAsync(String content, Long documentId, Long authorId) {
-        if (content == null || content.trim().isEmpty()) {
+    public void processMentionsAsync(final String content, final Long documentId, final Long authorId) {
+        if (content == null || content.isBlank()) {
             return;
         }
 
-        Matcher matcher = MENTION_PATTERN.matcher(content);
-        Set<String> usernames = new HashSet<>();
+        final Matcher matcher = MENTION_PATTERN.matcher(content);
+        final Set<String> usernames = new HashSet<>();
         while (matcher.find()) {
             usernames.add(matcher.group(1));
         }
@@ -45,34 +45,34 @@ public class CommentNotificationHandler {
             return;
         }
 
-        com.promanage.common.entity.User author = userService.getById(authorId);
-        String authorName = (author != null && author.getRealName() != null) ? author.getRealName() : "系统用户";
+        final com.promanage.common.entity.User author = userService.getById(authorId);
+        final String authorName = (author != null && author.getRealName() != null) ? author.getRealName() : "系统用户";
 
-        Document doc = documentMapper.selectById(documentId);
-        String docTitle = (doc != null) ? doc.getTitle() : "关联文档";
+        final Document doc = documentMapper.selectById(documentId);
+        final String docTitle = (doc != null) ? doc.getTitle() : "关联文档";
 
         // HTML escaping to prevent XSS / HTML Injection in Email Template
-        String safeAuthorName = HtmlUtils.htmlEscape(authorName);
-        String safeDocTitle = HtmlUtils.htmlEscape(docTitle);
-        String safeCommentContent = HtmlUtils.htmlEscape(content);
+        final String safeAuthorName = HtmlUtils.htmlEscape(authorName);
+        final String safeDocTitle = HtmlUtils.htmlEscape(docTitle);
+        final String safeCommentContent = HtmlUtils.htmlEscape(content);
 
-        for (String username : usernames) {
+        for (final String username : usernames) {
             try {
-                com.promanage.common.entity.User user = userService.getByUsername(username);
+                final com.promanage.common.entity.User user = userService.getByUsername(username);
                 if (user == null || Objects.equals(user.getId(), authorId)) {
                     continue; // Filter out self-mentions or non-existent users
                 }
 
-                String title = String.format("来自 %s 的提及", authorName);
-                String notifyContent = String.format("在文档《%s》中提到了你: \"%s\"", docTitle, truncate(content, 50));
+                final String title = String.format("来自 %s 的提及", authorName);
+                final String notifyContent = String.format("在文档《%s》中提到了你: \"%s\"", docTitle, truncate(content, 50));
                 
                 // 1. Send WebSocket notification
                 webSocketMessageService.sendNotificationToUser(user.getId(), title, notifyContent, documentId, "comment");
 
                 // 2. Send SMTP HTML email notification
-                if (user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
-                    String emailSubject = String.format("来自 %s 的提及 - ProManage", authorName);
-                    String emailBody = buildMentionEmailHtml(safeAuthorName, safeDocTitle, safeCommentContent, documentId);
+                if (user.getEmail() != null && !user.getEmail().isBlank()) {
+                    final String emailSubject = String.format("来自 %s 的提及 - ProManage", authorName);
+                    final String emailBody = buildMentionEmailHtml(safeAuthorName, safeDocTitle, safeCommentContent, documentId);
                     emailService.sendHtmlEmail(user.getEmail(), emailSubject, emailBody);
                 }
             } catch (Exception e) {
@@ -81,8 +81,8 @@ public class CommentNotificationHandler {
         }
     }
 
-    private String buildMentionEmailHtml(String authorName, String docTitle, String commentContent, Long documentId) {
-        String redirectUrl = "http://localhost:5173/documents/" + documentId;
+    private String buildMentionEmailHtml(final String authorName, final String docTitle, final String commentContent, final Long documentId) {
+        final String redirectUrl = "http://localhost:5173/documents/" + documentId;
         return """
                 <!DOCTYPE html>
                 <html>
@@ -127,8 +127,10 @@ public class CommentNotificationHandler {
                .replace("${redirectUrl}", redirectUrl);
     }
 
-    private String truncate(String s, int maxLen) {
-        if (s == null) return "";
+    private String truncate(final String s, final int maxLen) {
+        if (s == null) {
+            return "";
+        }
         return s.length() <= maxLen ? s : s.substring(0, maxLen) + "…";
     }
 }

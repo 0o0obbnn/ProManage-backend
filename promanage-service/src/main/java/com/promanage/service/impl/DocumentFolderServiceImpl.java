@@ -36,7 +36,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createFolder(DocumentFolder folder) {
+    public Long createFolder(final DocumentFolder folder) {
         log.info("创建文档文件夹, name={}, projectId={}", folder.getName(), folder.getProjectId());
 
         // 参数验证
@@ -58,14 +58,14 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     }
 
     @Override
-    public DocumentFolder getFolderById(Long id) {
+    public DocumentFolder getFolderById(final Long id) {
         log.info("查询文档文件夹详情, id={}", id);
 
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件夹ID不能为空");
         }
 
-        DocumentFolder folder = documentFolderMapper.selectById(id);
+        final DocumentFolder folder = documentFolderMapper.selectById(id);
         if (folder == null || folder.getDeleted()) {
             log.warn("文档文件夹不存在, id={}", id);
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档文件夹不存在");
@@ -76,11 +76,11 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateFolder(Long id, DocumentFolder folder) {
+    public void updateFolder(final Long id, final DocumentFolder folder) {
         log.info("更新文档文件夹, id={}", id);
 
         // 检查文件夹是否存在
-        DocumentFolder existingFolder = getFolderById(id);
+        final DocumentFolder existingFolder = getFolderById(id);
 
         // 更新字段
         if (StringUtils.isNotBlank(folder.getName())) {
@@ -107,20 +107,20 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteFolder(Long id) {
+    public void deleteFolder(final Long id) {
         log.info("删除文档文件夹, id={}", id);
 
         // 检查文件夹是否存在
         getFolderById(id);
 
         // 检查文件夹下是否有子文件夹
-        List<DocumentFolder> childFolders = documentFolderMapper.findByParentId(id);
+        final List<DocumentFolder> childFolders = documentFolderMapper.findByParentId(id);
         if (!childFolders.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件夹下存在子文件夹，无法删除");
         }
 
         // 检查文件夹下是否有文档
-        int documentCount = documentFolderMapper.countDocumentsInFolder(id);
+        final int documentCount = documentFolderMapper.countDocumentsInFolder(id);
         if (documentCount > 0) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件夹下存在文档，无法删除");
         }
@@ -133,7 +133,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DocumentFolder> listByProjectId(Long projectId) {
+    public List<DocumentFolder> listByProjectId(final Long projectId) {
         log.info("查询项目文件夹, projectId={}", projectId);
 
         if (projectId == null) {
@@ -144,7 +144,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     }
 
     @Override
-    public List<DocumentFolder> findByParentId(Long parentId) {
+    public List<DocumentFolder> findByParentId(final Long parentId) {
         log.info("查询父文件夹下的子文件夹, parentId={}", parentId);
 
         if (parentId == null) {
@@ -155,7 +155,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     }
 
     @Override
-    public List<DocumentFolder> listByProjectIdAndParentId(Long projectId, Long parentId) {
+    public List<DocumentFolder> listByProjectIdAndParentId(final Long projectId, final Long parentId) {
         log.info("查询项目中指定父文件夹下的子文件夹, projectId={}, parentId={}", projectId, parentId);
 
         if (projectId == null) {
@@ -170,7 +170,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     }
 
     @Override
-    public List<IDocumentFolderService.DocumentFolderTreeNode> getFolderTree(Long projectId) {
+    public List<IDocumentFolderService.DocumentFolderTreeNode> getFolderTree(final Long projectId) {
         log.info("获取文件夹树形结构, projectId={}", projectId);
 
         List<DocumentFolder> allFolders;
@@ -191,16 +191,16 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
     }
 
     @Override
-    public PageResult<DocumentFolder> listFolders(Integer page, Integer pageSize,
-                                                  Long projectId, Long parentId) {
+    public PageResult<DocumentFolder> listFolders(final Integer page, final Integer pageSize,
+                                                  final Long projectId, final Long parentId) {
         log.info("分页查询文件夹列表, page={}, pageSize={}, projectId={}, parentId={}",
                 page, pageSize, projectId, parentId);
 
         // 构建分页对象
-        Page<DocumentFolder> pageParam = new Page<>(page, pageSize);
+        final Page<DocumentFolder> pageParam = new Page<>(page, pageSize);
 
         // 构建查询条件
-        LambdaQueryWrapper<DocumentFolder> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<DocumentFolder> queryWrapper = new LambdaQueryWrapper<>();
 
         if (projectId != null) {
             queryWrapper.eq(DocumentFolder::getProjectId, projectId);
@@ -211,7 +211,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
         queryWrapper.orderByAsc(DocumentFolder::getSortOrder);
 
         // 执行查询
-        IPage<DocumentFolder> result = documentFolderMapper.selectPage(pageParam, queryWrapper);
+        final IPage<DocumentFolder> result = documentFolderMapper.selectPage(pageParam, queryWrapper);
 
         log.info("查询文件夹列表成功, total={}", result.getTotal());
         return PageResult.of(result.getRecords(), result.getTotal(), page, pageSize);
@@ -224,7 +224,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
      * @return 文件夹ID到文件夹名称的映射
      */
     @Override
-    public Map<Long, String> getFolderNamesByIds(List<Long> folderIds) {
+    public Map<Long, String> getFolderNamesByIds(final List<Long> folderIds) {
         log.info("批量获取文件夹名称, folderIds={}", folderIds);
 
         if (folderIds == null || folderIds.isEmpty()) {
@@ -232,9 +232,9 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
         }
 
         // 查询文件夹列表
-        LambdaQueryWrapper<DocumentFolder> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<DocumentFolder> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.in(DocumentFolder::getId, folderIds);
-        List<DocumentFolder> folders = documentFolderMapper.selectList(queryWrapper);
+        final List<DocumentFolder> folders = documentFolderMapper.selectList(queryWrapper);
         if (folders == null || folders.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -250,7 +250,7 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
      * @param folder    文件夹实体
      * @param isCreate  是否为创建操作
      */
-    private void validateFolder(DocumentFolder folder, boolean isCreate) {
+    private void validateFolder(final DocumentFolder folder, final boolean isCreate) {
         if (folder == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件夹信息不能为空");
         }
@@ -279,34 +279,34 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
      * @param folders 文件夹列表
      * @return 树形结构列表
      */
-    private List<IDocumentFolderService.DocumentFolderTreeNode> buildFolderTree(List<DocumentFolder> folders) {
+    private List<IDocumentFolderService.DocumentFolderTreeNode> buildFolderTree(final List<DocumentFolder> folders) {
         if (folders == null || folders.isEmpty()) {
             return Collections.emptyList();
         }
 
         // 转换为TreeNode列表
-        List<IDocumentFolderService.DocumentFolderTreeNode> nodes = folders.stream()
+        final List<IDocumentFolderService.DocumentFolderTreeNode> nodes = folders.stream()
                 .map(this::convertToTreeNode)
                 .collect(Collectors.toList());
 
         // 构建父子关系
-        Map<Long, IDocumentFolderService.DocumentFolderTreeNode> nodeMap = new HashMap<>();
-        List<IDocumentFolderService.DocumentFolderTreeNode> rootNodes = new ArrayList<>();
+        final Map<Long, IDocumentFolderService.DocumentFolderTreeNode> nodeMap = new HashMap<>();
+        final List<IDocumentFolderService.DocumentFolderTreeNode> rootNodes = new ArrayList<>();
 
         // 建立ID到节点的映射
-        for (IDocumentFolderService.DocumentFolderTreeNode node : nodes) {
+        for (final IDocumentFolderService.DocumentFolderTreeNode node : nodes) {
             nodeMap.put(node.getId(), node);
         }
 
         // 构建树形结构
-        for (IDocumentFolderService.DocumentFolderTreeNode node : nodes) {
-            Long parentId = node.getParentId();
+        for (final IDocumentFolderService.DocumentFolderTreeNode node : nodes) {
+            final Long parentId = node.getParentId();
             if (parentId == null || parentId == 0) {
                 // 根节点
                 rootNodes.add(node);
             } else {
                 // 子节点
-                IDocumentFolderService.DocumentFolderTreeNode parentNode = nodeMap.get(parentId);
+                final IDocumentFolderService.DocumentFolderTreeNode parentNode = nodeMap.get(parentId);
                 if (parentNode != null) {
                     if (parentNode.getChildren() == null) {
                         parentNode.setChildren(new ArrayList<>());
@@ -325,8 +325,8 @@ public class DocumentFolderServiceImpl implements IDocumentFolderService {
      * @param folder 文件夹实体
      * @return 树节点
      */
-    private IDocumentFolderService.DocumentFolderTreeNode convertToTreeNode(DocumentFolder folder) {
-        IDocumentFolderService.DocumentFolderTreeNode node = new IDocumentFolderService.DocumentFolderTreeNode();
+    private IDocumentFolderService.DocumentFolderTreeNode convertToTreeNode(final DocumentFolder folder) {
+        final IDocumentFolderService.DocumentFolderTreeNode node = new IDocumentFolderService.DocumentFolderTreeNode();
         node.setId(folder.getId());
         node.setName(folder.getName());
         node.setDescription(folder.getDescription());

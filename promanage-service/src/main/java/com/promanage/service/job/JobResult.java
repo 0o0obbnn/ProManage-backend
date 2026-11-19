@@ -31,7 +31,7 @@ public record JobResult(
      * @param resultRef 结果引用（JSON 或 URL）
      * @return 成功 JobResult
      */
-    public static JobResult success(String resultRef) {
+    public static JobResult success(final String resultRef) {
         return new JobResult(Status.SUCCESS, resultRef, null);
     }
 
@@ -41,7 +41,7 @@ public record JobResult(
      * @param error 失败原因
      * @return 失败 JobResult
      */
-    public static JobResult failure(String error) {
+    public static JobResult failure(final String error) {
         return new JobResult(Status.FAILED, null, error);
     }
 
@@ -52,7 +52,7 @@ public record JobResult(
      * @param resultRef 部分结果引用
      * @return 失败 JobResult
      */
-    public static JobResult failure(String error, String resultRef) {
+    public static JobResult failure(final String error, final String resultRef) {
         return new JobResult(Status.FAILED, resultRef, error);
     }
 }

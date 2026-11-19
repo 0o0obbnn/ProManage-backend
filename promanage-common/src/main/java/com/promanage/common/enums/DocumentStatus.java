@@ -27,11 +27,11 @@ public enum DocumentStatus {
     private final String description;
 
     @JsonCreator
-    public static DocumentStatus fromApiValue(String apiValue) {
+    public static DocumentStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (DocumentStatus status : values()) {
+        for (final DocumentStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -39,11 +39,11 @@ public enum DocumentStatus {
         return null;
     }
 
-    public static DocumentStatus getByCode(Integer code) {
+    public static DocumentStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (DocumentStatus status : values()) {
+        for (final DocumentStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }
@@ -51,11 +51,11 @@ public enum DocumentStatus {
         return null;
     }
 
-    public static Integer toCode(String statusStr) {
+    public static Integer toCode(final String statusStr) {
         if (statusStr == null) {
             return null;
         }
-        for (DocumentStatus ds : values()) {
+        for (final DocumentStatus ds : values()) {
             if (ds.name().equalsIgnoreCase(statusStr) || ds.getDescription().equalsIgnoreCase(statusStr) || ds.getApiValue().equalsIgnoreCase(statusStr)) {
                 return ds.getCode();
             }

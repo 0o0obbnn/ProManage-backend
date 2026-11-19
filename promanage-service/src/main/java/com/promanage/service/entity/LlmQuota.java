@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 @TableName("tb_llm_quota")
 @Schema(description = "Monthly LLM usage quotas per organization")
 public class LlmQuota extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     private Long organizationId;
 

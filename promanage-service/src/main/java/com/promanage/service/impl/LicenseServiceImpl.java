@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.Organization;
@@ -48,7 +49,7 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(readOnly = true)
-    public LicenseOverviewResponse getOverview(Long organizationId) {
+    public LicenseOverviewResponse getOverview(final Long organizationId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
 
@@ -59,10 +60,10 @@ public class LicenseServiceImpl implements ILicenseService {
             refreshStatusIfNeeded(license);
         }
 
-        UsageSnapshot snapshot = captureTodayUsageSnapshot(organizationId, null);
-        int activeSeats = snapshot.getActiveSeats() == null ? 0 : snapshot.getActiveSeats();
-        int seatsQuota = license.getSeatsQuota() == null ? 0 : license.getSeatsQuota();
-        double ratio = seatsQuota <= 0 ? 1D : ((double) activeSeats / seatsQuota);
+        final UsageSnapshot snapshot = captureTodayUsageSnapshot(organizationId, null);
+        final int activeSeats = snapshot.getActiveSeats() == null ? 0 : snapshot.getActiveSeats();
+        final int seatsQuota = license.getSeatsQuota() == null ? 0 : license.getSeatsQuota();
+        final double ratio = seatsQuota <= 0 ? 1D : ((double) activeSeats / seatsQuota);
 
         return LicenseOverviewResponse.builder()
                 .organizationId(organizationId)
@@ -83,7 +84,7 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public License activateLicense(Long organizationId, LicenseActivateRequest request, Long operatorId) {
+    public License activateLicense(final Long organizationId, final LicenseActivateRequest request, final Long operatorId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
         validateActivateRequest(request);
@@ -95,7 +96,7 @@ public class LicenseServiceImpl implements ILicenseService {
             license.setDeleted(false);
         }
 
-        license.setPlanType(request.getPlanType().trim().toUpperCase());
+        license.setPlanType(request.getPlanType().trim().toUpperCase(Locale.ROOT));
         license.setSeatsQuota(request.getSeatsQuota());
         license.setValidUntil(request.getValidUntil());
         license.setStatus(STATUS_ACTIVE);
@@ -114,12 +115,12 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public License renewLicense(Long organizationId, LicenseRenewRequest request, Long operatorId) {
+    public License renewLicense(final Long organizationId, final LicenseRenewRequest request, final Long operatorId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
         validateRenewRequest(request);
 
-        License license = getLatestLicense(organizationId);
+        final License license = getLatestLicense(organizationId);
         if (license == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "许可证不存在，无法续期");
         }
@@ -130,7 +131,7 @@ public class LicenseServiceImpl implements ILicenseService {
         }
 
         if (StringUtils.isNotBlank(request.getPlanType())) {
-            license.setPlanType(request.getPlanType().trim().toUpperCase());
+            license.setPlanType(request.getPlanType().trim().toUpperCase(Locale.ROOT));
         }
         if (request.getSeatsQuota() != null) {
             license.setSeatsQuota(request.getSeatsQuota());
@@ -146,11 +147,11 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public License revokeLicense(Long organizationId, Long operatorId) {
+    public License revokeLicense(final Long organizationId, final Long operatorId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
 
-        License license = getLatestLicense(organizationId);
+        final License license = getLatestLicense(organizationId);
         if (license == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "许可证不存在");
         }
@@ -167,7 +168,7 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void assertSeatQuotaAvailable(Long organizationId) {
+    public void assertSeatQuotaAvailable(final Long organizationId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
 
@@ -182,8 +183,8 @@ public class LicenseServiceImpl implements ILicenseService {
             throw new BusinessException(ResultCode.FORBIDDEN, "组织许可证状态不可用: " + license.getStatus());
         }
 
-        int seatsQuota = license.getSeatsQuota() == null ? 0 : license.getSeatsQuota();
-        long activeSeats = countActiveSeats(organizationId);
+        final int seatsQuota = license.getSeatsQuota() == null ? 0 : license.getSeatsQuota();
+        final long activeSeats = countActiveSeats(organizationId);
         if (activeSeats >= seatsQuota) {
             throw new BusinessException(ResultCode.FORBIDDEN,
                     "组织席位已达上限: " + activeSeats + "/" + seatsQuota);
@@ -192,18 +193,18 @@ public class LicenseServiceImpl implements ILicenseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public License ensureTrialLicense(Long organizationId, Long operatorId) {
+    public License ensureTrialLicense(final Long organizationId, final Long operatorId) {
         validateOrganizationId(organizationId);
         loadOrganization(organizationId);
 
-        License license = getLatestLicense(organizationId);
+        final License license = getLatestLicense(organizationId);
         if (license != null) {
             refreshStatusIfNeeded(license);
             return license;
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        License trial = new License();
+        final LocalDateTime now = LocalDateTime.now();
+        final License trial = new License();
         trial.setOrganizationId(organizationId);
         trial.setPlanType(DEFAULT_PLAN);
         trial.setSeatsQuota(DEFAULT_TRIAL_SEATS_QUOTA);
@@ -219,16 +220,16 @@ public class LicenseServiceImpl implements ILicenseService {
         return trial;
     }
 
-    private UsageSnapshot captureTodayUsageSnapshot(Long organizationId, Long operatorId) {
-        LocalDate today = LocalDate.now();
-        LambdaQueryWrapper<UsageSnapshot> wrapper = new LambdaQueryWrapper<UsageSnapshot>()
+    private UsageSnapshot captureTodayUsageSnapshot(final Long organizationId, final Long operatorId) {
+        final LocalDate today = LocalDate.now();
+        final LambdaQueryWrapper<UsageSnapshot> wrapper = new LambdaQueryWrapper<UsageSnapshot>()
                 .eq(UsageSnapshot::getOrganizationId, organizationId)
                 .eq(UsageSnapshot::getSnapshotDate, today)
                 .orderByDesc(UsageSnapshot::getId)
                 .last("LIMIT 1");
         UsageSnapshot snapshot = usageSnapshotMapper.selectOne(wrapper);
 
-        int activeSeats = (int) countActiveSeats(organizationId);
+        final int activeSeats = (int) countActiveSeats(organizationId);
         if (snapshot == null) {
             snapshot = new UsageSnapshot();
             snapshot.setOrganizationId(organizationId);
@@ -249,15 +250,15 @@ public class LicenseServiceImpl implements ILicenseService {
         return snapshot;
     }
 
-    private void refreshStatusIfNeeded(License license) {
-        LocalDateTime now = LocalDateTime.now();
-        String status = license.getStatus();
+    private void refreshStatusIfNeeded(final License license) {
+        final LocalDateTime now = LocalDateTime.now();
+        final String status = license.getStatus();
 
         if (STATUS_REVOKED.equals(status)) {
             return;
         }
         if (STATUS_TRIAL.equals(status)) {
-            LocalDateTime trialEnd = license.getTrialEndAt();
+            final LocalDateTime trialEnd = license.getTrialEndAt();
             if (trialEnd != null && trialEnd.isBefore(now)) {
                 license.setStatus(STATUS_EXPIRED);
                 licenseMapper.updateById(license);
@@ -265,7 +266,7 @@ public class LicenseServiceImpl implements ILicenseService {
             return;
         }
         if (STATUS_ACTIVE.equals(status)) {
-            LocalDateTime validUntil = license.getValidUntil();
+            final LocalDateTime validUntil = license.getValidUntil();
             if (validUntil != null && validUntil.isBefore(now)) {
                 license.setStatus(STATUS_EXPIRED);
                 licenseMapper.updateById(license);
@@ -273,8 +274,8 @@ public class LicenseServiceImpl implements ILicenseService {
         }
     }
 
-    private License getLatestLicense(Long organizationId) {
-        LambdaQueryWrapper<License> wrapper = new LambdaQueryWrapper<License>()
+    private License getLatestLicense(final Long organizationId) {
+        final LambdaQueryWrapper<License> wrapper = new LambdaQueryWrapper<License>()
                 .eq(License::getOrganizationId, organizationId)
                 .eq(License::getDeleted, false)
                 .orderByDesc(License::getId)
@@ -282,20 +283,20 @@ public class LicenseServiceImpl implements ILicenseService {
         return licenseMapper.selectOne(wrapper);
     }
 
-    private long countActiveSeats(Long organizationId) {
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<User>()
+    private long countActiveSeats(final Long organizationId) {
+        final LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<User>()
                 .eq(User::getOrganizationId, organizationId)
                 .and(w -> w.isNull(User::getDeleted).or().eq(User::getDeleted, false));
         return userMapper.selectCount(wrapper);
     }
 
-    private void validateOrganizationId(Long organizationId) {
+    private void validateOrganizationId(final Long organizationId) {
         if (organizationId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "organizationId不能为空");
         }
     }
 
-    private void validateActivateRequest(LicenseActivateRequest request) {
+    private void validateActivateRequest(final LicenseActivateRequest request) {
         if (request == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "激活请求不能为空");
         }
@@ -304,7 +305,7 @@ public class LicenseServiceImpl implements ILicenseService {
         }
     }
 
-    private void validateRenewRequest(LicenseRenewRequest request) {
+    private void validateRenewRequest(final LicenseRenewRequest request) {
         if (request == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "续期请求不能为空");
         }
@@ -313,15 +314,15 @@ public class LicenseServiceImpl implements ILicenseService {
         }
     }
 
-    private Organization loadOrganization(Long organizationId) {
-        Organization organization = organizationMapper.selectById(organizationId);
+    private Organization loadOrganization(final Long organizationId) {
+        final Organization organization = organizationMapper.selectById(organizationId);
         if (organization == null || organization.getDeleted()) {
             throw new BusinessException(ResultCode.NOT_FOUND, "组织不存在");
         }
         return organization;
     }
 
-    private void persist(License license, Long operatorId) {
+    private void persist(final License license, final Long operatorId) {
         if (license.getId() == null) {
             license.setCreatorId(operatorId);
             licenseMapper.insert(license);

@@ -201,8 +201,6 @@ secrets/
 code-review/
 .omx/
 .gitnexus
-# Added by code-review-graph
-.code-review-graph/
 .codegraph
 # Other agent/tooling artifacts (do not commit)
 .mimo/

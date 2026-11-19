@@ -16,10 +16,13 @@ import java.util.Base64;
  * @since 2025-10-03
  */
 @Slf4j
-public class JwtSecretGenerator {
+public final class JwtSecretGenerator {
 
     private static final int DEFAULT_SECRET_LENGTH = 64; // 512 bits minimum for HS512
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    private JwtSecretGenerator() {
+    }
 
     /**
      * Generate a cryptographically secure JWT secret
@@ -36,15 +39,15 @@ public class JwtSecretGenerator {
      * @param length Secret length in bytes (minimum 64)
      * @return Base64-encoded secret string
      */
-    public static String generateSecret(int length) {
+    public static String generateSecret(final int length) {
         if (length < 64) {
             throw new IllegalArgumentException("Secret length must be at least 64 bytes for HS512 algorithm");
         }
 
-        byte[] secretBytes = new byte[length];
+        final byte[] secretBytes = new byte[length];
         SECURE_RANDOM.nextBytes(secretBytes);
 
-        String secret = Base64.getEncoder().encodeToString(secretBytes);
+        final String secret = Base64.getEncoder().encodeToString(secretBytes);
 
         log.info("Generated secure JWT secret with {} bytes ({} characters)", length, secret.length());
         return secret;
@@ -56,22 +59,22 @@ public class JwtSecretGenerator {
      * @param input Input string
      * @return Entropy in bits
      */
-    public static double calculateEntropy(String input) {
+    public static double calculateEntropy(final String input) {
         if (input == null || input.isEmpty()) {
             return 0.0;
         }
 
-        int[] charCounts = new int[256]; // Extended ASCII
-        for (char c : input.toCharArray()) {
+        final int[] charCounts = new int[256]; // Extended ASCII
+        for (final char c : input.toCharArray()) {
             charCounts[c]++;
         }
 
         double entropy = 0.0;
-        int length = input.length();
+        final int length = input.length();
 
-        for (int count : charCounts) {
+        for (final int count : charCounts) {
             if (count > 0) {
-                double probability = (double) count / length;
+                final double probability = (double) count / length;
                 entropy -= probability * (Math.log(probability) / Math.log(2));
             }
         }
@@ -85,25 +88,25 @@ public class JwtSecretGenerator {
      * @param secret Secret to validate
      * @return true if secret is strong enough
      */
-    public static boolean isStrongSecret(String secret) {
+    public static boolean isStrongSecret(final String secret) {
         if (secret == null || secret.length() < 64) {
             return false;
         }
 
         // Check entropy (minimum 256 bits)
-        double entropy = calculateEntropy(secret);
+        final double entropy = calculateEntropy(secret);
         if (entropy < 256) {
             log.warn("Secret has insufficient entropy: {} bits", entropy);
             return false;
         }
 
         // Check for character variety
-        boolean hasLower = secret.chars().anyMatch(Character::isLowerCase);
-        boolean hasUpper = secret.chars().anyMatch(Character::isUpperCase);
-        boolean hasDigit = secret.chars().anyMatch(Character::isDigit);
-        boolean hasSpecial = secret.chars().anyMatch(ch -> !Character.isLetterOrDigit(ch));
+        final boolean hasLower = secret.chars().anyMatch(Character::isLowerCase);
+        final boolean hasUpper = secret.chars().anyMatch(Character::isUpperCase);
+        final boolean hasDigit = secret.chars().anyMatch(Character::isDigit);
+        final boolean hasSpecial = secret.chars().anyMatch(ch -> !Character.isLetterOrDigit(ch));
 
-        int varietyCount = (hasLower ? 1 : 0) + (hasUpper ? 1 : 0) +
+        final int varietyCount = (hasLower ? 1 : 0) + (hasUpper ? 1 : 0) +
                           (hasDigit ? 1 : 0) + (hasSpecial ? 1 : 0);
 
         if (varietyCount < 3) {
@@ -119,6 +122,7 @@ public class JwtSecretGenerator {
      *
      * @param args Command line arguments
      */
+    @SuppressWarnings("PMD.SystemPrintln") // 部署期 CLI 工具：secret 必须直出控制台，写日志文件反而留存敏感值
     public static void main(String[] args) {
         System.out.println("=== ProManage JWT Secret Generator ===");
         System.out.println();
@@ -128,8 +132,8 @@ public class JwtSecretGenerator {
         System.out.println("----------------------------------------");
 
         for (int i = 1; i <= 3; i++) {
-            String secret = generateSecret();
-            double entropy = calculateEntropy(secret);
+            final String secret = generateSecret();
+            final double entropy = calculateEntropy(secret);
 
             System.out.println("Secret " + i + ":");
             System.out.println(secret);

@@ -49,7 +49,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createChangeRequest(ChangeRequest changeRequest) {
+    public Long createChangeRequest(final ChangeRequest changeRequest) {
         log.info("创建变更请求, title={}, projectId={}",
                 changeRequest != null ? changeRequest.getTitle() : null,
                 changeRequest != null ? changeRequest.getProjectId() : null);
@@ -57,14 +57,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求信息不能为空");
         }
-        if (changeRequest.getTitle() == null || changeRequest.getTitle().trim().isEmpty()) {
+        if (changeRequest.getTitle() == null || changeRequest.getTitle().isBlank()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求标题不能为空");
         }
         if (changeRequest.getProjectId() == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         if (!permissionService.isProjectMember(currentUserId, changeRequest.getProjectId())) {
@@ -82,7 +82,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setCreatorId(currentUserId);
         changeRequest.setUpdaterId(currentUserId);
 
-        int result = changeRequestMapper.insert(changeRequest);
+        final int result = changeRequestMapper.insert(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "创建变更请求失败");
         }
@@ -93,33 +93,33 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateChangeRequest(ChangeRequest changeRequest) {
+    public void updateChangeRequest(final ChangeRequest changeRequest) {
         log.info("更新变更请求, id={}, title={}", changeRequest.getId(), changeRequest.getTitle());
 
         if (changeRequest.getId() == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         if (!permissionService.canAccessChangeRequest(currentUserId, changeRequest.getId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您无权修改此变更请求");
         }
 
-        ChangeRequest existing = getChangeRequestByIdWithoutPermissionCheck(changeRequest.getId());
+        final ChangeRequest existing = getChangeRequestByIdWithoutPermissionCheck(changeRequest.getId());
         if (existing == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
-        ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(existing.getStatus());
+        final ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(existing.getStatus());
         if (currentStatus == null || !currentStatus.isEditable()) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "只有草稿状态的变更请求可以更新");
         }
 
         changeRequest.setUpdaterId(currentUserId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "更新变更请求失败");
         }
@@ -129,7 +129,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteChangeRequest(Long changeRequestId, Long userId) {
+    public void deleteChangeRequest(final Long changeRequestId, final Long userId) {
         log.info("删除变更请求, id={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
@@ -140,12 +140,12 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您无权删除此变更请求");
         }
 
-        ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
-        ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(changeRequest.getStatus());
+        final ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(changeRequest.getStatus());
         if (currentStatus == null || !currentStatus.isDeletable()) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "只有草稿状态的变更请求可以删除");
         }
@@ -153,7 +153,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setDeleted(true);
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "删除变更请求失败");
         }
@@ -162,12 +162,12 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public ChangeRequest getChangeRequestById(Long changeRequestId) {
+    public ChangeRequest getChangeRequestById(final Long changeRequestId) {
         if (changeRequestId == null) {
             return null;
         }
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         if (!permissionService.canAccessChangeRequest(currentUserId, changeRequestId)) {
@@ -175,7 +175,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         }
 
         log.debug("查询变更请求详情, id={}", changeRequestId);
-        ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
         if (changeRequest != null && !changeRequest.getDeleted()) {
             log.debug("变更请求查询成功, id={}, title={}", changeRequestId, changeRequest.getTitle());
             return changeRequest;
@@ -183,11 +183,11 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         return null;
     }
 
-    private ChangeRequest getChangeRequestByIdWithoutPermissionCheck(Long changeRequestId) {
+    private ChangeRequest getChangeRequestByIdWithoutPermissionCheck(final Long changeRequestId) {
         if (changeRequestId == null) {
             return null;
         }
-        ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
         if (changeRequest != null && !changeRequest.getDeleted()) {
             return changeRequest;
         }
@@ -195,33 +195,29 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public PageResult<ChangeRequest> listChangeRequests(Long projectId, Integer page, Integer pageSize,
-                                                      String status, Integer priority, String impactLevel,
-                                                      Long assigneeId, Long requesterId, Long reviewerId,
-                                                      String keyword, String tags) {
+    public PageResult<ChangeRequest> listChangeRequests(final Long projectId, final Integer page, final Integer pageSize,
+                                                      final String status, final Integer priority, final String impactLevel,
+                                                      final Long assigneeId, final Long requesterId, final Long reviewerId,
+                                                      final String keyword, final String tags) {
         log.debug("查询变更请求列表, projectId={}, page={}, pageSize={}, status={}, priority={}, impactLevel={}, assigneeId={}, requesterId={}, reviewerId={}, keyword={}, tags={}",
                 projectId, page, pageSize, status, priority, impactLevel, assigneeId, requesterId, reviewerId, keyword, tags);
 
-        if (page == null || page < 1) {
-            page = 1;
-        }
-        if (pageSize == null || pageSize < 1) {
-            pageSize = 20;
-        }
+        final int effectivePage = (page == null || page < 1) ? 1 : page;
+        final int effectivePageSize = (pageSize == null || pageSize < 1) ? 20 : pageSize;
 
-        LambdaQueryWrapper<ChangeRequest> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ChangeRequest> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(ChangeRequest::getDeleted, false);
 
         if (projectId != null) {
             queryWrapper.eq(ChangeRequest::getProjectId, projectId);
         }
-        if (status != null && !status.trim().isEmpty()) {
+        if (status != null && !status.isBlank()) {
             queryWrapper.eq(ChangeRequest::getStatus, status);
         }
         if (priority != null) {
             queryWrapper.eq(ChangeRequest::getPriority, priority);
         }
-        if (impactLevel != null && !impactLevel.trim().isEmpty()) {
+        if (impactLevel != null && !impactLevel.isBlank()) {
             queryWrapper.eq(ChangeRequest::getImpactLevel, impactLevel);
         }
         if (assigneeId != null) {
@@ -233,28 +229,28 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         if (reviewerId != null) {
             queryWrapper.eq(ChangeRequest::getReviewerId, reviewerId);
         }
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            String keywordPattern = "%" + keyword.trim() + "%";
+        if (keyword != null && !keyword.isBlank()) {
+            final String keywordPattern = "%" + keyword.trim() + "%";
             queryWrapper.and(wrapper -> wrapper
                     .like(ChangeRequest::getTitle, keywordPattern)
                     .or()
                     .like(ChangeRequest::getDescription, keywordPattern)
             );
         }
-        if (tags != null && !tags.trim().isEmpty()) {
+        if (tags != null && !tags.isBlank()) {
             queryWrapper.like(ChangeRequest::getTags, tags);
         }
 
         queryWrapper.orderByDesc(ChangeRequest::getCreateTime);
 
-        Page<ChangeRequest> pageParam = new Page<>(page, pageSize);
-        IPage<ChangeRequest> pageResult = changeRequestMapper.selectPage(pageParam, queryWrapper);
+        final Page<ChangeRequest> pageParam = new Page<>(effectivePage, effectivePageSize);
+        final IPage<ChangeRequest> pageResult = changeRequestMapper.selectPage(pageParam, queryWrapper);
 
-        PageResult<ChangeRequest> result = PageResult.of(
+        final PageResult<ChangeRequest> result = PageResult.of(
                 pageResult.getRecords(),
                 pageResult.getTotal(),
-                page,
-                pageSize
+                effectivePage,
+                effectivePageSize
         );
 
         log.debug("变更请求列表查询完成, 总数={}, 当前页={}", result.getTotal(), result.getPage());
@@ -263,7 +259,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void approveChangeRequest(Long changeRequestId, String decision, String comments, Long userId) {
+    public void approveChangeRequest(final Long changeRequestId, final String decision, String comments, final Long userId) {
         log.info("审批变更请求, id={}, decision={}, userId={}", changeRequestId, decision, userId);
 
         if (changeRequestId == null) {
@@ -277,7 +273,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             throw new BusinessException(ResultCode.FORBIDDEN, "您无权审批此变更请求，需要项目管理员权限");
         }
 
-        ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -286,13 +282,13 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "变更请求当前状态不允许审批");
         }
 
-        String newStatus = "APPROVED".equals(decision) ?
+        final String newStatus = "APPROVED".equals(decision) ?
                 ChangeRequestStatus.APPROVED.getCode() : ChangeRequestStatus.REJECTED.getCode();
         changeRequest.setStatus(newStatus);
         changeRequest.setReviewerId(userId);
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "审批变更请求失败");
         }
@@ -303,8 +299,8 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         // 事件经 OutboxEventWriter 同事务写入 tb_event_outbox，由 OutboxRelay 异步投递给
         // 通知/审计消费者。仅 APPROVED 发布（REJECTED 不在本次示范范围）。
         if ("APPROVED".equals(decision)) {
-            Project project = projectService.getById(changeRequest.getProjectId());
-            ChangeApprovedEvent event = new ChangeApprovedEvent(
+            final Project project = projectService.getById(changeRequest.getProjectId());
+            final ChangeApprovedEvent event = new ChangeApprovedEvent(
                     changeRequestId,
                     userId,
                     changeRequest.getRequesterId(),
@@ -317,14 +313,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public List<ChangeRequestImpact> getChangeRequestImpacts(Long changeRequestId) {
+    public List<ChangeRequestImpact> getChangeRequestImpacts(final Long changeRequestId) {
         if (changeRequestId == null) {
             return List.of();
         }
 
         log.debug("查询变更请求影响分析, changeRequestId={}", changeRequestId);
 
-        LambdaQueryWrapper<ChangeRequestImpact> wrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
+        final LambdaQueryWrapper<ChangeRequestImpact> wrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
                 .eq(ChangeRequestImpact::getChangeRequestId, changeRequestId)
                 .eq(ChangeRequestImpact::getDeleted, false)
                 .orderByDesc(ChangeRequestImpact::getCreateTime);
@@ -335,33 +331,33 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public List<ChangeRequestImpact> analyzeChangeRequestImpact(Long changeRequestId, boolean forceRefresh) {
+    public List<ChangeRequestImpact> analyzeChangeRequestImpact(final Long changeRequestId, final boolean forceRefresh) {
         log.info("执行变更请求影响分析, changeRequestId={}, forceRefresh={}", changeRequestId, forceRefresh);
 
         if (changeRequestId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
-        List<ChangeRequestImpact> existingImpacts = getChangeRequestImpacts(changeRequestId);
+        final List<ChangeRequestImpact> existingImpacts = getChangeRequestImpacts(changeRequestId);
         if (!forceRefresh && !existingImpacts.isEmpty()) {
             return existingImpacts;
         }
 
-        List<ChangeRequestImpact> impacts = changeRequestImpactAnalyzer.analyze(changeRequest);
+        final List<ChangeRequestImpact> impacts = changeRequestImpactAnalyzer.analyze(changeRequest);
 
         if (forceRefresh) {
-            LambdaQueryWrapper<ChangeRequestImpact> deleteWrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
+            final LambdaQueryWrapper<ChangeRequestImpact> deleteWrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
                     .eq(ChangeRequestImpact::getChangeRequestId, changeRequestId);
             changeRequestImpactMapper.delete(deleteWrapper);
         }
 
         if (!impacts.isEmpty()) {
-            for (ChangeRequestImpact impact : impacts) {
+            for (final ChangeRequestImpact impact : impacts) {
                 impact.setChangeRequestId(changeRequestId);
                 impact.setCreatorId(changeRequest.getRequesterId());
                 impact.setUpdaterId(changeRequest.getRequesterId());
@@ -375,14 +371,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public void validateImpactAnalysis(Long impactId, boolean isValid, Long userId) {
+    public void validateImpactAnalysis(final Long impactId, final boolean isValid, final Long userId) {
         log.info("验证影响分析, impactId={}, isValid={}, userId={}", impactId, isValid, userId);
 
         if (impactId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "影响分析ID不能为空");
         }
 
-        ChangeRequestImpact impact = changeRequestImpactMapper.selectById(impactId);
+        final ChangeRequestImpact impact = changeRequestImpactMapper.selectById(impactId);
         if (impact == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "影响分析不存在");
         }
@@ -392,7 +388,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         impact.setVerifiedAt(java.time.LocalDateTime.now());
         impact.setUpdaterId(userId);
 
-        int result = changeRequestImpactMapper.updateById(impact);
+        final int result = changeRequestImpactMapper.updateById(impact);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "验证影响分析失败");
         }
@@ -401,46 +397,46 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public PageResult<ChangeRequest> listChangeRequestsByUser(Long userId, Integer page, Integer size, String status) {
+    public PageResult<ChangeRequest> listChangeRequestsByUser(final Long userId, final Integer page, final Integer size, final String status) {
         return listChangeRequests(null, page, size, status, null, null, null, userId, null, null, null);
     }
 
     @Override
-    public PageResult<ChangeRequest> listPendingApprovalChangeRequests(Long reviewerId, Integer page, Integer size) {
+    public PageResult<ChangeRequest> listPendingApprovalChangeRequests(final Long reviewerId, final Integer page, final Integer size) {
         return listChangeRequests(null, page, size, ChangeRequestStatus.UNDER_REVIEW.getCode(), null, null, null, null, reviewerId, null, null);
     }
 
     @Override
-    public int countChangeRequestsByProject(Long projectId) {
+    public int countChangeRequestsByProject(final Long projectId) {
         if (projectId == null) {
             return 0;
         }
-        LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
+        final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getProjectId, projectId)
                 .eq(ChangeRequest::getDeleted, false);
         return Math.toIntExact(changeRequestMapper.selectCount(wrapper));
     }
 
     @Override
-    public int countChangeRequestsByUser(Long userId, String status) {
+    public int countChangeRequestsByUser(final Long userId, final String status) {
         if (userId == null) {
             return 0;
         }
-        LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
+        final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getRequesterId, userId)
                 .eq(ChangeRequest::getDeleted, false);
-        if (status != null && !status.trim().isEmpty()) {
+        if (status != null && !status.isBlank()) {
             wrapper.eq(ChangeRequest::getStatus, status);
         }
         return Math.toIntExact(changeRequestMapper.selectCount(wrapper));
     }
 
     @Override
-    public int countPendingApprovalChangeRequests(Long reviewerId) {
+    public int countPendingApprovalChangeRequests(final Long reviewerId) {
         if (reviewerId == null) {
             return 0;
         }
-        LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
+        final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getReviewerId, reviewerId)
                 .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getCode())
                 .eq(ChangeRequest::getDeleted, false);
@@ -448,52 +444,49 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public boolean hasChangeRequestPermission(Long changeRequestId, Long userId) {
+    public boolean hasChangeRequestPermission(final Long changeRequestId, final Long userId) {
         if (changeRequestId == null || userId == null) {
             return false;
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             return false;
         }
 
-        if (userId.equals(changeRequest.getRequesterId())) {
-            return true;
-        }
-
-        return projectService.isProjectMember(changeRequest.getProjectId(), userId);
+        return userId.equals(changeRequest.getRequesterId())
+                || projectService.isProjectMember(changeRequest.getProjectId(), userId);
     }
 
     @Override
-    public boolean hasChangeRequestViewPermission(Long changeRequestId, Long userId) {
+    public boolean hasChangeRequestViewPermission(final Long changeRequestId, final Long userId) {
         return hasChangeRequestPermission(changeRequestId, userId);
     }
 
     @Override
-    public boolean canApproveChangeRequest(Long changeRequestId, Long userId) {
+    public boolean canApproveChangeRequest(final Long changeRequestId, final Long userId) {
         if (changeRequestId == null || userId == null) {
             return false;
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             return false;
         }
 
-        Project project = projectService.getById(changeRequest.getProjectId());
+        final Project project = projectService.getById(changeRequest.getProjectId());
         return project != null && project.getOwnerId().equals(userId);
     }
 
     @Override
-    public void submitChangeRequest(Long changeRequestId, Long userId) {
+    public void submitChangeRequest(final Long changeRequestId, final Long userId) {
         log.info("提交变更请求, id={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -509,7 +502,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setStatus(ChangeRequestStatus.UNDER_REVIEW.getCode());
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "提交变更请求失败");
         }
@@ -518,14 +511,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public void implementChangeRequest(Long changeRequestId, Long userId) {
+    public void implementChangeRequest(final Long changeRequestId, final Long userId) {
         log.info("实施变更请求, id={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -537,7 +530,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setStatus(ChangeRequestStatus.IMPLEMENTED.getCode());
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "实施变更请求失败");
         }
@@ -546,14 +539,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public void closeChangeRequest(Long changeRequestId, Long userId) {
+    public void closeChangeRequest(final Long changeRequestId, final Long userId) {
         log.info("关闭变更请求, id={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -569,7 +562,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setStatus(ChangeRequestStatus.CLOSED.getCode());
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "关闭变更请求失败");
         }
@@ -578,14 +571,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public void reopenChangeRequest(Long changeRequestId, Long userId) {
+    public void reopenChangeRequest(final Long changeRequestId, final Long userId) {
         log.info("重新打开变更请求, id={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
         }
 
-        ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -602,7 +595,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         changeRequest.setStatus(ChangeRequestStatus.DRAFT.getCode());
         changeRequest.setUpdaterId(userId);
 
-        int result = changeRequestMapper.updateById(changeRequest);
+        final int result = changeRequestMapper.updateById(changeRequest);
         if (result <= 0) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "重新打开变更请求失败");
         }
@@ -611,7 +604,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public List<ChangeRequestApproval> getChangeRequestApprovalHistory(Long changeRequestId) {
+    public List<ChangeRequestApproval> getChangeRequestApprovalHistory(final Long changeRequestId) {
         log.debug("查询变更请求审批历史, changeRequestId={}", changeRequestId);
 
         if (changeRequestId == null) {
@@ -619,7 +612,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         }
 
         try {
-            List<ChangeRequestApproval> approvals = changeRequestApprovalMapper.findByChangeRequestId(changeRequestId);
+            final List<ChangeRequestApproval> approvals = changeRequestApprovalMapper.findByChangeRequestId(changeRequestId);
             log.debug("查询审批历史成功, changeRequestId={}, count={}", changeRequestId, approvals.size());
             return approvals;
         } catch (Exception e) {
@@ -629,7 +622,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public ChangeRequestTimelineResponse getTimeline(Long changeRequestId, Long userId) {
+    public ChangeRequestTimelineResponse getTimeline(final Long changeRequestId, final Long userId) {
         log.info("获取变更请求时间线, changeRequestId={}, userId={}", changeRequestId, userId);
 
         if (changeRequestId == null) {
@@ -640,7 +633,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             throw new BusinessException(ResultCode.FORBIDDEN, "没有权限查看此变更请求的时间线");
         }
 
-        ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
+        final ChangeRequest changeRequest = getChangeRequestByIdWithoutPermissionCheck(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -649,7 +642,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public int getChangeRequestCommentCount(Long changeRequestId) {
+    public int getChangeRequestCommentCount(final Long changeRequestId) {
         log.debug("统计变更请求评论数量, changeRequestId={}", changeRequestId);
 
         if (changeRequestId == null) {
@@ -657,7 +650,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         }
 
         try {
-            int count = commentMapper.countByEntityTypeAndEntityId("CHANGE_REQUEST", changeRequestId);
+            final int count = commentMapper.countByEntityTypeAndEntityId("CHANGE_REQUEST", changeRequestId);
             log.debug("评论数量统计成功, changeRequestId={}, count={}", changeRequestId, count);
             return count;
         } catch (Exception e) {
@@ -667,11 +660,11 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
-    public int getChangeRequestImpactCount(Long changeRequestId) {
+    public int getChangeRequestImpactCount(final Long changeRequestId) {
         if (changeRequestId == null) {
             return 0;
         }
-        LambdaQueryWrapper<ChangeRequestImpact> wrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
+        final LambdaQueryWrapper<ChangeRequestImpact> wrapper = new LambdaQueryWrapper<ChangeRequestImpact>()
                 .eq(ChangeRequestImpact::getChangeRequestId, changeRequestId)
                 .eq(ChangeRequestImpact::getDeleted, false);
         return Math.toIntExact(changeRequestImpactMapper.selectCount(wrapper));
@@ -679,29 +672,29 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public BatchOperationResult<Long> batchUpdateChangeRequestStatus(List<Long> changeRequestIds, String status, Long userId) {
+    public BatchOperationResult<Long> batchUpdateChangeRequestStatus(final List<Long> changeRequestIds, final String status, final Long userId) {
         if (changeRequestIds == null || changeRequestIds.isEmpty()) {
             return BatchOperationResult.create(0);
         }
 
         log.info("批量更新变更请求状态, count={}, status={}, userId={}", changeRequestIds.size(), status, userId);
 
-        ChangeRequestStatus targetStatus = ChangeRequestStatus.fromCode(status);
+        final ChangeRequestStatus targetStatus = ChangeRequestStatus.fromCode(status);
         if (targetStatus == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "无效的状态值: " + status);
         }
 
-        BatchOperationResult<Long> result = BatchOperationResult.create(changeRequestIds.size());
+        final BatchOperationResult<Long> result = BatchOperationResult.create(changeRequestIds.size());
 
-        for (Long changeRequestId : changeRequestIds) {
+        for (final Long changeRequestId : changeRequestIds) {
             try {
-                ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+                final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
                 if (changeRequest == null) {
                     result.addFailure(changeRequestId, "变更请求不存在");
                     continue;
                 }
 
-                ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(changeRequest.getStatus());
+                final ChangeRequestStatus currentStatus = ChangeRequestStatus.fromCode(changeRequest.getStatus());
                 if (currentStatus != null && !currentStatus.canTransitionTo(targetStatus)) {
                     result.addFailure(changeRequestId,
                         String.format("不允许从%s状态转换到%s状态", currentStatus.getDescription(), targetStatus.getDescription()));
@@ -727,14 +720,14 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
 
     @Override
     @Transactional(readOnly = true)
-    public ChangeRequestStatistics getChangeRequestStatistics(Long projectId) {
+    public ChangeRequestStatistics getChangeRequestStatistics(final Long projectId) {
         if (projectId == null) {
             return new ChangeRequestStatistics();
         }
 
-        ChangeRequestStatistics statistics = new ChangeRequestStatistics();
+        final ChangeRequestStatistics statistics = new ChangeRequestStatistics();
 
-        LambdaQueryWrapper<ChangeRequest> totalWrapper = new LambdaQueryWrapper<ChangeRequest>()
+        final LambdaQueryWrapper<ChangeRequest> totalWrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getProjectId, projectId)
                 .eq(ChangeRequest::getDeleted, false);
         statistics.setTotalCount(Math.toIntExact(changeRequestMapper.selectCount(totalWrapper)));
@@ -750,8 +743,8 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         return statistics;
     }
 
-    private int countByStatus(Long projectId, String status) {
-        LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
+    private int countByStatus(final Long projectId, final String status) {
+        final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getProjectId, projectId)
                 .eq(ChangeRequest::getStatus, status)
                 .eq(ChangeRequest::getDeleted, false);

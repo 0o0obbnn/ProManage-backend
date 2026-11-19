@@ -75,19 +75,19 @@ public class ChangeRequestController {
     @PreAuthorize("hasAnyAuthority('change:list','change:view')")
     @Operation(summary = "获取变更请求列表", description = "获取项目的变更请求列表")
     public Result<PageResult<ChangeRequestResponse>> getChangeRequests(
-            @PathVariable Long projectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) Integer priority,
-            @RequestParam(required = false) String impactLevel,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Long requesterId,
-            @RequestParam(required = false) Long reviewerId,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String tags) {
+            @PathVariable final Long projectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size,
+            @RequestParam(required = false) final String status,
+            @RequestParam(required = false) final Integer priority,
+            @RequestParam(required = false) final String impactLevel,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(required = false) final Long requesterId,
+            @RequestParam(required = false) final Long reviewerId,
+            @RequestParam(required = false) final String keyword,
+            @RequestParam(required = false) final String tags) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, impactLevel={}, assigneeId={}, requesterId={}, reviewerId={}, keyword={}, tags={}",
@@ -98,14 +98,14 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的变更请求");
         }
 
-        PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
+        final PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
                 projectId, page, size, status, priority, impactLevel, assigneeId, requesterId, reviewerId, keyword, tags);
 
-        List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
+        final List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
                 .map(this::convertToChangeRequestResponse)
                 .collect(Collectors.toList());
 
-        PageResult<ChangeRequestResponse> response = PageResult.of(
+        final PageResult<ChangeRequestResponse> response = PageResult.of(
                 changeRequestResponses,
                 changeRequestPage.getTotal(),
                 changeRequestPage.getPage(),
@@ -128,10 +128,10 @@ public class ChangeRequestController {
     @PreAuthorize("hasAuthority('change:create')")
     @Operation(summary = "创建变更请求", description = "创建新的变更请求")
     public Result<ChangeRequestResponse> createChangeRequest(
-            @PathVariable Long projectId,
-            @Valid @RequestBody CreateChangeRequestRequest request) {
+            @PathVariable final Long projectId,
+            @Valid @RequestBody final CreateChangeRequestRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建变更请求请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
@@ -141,7 +141,7 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限在此项目中创建变更请求");
         }
 
-        ChangeRequest changeRequest = new ChangeRequest();
+        final ChangeRequest changeRequest = new ChangeRequest();
         changeRequest.setTitle(request.getTitle());
         changeRequest.setDescription(request.getDescription());
         changeRequest.setReason(request.getReason());
@@ -160,10 +160,10 @@ public class ChangeRequestController {
         changeRequest.setChangeType(request.getChangeType());
         changeRequest.setProjectId(projectId);
 
-        Long changeRequestId = changeRequestService.createChangeRequest(changeRequest);
+        final Long changeRequestId = changeRequestService.createChangeRequest(changeRequest);
 
-        ChangeRequest createdChangeRequest = changeRequestService.getChangeRequestById(changeRequestId);
-        ChangeRequestResponse response = convertToChangeRequestResponse(createdChangeRequest);
+        final ChangeRequest createdChangeRequest = changeRequestService.getChangeRequestById(changeRequestId);
+        final ChangeRequestResponse response = convertToChangeRequestResponse(createdChangeRequest);
 
         log.info("变更请求创建成功, changeRequestId={}, title={}", changeRequestId, request.getTitle());
         return Result.success(response);
@@ -178,8 +178,8 @@ public class ChangeRequestController {
     @GetMapping("/change-requests/{changeRequestId}")
     @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "获取变更请求详情", description = "获取变更请求的详细信息")
-    public Result<ChangeRequestResponse> getChangeRequest(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<ChangeRequestResponse> getChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求详情请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -189,12 +189,12 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求");
         }
 
-        ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
 
-        ChangeRequestResponse response = convertToChangeRequestResponse(changeRequest);
+        final ChangeRequestResponse response = convertToChangeRequestResponse(changeRequest);
 
         log.info("获取变更请求详情成功, changeRequestId={}", changeRequestId);
         return Result.success(response);
@@ -211,10 +211,10 @@ public class ChangeRequestController {
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "更新变更请求", description = "更新变更请求信息")
     public Result<ChangeRequestResponse> updateChangeRequest(
-            @PathVariable Long changeRequestId,
-            @Valid @RequestBody UpdateChangeRequestRequest request) {
+            @PathVariable final Long changeRequestId,
+            @Valid @RequestBody final UpdateChangeRequestRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新变更请求请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -224,7 +224,7 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限编辑此变更请求");
         }
 
-        ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestService.getChangeRequestById(changeRequestId);
         if (changeRequest == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "变更请求不存在");
         }
@@ -283,8 +283,8 @@ public class ChangeRequestController {
 
         changeRequestService.updateChangeRequest(changeRequest);
 
-        ChangeRequest updatedChangeRequest = changeRequestService.getChangeRequestById(changeRequestId);
-        ChangeRequestResponse response = convertToChangeRequestResponse(updatedChangeRequest);
+        final ChangeRequest updatedChangeRequest = changeRequestService.getChangeRequestById(changeRequestId);
+        final ChangeRequestResponse response = convertToChangeRequestResponse(updatedChangeRequest);
 
         log.info("更新变更请求成功, changeRequestId={}", changeRequestId);
         return Result.success(response);
@@ -294,19 +294,19 @@ public class ChangeRequestController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "全局变更列表（兼容路径）")
     public Result<PageResult<ChangeRequestResponse>> getChangeRequestsByCurrentUser(
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) String status) {
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize,
+            @RequestParam(required = false) final String status) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
-        List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
+        final PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
+        final List<ChangeRequestResponse> changeRequestResponses = changeRequestPage.getList().stream()
                 .map(this::convertToChangeRequestResponse)
                 .collect(Collectors.toList());
 
-        PageResult<ChangeRequestResponse> response = PageResult.of(
+        final PageResult<ChangeRequestResponse> response = PageResult.of(
                 changeRequestResponses,
                 changeRequestPage.getTotal(),
                 changeRequestPage.getPage(),
@@ -319,22 +319,22 @@ public class ChangeRequestController {
     @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "变更统计（兼容路径）")
     public Result<Map<String, Object>> getChangeRequestStatistics(
-            @RequestParam(required = false) Long projectId) {
+            @RequestParam(required = false) final Long projectId) {
         if (projectId != null) {
-            IChangeRequestService.ChangeRequestStatistics stats = changeRequestService.getChangeRequestStatistics(projectId);
+            final IChangeRequestService.ChangeRequestStatistics stats = changeRequestService.getChangeRequestStatistics(projectId);
             return Result.success(toCompatibleStats(stats));
         }
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, 1, 500, null);
-        List<ChangeRequest> list = changeRequestPage.getList();
-        int draft = (int) list.stream().filter(change -> "DRAFT".equals(change.getStatus())).count();
-        int underReview = (int) list.stream().filter(change -> "UNDER_REVIEW".equals(change.getStatus())).count();
-        int approved = (int) list.stream().filter(change -> "APPROVED".equals(change.getStatus())).count();
-        int rejected = (int) list.stream().filter(change -> "REJECTED".equals(change.getStatus())).count();
+        final PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequestsByUser(userId, 1, 500, null);
+        final List<ChangeRequest> list = changeRequestPage.getList();
+        final int draft = (int) list.stream().filter(change -> "DRAFT".equals(change.getStatus())).count();
+        final int underReview = (int) list.stream().filter(change -> "UNDER_REVIEW".equals(change.getStatus())).count();
+        final int approved = (int) list.stream().filter(change -> "APPROVED".equals(change.getStatus())).count();
+        final int rejected = (int) list.stream().filter(change -> "REJECTED".equals(change.getStatus())).count();
 
-        Map<String, Object> stats = new LinkedHashMap<>();
+        final Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("total", list.size());
         stats.put("draft", draft);
         stats.put("underReview", underReview);
@@ -346,8 +346,8 @@ public class ChangeRequestController {
     @PostMapping("/change-requests/{changeRequestId}/implement")
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "变更实施（兼容路径）")
-    public Result<Map<String, Object>> implementChangeRequest(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Map<String, Object>> implementChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此变更请求");
@@ -359,8 +359,8 @@ public class ChangeRequestController {
     @PostMapping("/change-requests/{changeRequestId}/complete")
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "变更完成（兼容路径）")
-    public Result<Map<String, Object>> completeChangeRequest(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Map<String, Object>> completeChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (!permissionService.canAccessChangeRequest(userId, changeRequestId)) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此变更请求");
@@ -378,8 +378,8 @@ public class ChangeRequestController {
     @PostMapping("/change-requests/{changeRequestId}/submit")
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "提交变更请求", description = "将草稿状态的变更请求提交审批")
-    public Result<Void> submitChangeRequest(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> submitChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("提交变更请求请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -404,8 +404,8 @@ public class ChangeRequestController {
     @PostMapping("/change-requests/{changeRequestId}/reopen")
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "重新打开变更请求", description = "将已驳回或已关闭的变更请求退回草稿状态")
-    public Result<Void> reopenChangeRequest(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> reopenChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("重新打开变更请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -432,10 +432,10 @@ public class ChangeRequestController {
     @PreAuthorize("hasAuthority('change:approve')")
     @Operation(summary = "审批变更请求", description = "审批或拒绝变更请求")
     public Result<Void> approveChangeRequest(
-            @PathVariable Long changeRequestId,
-            @Valid @RequestBody ApproveChangeRequestRequest request) {
+            @PathVariable final Long changeRequestId,
+            @Valid @RequestBody final ApproveChangeRequestRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("审批变更请求请求, changeRequestId={}, userId={}, decision={}", changeRequestId, userId, request.getDecision());
@@ -460,8 +460,8 @@ public class ChangeRequestController {
     @GetMapping("/change-requests/{changeRequestId}/impact-analysis")
     @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "获取影响分析", description = "获取变更请求的影响分析结果")
-    public Result<List<ChangeRequestImpactResponse>> getChangeRequestImpactAnalysis(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<List<ChangeRequestImpactResponse>> getChangeRequestImpactAnalysis(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求影响分析请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -471,9 +471,9 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求的影响分析");
         }
 
-        List<ChangeRequestImpact> impacts = changeRequestService.getChangeRequestImpacts(changeRequestId);
+        final List<ChangeRequestImpact> impacts = changeRequestService.getChangeRequestImpacts(changeRequestId);
 
-        List<ChangeRequestImpactResponse> response = impacts.stream()
+        final List<ChangeRequestImpactResponse> response = impacts.stream()
                 .map(this::convertToImpactResponse)
                 .collect(Collectors.toList());
 
@@ -492,10 +492,10 @@ public class ChangeRequestController {
     @PreAuthorize("hasAuthority('change:update')")
     @Operation(summary = "执行影响分析", description = "对变更请求执行智能影响分析")
     public Result<List<ChangeRequestImpactResponse>> analyzeChangeRequestImpact(
-            @PathVariable Long changeRequestId,
-            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+            @PathVariable final Long changeRequestId,
+            @RequestParam(defaultValue = "false") final boolean forceRefresh) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("执行变更请求影响分析请求, changeRequestId={}, userId={}, forceRefresh={}", changeRequestId, userId, forceRefresh);
@@ -505,9 +505,9 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限执行此变更请求的影响分析");
         }
 
-        List<ChangeRequestImpact> impacts = changeRequestService.analyzeChangeRequestImpact(changeRequestId, forceRefresh);
+        final List<ChangeRequestImpact> impacts = changeRequestService.analyzeChangeRequestImpact(changeRequestId, forceRefresh);
 
-        List<ChangeRequestImpactResponse> response = impacts.stream()
+        final List<ChangeRequestImpactResponse> response = impacts.stream()
                 .map(this::convertToImpactResponse)
                 .collect(Collectors.toList());
 
@@ -524,8 +524,8 @@ public class ChangeRequestController {
     @GetMapping("/change-requests/{changeRequestId}/approvals")
     @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "获取审批历史", description = "获取变更请求的审批历史记录")
-    public Result<List<ChangeRequestApprovalResponse>> getChangeRequestApprovalHistory(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<List<ChangeRequestApprovalResponse>> getChangeRequestApprovalHistory(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求审批历史请求, changeRequestId={}, userId={}", changeRequestId, userId);
@@ -535,9 +535,9 @@ public class ChangeRequestController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此变更请求的审批历史");
         }
 
-        List<ChangeRequestApproval> approvals = changeRequestService.getChangeRequestApprovalHistory(changeRequestId);
+        final List<ChangeRequestApproval> approvals = changeRequestService.getChangeRequestApprovalHistory(changeRequestId);
 
-        List<ChangeRequestApprovalResponse> response = approvals.stream()
+        final List<ChangeRequestApprovalResponse> response = approvals.stream()
                 .map(this::convertToApprovalResponse)
                 .collect(Collectors.toList());
 
@@ -554,13 +554,13 @@ public class ChangeRequestController {
     @GetMapping("/change-requests/{changeRequestId}/timeline")
     @PreAuthorize("hasAuthority('change:view')")
     @Operation(summary = "获取完整时间线", description = "获取变更请求全生命周期事件时间线")
-    public Result<ChangeRequestTimelineResponse> getChangeRequestTimeline(@PathVariable Long changeRequestId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<ChangeRequestTimelineResponse> getChangeRequestTimeline(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取变更请求时间线请求, changeRequestId={}, userId={}", changeRequestId, userId);
 
-        ChangeRequestTimelineResponse response = changeRequestService.getTimeline(changeRequestId, userId);
+        final ChangeRequestTimelineResponse response = changeRequestService.getTimeline(changeRequestId, userId);
 
         log.info("获取变更请求时间线成功, changeRequestId={}, eventCount={}", changeRequestId,
                 response.getEvents() != null ? response.getEvents().size() : 0);
@@ -569,10 +569,10 @@ public class ChangeRequestController {
 
     // 辅助方法
 
-    private ChangeRequestResponse convertToChangeRequestResponse(ChangeRequest changeRequest) {
-        User requester = changeRequest.getRequesterId() != null ? userService.getById(changeRequest.getRequesterId()) : null;
-        User assignee = changeRequest.getAssigneeId() != null ? userService.getById(changeRequest.getAssigneeId()) : null;
-        User reviewer = changeRequest.getReviewerId() != null ? userService.getById(changeRequest.getReviewerId()) : null;
+    private ChangeRequestResponse convertToChangeRequestResponse(final ChangeRequest changeRequest) {
+        final User requester = changeRequest.getRequesterId() != null ? userService.getById(changeRequest.getRequesterId()) : null;
+        final User assignee = changeRequest.getAssigneeId() != null ? userService.getById(changeRequest.getAssigneeId()) : null;
+        final User reviewer = changeRequest.getReviewerId() != null ? userService.getById(changeRequest.getReviewerId()) : null;
 
         return ChangeRequestResponse.builder()
                 .id(changeRequest.getId())
@@ -610,14 +610,16 @@ public class ChangeRequestController {
                 .build();
     }
 
-    private ChangeRequestImpactResponse convertToImpactResponse(ChangeRequestImpact impact) {
+    private ChangeRequestImpactResponse convertToImpactResponse(final ChangeRequestImpact impact) {
         String verifiedByName = null;
         if (impact.getVerifiedBy() != null) {
-            User verifier = userService.getById(impact.getVerifiedBy());
-            verifiedByName = verifier != null ? verifier.getRealName() : null;
+            final User verifier = userService.getById(impact.getVerifiedBy());
+            if (verifier != null) {
+                verifiedByName = verifier.getRealName();
+            }
         }
 
-        String analysisExplanation = buildAnalysisExplanation(impact);
+        final String analysisExplanation = buildAnalysisExplanation(impact);
 
         return ChangeRequestImpactResponse.builder()
                 .id(impact.getId())
@@ -640,16 +642,17 @@ public class ChangeRequestController {
     /**
      * Generate a human-readable explanation of the impact analysis result.
      */
-    private String buildAnalysisExplanation(ChangeRequestImpact impact) {
-        StringBuilder explanation = new StringBuilder();
-        explanation.append("影响分析(").append(impact.getAnalysisVersion() != null ? impact.getAnalysisVersion() : "unknown").append("): ");
-
-        explanation.append(switch (impact.getEntityType()) {
-            case "TASK" -> "该变更可能影响任务「" + impact.getEntityTitle() + "」的执行。";
-            case "DOCUMENT" -> "该变更可能需要更新文档「" + impact.getEntityTitle() + "」。";
-            case "TEST_CASE" -> "该变更可能影响测试用例「" + impact.getEntityTitle() + "」的验证结果。";
-            default -> "该变更可能影响实体「" + impact.getEntityTitle() + "」。";
-        });
+    private String buildAnalysisExplanation(final ChangeRequestImpact impact) {
+        final StringBuilder explanation = new StringBuilder(256);
+        explanation.append("影响分析(")
+                .append(impact.getAnalysisVersion() != null ? impact.getAnalysisVersion() : "unknown")
+                .append("): ")
+                .append(switch (impact.getEntityType()) {
+                    case "TASK" -> "该变更可能影响任务「" + impact.getEntityTitle() + "」的执行。";
+                    case "DOCUMENT" -> "该变更可能需要更新文档「" + impact.getEntityTitle() + "」。";
+                    case "TEST_CASE" -> "该变更可能影响测试用例「" + impact.getEntityTitle() + "」的验证结果。";
+                    default -> "该变更可能影响实体「" + impact.getEntityTitle() + "」。";
+                });
 
         if (impact.getConfidenceScore() != null) {
             if (impact.getConfidenceScore() >= 0.8) {
@@ -668,8 +671,8 @@ public class ChangeRequestController {
         return explanation.toString();
     }
 
-    private ChangeRequestApprovalResponse convertToApprovalResponse(ChangeRequestApproval approval) {
-        User approver = approval.getApproverId() != null ? userService.getById(approval.getApproverId()) : null;
+    private ChangeRequestApprovalResponse convertToApprovalResponse(final ChangeRequestApproval approval) {
+        final User approver = approval.getApproverId() != null ? userService.getById(approval.getApproverId()) : null;
 
         return ChangeRequestApprovalResponse.builder()
                 .id(approval.getId())
@@ -687,8 +690,8 @@ public class ChangeRequestController {
                 .build();
     }
 
-    private Map<String, Object> toCompatibleStats(IChangeRequestService.ChangeRequestStatistics source) {
-        Map<String, Object> stats = new LinkedHashMap<>();
+    private Map<String, Object> toCompatibleStats(final IChangeRequestService.ChangeRequestStatistics source) {
+        final Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("total", source.getTotalCount());
         stats.put("draft", source.getDraftCount());
         stats.put("underReview", source.getUnderReviewCount());

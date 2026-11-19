@@ -19,7 +19,7 @@ import java.io.Serializable;
 @Data
 @Schema(description = "统一响应结果")
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class Result<T> implements Serializable {
+public final class Result<T> implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -61,7 +61,7 @@ public class Result<T> implements Serializable {
      * @return Result
      */
     public static <T> Result<T> success() {
-        Result<T> result = new Result<>();
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.SUCCESS.getCode());
         result.setMessage(ResultCode.SUCCESS.getMessage());
         return result;
@@ -74,8 +74,8 @@ public class Result<T> implements Serializable {
      * @param <T>  数据类型
      * @return Result
      */
-    public static <T> Result<T> success(T data) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> success(final T data) {
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.SUCCESS.getCode());
         result.setMessage(ResultCode.SUCCESS.getMessage());
         result.setData(data);
@@ -89,8 +89,8 @@ public class Result<T> implements Serializable {
      * @param <T>     数据类型
      * @return Result
      */
-    public static <T> Result<T> success(String message) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> success(final String message) {
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.SUCCESS.getCode());
         result.setMessage(message);
         return result;
@@ -104,8 +104,8 @@ public class Result<T> implements Serializable {
      * @param <T>     数据类型
      * @return Result
      */
-    public static <T> Result<T> success(String message, T data) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> success(final String message, final T data) {
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.SUCCESS.getCode());
         result.setMessage(message);
         result.setData(data);
@@ -119,7 +119,7 @@ public class Result<T> implements Serializable {
      * @return Result
      */
     public static <T> Result<T> error() {
-        Result<T> result = new Result<>();
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.INTERNAL_SERVER_ERROR.getCode());
         result.setMessage(ResultCode.INTERNAL_SERVER_ERROR.getMessage());
         return result;
@@ -132,8 +132,8 @@ public class Result<T> implements Serializable {
      * @param <T>     数据类型
      * @return Result
      */
-    public static <T> Result<T> error(String message) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> error(final String message) {
+        final Result<T> result = new Result<>();
         result.setCode(ResultCode.INTERNAL_SERVER_ERROR.getCode());
         result.setMessage(message);
         return result;
@@ -147,8 +147,8 @@ public class Result<T> implements Serializable {
      * @param <T>     数据类型
      * @return Result
      */
-    public static <T> Result<T> error(Integer code, String message) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> error(final Integer code, final String message) {
+        final Result<T> result = new Result<>();
         result.setCode(code);
         result.setMessage(message);
         return result;
@@ -161,8 +161,8 @@ public class Result<T> implements Serializable {
      * @param <T>        数据类型
      * @return Result
      */
-    public static <T> Result<T> error(ResultCode resultCode) {
-        Result<T> result = new Result<>();
+    public static <T> Result<T> error(final ResultCode resultCode) {
+        final Result<T> result = new Result<>();
         result.setCode(resultCode.getCode());
         result.setMessage(resultCode.getMessage());
         return result;

@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -74,31 +75,31 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     private final ObjectMapper objectMapper;
     private final Validator validator;
 
-    private Organization loadActiveOrganizationOrThrow(Long id) {
-        Organization organization = organizationMapper.selectById(id);
+    private Organization loadActiveOrganizationOrThrow(final Long id) {
+        final Organization organization = organizationMapper.selectById(id);
         if (organization == null || Boolean.TRUE.equals(organization.getDeleted())) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "组织不存在");
         }
         return organization;
     }
 
-    private void assertOrganizationMember(Long userId, Long organizationId) {
+    private void assertOrganizationMember(final Long userId, final Long organizationId) {
         if (!permissionService.isOrganizationMember(userId, organizationId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该组织成员，无权访问");
         }
     }
 
-    private void assertOrganizationAdmin(Long userId, Long organizationId) {
+    private void assertOrganizationAdmin(final Long userId, final Long organizationId) {
         if (!permissionService.isOrganizationAdmin(userId, organizationId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该组织管理员，无权操作");
         }
     }
 
-    private void ensureSlugAvailable(String slug, Long ignoreId) {
+    private void ensureSlugAvailable(final String slug, final Long ignoreId) {
         if (StringUtils.isBlank(slug)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "组织标识符不能为空");
         }
-        LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Organization::getSlug, slug)
                .isNull(Organization::getDeleted);
         if (ignoreId != null) {
@@ -110,19 +111,19 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public Organization getOrganizationById(Long id, Long userId) {
+    public Organization getOrganizationById(final Long id, final Long userId) {
         assertOrganizationMember(userId, id);
         return loadActiveOrganizationOrThrow(id);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Organization createOrganization(Organization organization, Long creatorId) {
+    public Organization createOrganization(final Organization organization, final Long creatorId) {
         log.info("创建组织: {}, 创建者ID: {}", organization.getName(), creatorId);
 
         ensureSlugAvailable(organization.getSlug(), null);
 
-        LocalDateTime now = LocalDateTime.now();
+        final LocalDateTime now = LocalDateTime.now();
         organization.setCreatedBy(creatorId);
         organization.setUpdatedBy(creatorId);
         organization.setCreatedAt(now);
@@ -145,11 +146,11 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Organization updateOrganization(Organization organization, Long updaterId) {
+    public Organization updateOrganization(final Organization organization, final Long updaterId) {
         assertOrganizationAdmin(updaterId, organization.getId());
         log.info("更新组织: {}, 更新者ID: {}", organization.getId(), updaterId);
 
-        Organization persisted = loadActiveOrganizationOrThrow(organization.getId());
+        final Organization persisted = loadActiveOrganizationOrThrow(organization.getId());
 
         if (!Objects.equals(persisted.getSlug(), organization.getSlug())) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "组织标识符不允许修改");
@@ -167,11 +168,11 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteOrganization(Long id, Long deleterId) {
+    public void deleteOrganization(final Long id, final Long deleterId) {
         log.info("删除组织: {}, 删除者ID: {}", id, deleterId);
 
         assertOrganizationAdmin(deleterId, id);
-        Organization organization = loadActiveOrganizationOrThrow(id);
+        final Organization organization = loadActiveOrganizationOrThrow(id);
 
         organization.setDeleted(true);
         organization.setDeletedBy(deleterId);
@@ -181,10 +182,10 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public Organization getOrganizationBySlug(String slug) {
+    public Organization getOrganizationBySlug(final String slug) {
         log.debug("根据标识符获取组织: {}", slug);
         
-        LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Organization::getSlug, slug)
                .isNull(Organization::getDeleted);
         
@@ -192,8 +193,8 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public boolean isSlugExists(String slug) {
-        LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
+    public boolean isSlugExists(final String slug) {
+        final LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Organization::getSlug, slug)
                .isNull(Organization::getDeleted);
         
@@ -201,20 +202,20 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public PageResult<Organization> listOrganizations(Long requesterId, Integer page, Integer pageSize, String keyword, Boolean isActive) {
+    public PageResult<Organization> listOrganizations(final Long requesterId, final Integer page, final Integer pageSize, final String keyword, final Boolean isActive) {
         log.debug("分页查询组织列表, requesterId: {}, page: {}, pageSize: {}, keyword: {}, isActive: {}",
                 requesterId, page, pageSize, keyword, isActive);
 
-        int currentPage = page == null || page < 1 ? 1 : page;
-        int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
+        final int currentPage = page == null || page < 1 ? 1 : page;
+        final int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
-        Page<Organization> pageParam = new Page<>(currentPage, size);
-        LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
+        final Page<Organization> pageParam = new Page<>(currentPage, size);
+        final LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
 
         wrapper.isNull(Organization::getDeleted);
 
         if (!permissionService.isSuperAdmin(requesterId)) {
-            User requester = userService.getById(requesterId);
+            final User requester = userService.getById(requesterId);
             if (requester == null || requester.getOrganizationId() == null) {
                 throw new BusinessException(ResultCode.FORBIDDEN, "当前用户未关联组织，无法查询");
             }
@@ -233,7 +234,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
         wrapper.orderByDesc(Organization::getCreatedAt);
 
-        IPage<Organization> result = organizationMapper.selectPage(pageParam, wrapper);
+        final IPage<Organization> result = organizationMapper.selectPage(pageParam, wrapper);
 
         return PageResult.of(
                 result.getRecords(),
@@ -244,15 +245,15 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public List<Organization> listUserOrganizations(Long userId) {
+    public List<Organization> listUserOrganizations(final Long userId) {
         log.debug("获取用户所属的组织列表, 用户ID: {}", userId);
         
-        User user = userService.getById(userId);
+        final User user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
         
-        LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Organization> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Organization::getId, user.getOrganizationId())
                .isNull(Organization::getDeleted);
         
@@ -261,21 +262,21 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<OrganizationMemberDTO> listOrganizationMembers(Long organizationId, Long requesterId, Integer page, Integer pageSize) {
+    public PageResult<OrganizationMemberDTO> listOrganizationMembers(final Long organizationId, final Long requesterId, final Integer page, final Integer pageSize) {
         log.debug("获取组织成员列表, 组织ID: {}, 请求者ID: {}, page: {}, pageSize: {}", organizationId, requesterId, page, pageSize);
 
         assertOrganizationMember(requesterId, organizationId);
         loadActiveOrganizationOrThrow(organizationId);
 
-        int currentPage = page == null || page < 1 ? 1 : page;
-        int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
+        final int currentPage = page == null || page < 1 ? 1 : page;
+        final int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
-        List<User> members = userService.listByOrganizationId(organizationId);
+        final List<User> members = userService.listByOrganizationId(organizationId);
         if (members == null || members.isEmpty()) {
             return PageResult.of(Collections.emptyList(), 0L, currentPage, size);
         }
 
-        List<OrganizationMemberDTO> dtoList = members.stream()
+        final List<OrganizationMemberDTO> dtoList = members.stream()
                 .map(u -> OrganizationMemberDTO.builder()
                         .id(u.getId())
                         .username(u.getUsername())
@@ -287,22 +288,22 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                         .build())
                 .collect(Collectors.toList());
 
-        int total = dtoList.size();
-        int fromIndex = Math.min((currentPage - 1) * size, total);
-        int toIndex = Math.min(fromIndex + size, total);
+        final int total = dtoList.size();
+        final int fromIndex = Math.min((currentPage - 1) * size, total);
+        final int toIndex = Math.min(fromIndex + size, total);
 
-        List<OrganizationMemberDTO> pageData = fromIndex >= toIndex ? Collections.emptyList() : dtoList.subList(fromIndex, toIndex);
+        final List<OrganizationMemberDTO> pageData = fromIndex >= toIndex ? Collections.emptyList() : dtoList.subList(fromIndex, toIndex);
 
         return PageResult.of(pageData, (long) total, currentPage, size);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void activateOrganization(Long id, Long updaterId) {
+    public void activateOrganization(final Long id, final Long updaterId) {
         assertOrganizationAdmin(updaterId, id);
         log.info("激活组织: {}, 更新者ID: {}", id, updaterId);
 
-        Organization organization = loadActiveOrganizationOrThrow(id);
+        final Organization organization = loadActiveOrganizationOrThrow(id);
 
         organization.setIsActive(true);
         organization.setUpdatedAt(LocalDateTime.now());
@@ -314,11 +315,11 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deactivateOrganization(Long id, Long updaterId) {
+    public void deactivateOrganization(final Long id, final Long updaterId) {
         assertOrganizationAdmin(updaterId, id);
         log.info("停用组织: {}, 更新者ID: {}", id, updaterId);
 
-        Organization organization = loadActiveOrganizationOrThrow(id);
+        final Organization organization = loadActiveOrganizationOrThrow(id);
 
         organization.setIsActive(false);
         organization.setUpdatedAt(LocalDateTime.now());
@@ -330,7 +331,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateSubscriptionPlan(Long id, String subscriptionPlan, LocalDateTime expiresAt, Long updaterId) {
+    public void updateSubscriptionPlan(final Long id, final String subscriptionPlan, final LocalDateTime expiresAt, final Long updaterId) {
         // Subscription plan changes require admin permission
         if (!permissionService.isOrganizationAdmin(updaterId, id)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您不是该组织管理员，无权修改订阅计划");
@@ -338,7 +339,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
         log.info("更新组织订阅计划: {}, 计划: {}, 过期时间: {}, 更新者ID: {}",
                 id, subscriptionPlan, expiresAt, updaterId);
 
-        Organization organization = loadActiveOrganizationOrThrow(id);
+        final Organization organization = loadActiveOrganizationOrThrow(id);
 
         organization.setSubscriptionPlan(subscriptionPlan);
         organization.setSubscriptionExpiresAt(expiresAt);
@@ -350,19 +351,15 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public boolean isUserInOrganization(Long organizationId, Long userId) {
+    public boolean isUserInOrganization(final Long organizationId, final Long userId) {
         log.debug("检查用户是否属于组织, 组织ID: {}, 用户ID: {}", organizationId, userId);
         
-        User user = userService.getById(userId);
-        if (user == null) {
-            return false;
-        }
-        
-        return organizationId.equals(user.getOrganizationId());
+        final User user = userService.getById(userId);
+        return user != null && organizationId.equals(user.getOrganizationId());
     }
 
     @Override
-    public long getMemberCount(Long organizationId) {
+    public long getMemberCount(final Long organizationId) {
         log.debug("获取组织成员数量, 组织ID: {}", organizationId);
 
         return userService.countByOrganizationId(organizationId);
@@ -370,12 +367,12 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void addMember(Long organizationId, Long userId, String roleCode) {
+    public void addMember(final Long organizationId, final Long userId, final String roleCode) {
         // SP-2 S8: 对象级校验下沉 Service —— 仅目标组织管理员可增删成员，防止跨组织越权
         assertOrganizationAdmin(SecurityUtils.getCurrentUserIdOrThrow(), organizationId);
         log.info("添加组织成员, 组织ID: {}, 用户ID: {}, 角色: {}", organizationId, userId, roleCode);
         loadActiveOrganizationOrThrow(organizationId);
-        User user = userService.getById(userId);
+        final User user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "用户不存在: " + userId);
         }
@@ -385,11 +382,11 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void removeMember(Long organizationId, Long userId) {
+    public void removeMember(final Long organizationId, final Long userId) {
         // SP-2 S8: 对象级校验下沉 Service —— 仅目标组织管理员可增删成员，防止跨组织越权
         assertOrganizationAdmin(SecurityUtils.getCurrentUserIdOrThrow(), organizationId);
         log.info("移除组织成员, 组织ID: {}, 用户ID: {}", organizationId, userId);
-        User user = userService.getById(userId);
+        final User user = userService.getById(userId);
         if (user != null && organizationId.equals(user.getOrganizationId())) {
             user.setOrganizationId(null);
             userService.update(userId, user);
@@ -397,10 +394,10 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public long getProjectCount(Long organizationId) {
+    public long getProjectCount(final Long organizationId) {
         log.debug("获取组织项目数量, 组织ID: {}", organizationId);
 
-        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Project::getOrganizationId, organizationId)
                .isNull(Project::getDeleted);
 
@@ -408,18 +405,18 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
     }
 
     @Override
-    public OrganizationSettingsDTO getOrganizationSettings(Long organizationId, Long userId) {
+    public OrganizationSettingsDTO getOrganizationSettings(final Long organizationId, final Long userId) {
         assertOrganizationMember(userId, organizationId);
         log.debug("获取组织设置, 组织ID: {}", organizationId);
 
-        Organization organization = loadActiveOrganizationOrThrow(organizationId);
+        final Organization organization = loadActiveOrganizationOrThrow(organizationId);
 
         if (StringUtils.isBlank(organization.getSettings())) {
             return buildDefaultSettings();
         }
 
         try {
-            OrganizationSettingsDTO parsed = objectMapper.readValue(organization.getSettings(), OrganizationSettingsDTO.class);
+            final OrganizationSettingsDTO parsed = objectMapper.readValue(organization.getSettings(), OrganizationSettingsDTO.class);
             return normalizeSettings(parsed);
         } catch (JsonProcessingException e) {
             log.error("解析组织设置失败, organizationId={}", organizationId, e);
@@ -429,16 +426,16 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public OrganizationSettingsDTO updateOrganizationSettings(Long organizationId,
-                                                              OrganizationSettingsDTO settings,
-                                                              Long updaterId) {
+    public OrganizationSettingsDTO updateOrganizationSettings(final Long organizationId,
+                                                              final OrganizationSettingsDTO settings,
+                                                              final Long updaterId) {
         // Settings changes require admin permission
         assertOrganizationAdmin(updaterId, organizationId);
         log.info("更新组织设置, 组织ID: {}, 更新者ID: {}", organizationId, updaterId);
 
-        Organization organization = loadActiveOrganizationOrThrow(organizationId);
+        final Organization organization = loadActiveOrganizationOrThrow(organizationId);
 
-        OrganizationSettingsDTO normalizedSettings = normalizeSettings(settings);
+        final OrganizationSettingsDTO normalizedSettings = normalizeSettings(settings);
         validateSettings(normalizedSettings);
 
         String settingsJson;
@@ -446,7 +443,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
             settingsJson = objectMapper.writeValueAsString(normalizedSettings);
         } catch (JsonProcessingException e) {
             log.error("序列化组织设置失败, organizationId={}", organizationId, e);
-            throw new BusinessException(ResultCode.PARAM_ERROR, "设置格式错误");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "设置格式错误", e);
         }
 
         organization.setSettings(settingsJson);
@@ -484,7 +481,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                 .build();
     }
 
-    private OrganizationSettingsDTO normalizeSettings(OrganizationSettingsDTO settings) {
+    private OrganizationSettingsDTO normalizeSettings(final OrganizationSettingsDTO settings) {
         if (settings == null) {
             return buildDefaultSettings();
         }
@@ -502,14 +499,14 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
             project = OrganizationSettingsDTO.ProjectSettings.builder().build();
         }
 
-        OrganizationSettingsDTO.NotificationSettings normalizedNotification = OrganizationSettingsDTO.NotificationSettings.builder()
+        final OrganizationSettingsDTO.NotificationSettings normalizedNotification = OrganizationSettingsDTO.NotificationSettings.builder()
                 .emailEnabled(notification.getEmailEnabled() != null ? notification.getEmailEnabled() : Boolean.TRUE)
                 .inAppEnabled(notification.getInAppEnabled() != null ? notification.getInAppEnabled() : Boolean.TRUE)
                 .websocketEnabled(notification.getWebsocketEnabled() != null ? notification.getWebsocketEnabled() : Boolean.TRUE)
                 .digestFrequencyDays(notification.getDigestFrequencyDays() != null ? notification.getDigestFrequencyDays() : DEFAULT_DIGEST_FREQUENCY_DAYS)
                 .build();
 
-        OrganizationSettingsDTO.SecuritySettings normalizedSecurity = OrganizationSettingsDTO.SecuritySettings.builder()
+        final OrganizationSettingsDTO.SecuritySettings normalizedSecurity = OrganizationSettingsDTO.SecuritySettings.builder()
                 .passwordMinLength(security.getPasswordMinLength() != null ? security.getPasswordMinLength() : DEFAULT_PASSWORD_MIN_LENGTH)
                 .passwordRequireSpecialChar(security.getPasswordRequireSpecialChar() != null ? security.getPasswordRequireSpecialChar() : DEFAULT_REQUIRE_SPECIAL_CHAR)
                 .sessionTimeoutMinutes(security.getSessionTimeoutMinutes() != null ? security.getSessionTimeoutMinutes() : DEFAULT_SESSION_TIMEOUT_MINUTES)
@@ -517,7 +514,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                 .ipWhitelist(security.getIpWhitelist() != null ? new ArrayList<>(security.getIpWhitelist()) : new ArrayList<>())
                 .build();
 
-        OrganizationSettingsDTO.ProjectSettings normalizedProject = OrganizationSettingsDTO.ProjectSettings.builder()
+        final OrganizationSettingsDTO.ProjectSettings normalizedProject = OrganizationSettingsDTO.ProjectSettings.builder()
                 .defaultVisibility(StringUtils.isNotBlank(project.getDefaultVisibility()) ? project.getDefaultVisibility() : DEFAULT_PROJECT_VISIBILITY)
                 .allowPublicProjects(project.getAllowPublicProjects() != null ? project.getAllowPublicProjects() : DEFAULT_ALLOW_PUBLIC_PROJECTS)
                 .maxProjects(project.getMaxProjects() != null ? project.getMaxProjects() : DEFAULT_MAX_PROJECTS)
@@ -525,7 +522,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                 .storageLimitMb(project.getStorageLimitMb() != null ? project.getStorageLimitMb() : DEFAULT_STORAGE_LIMIT_MB)
                 .build();
 
-        HashMap<String, Object> custom = settings.getCustom() != null ? new HashMap<>(settings.getCustom()) : new HashMap<>();
+        final Map<String, Object> custom = settings.getCustom() != null ? new HashMap<>(settings.getCustom()) : new HashMap<>();
 
         return OrganizationSettingsDTO.builder()
                 .notification(normalizedNotification)
@@ -535,10 +532,10 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
                 .build();
     }
 
-    private void validateSettings(OrganizationSettingsDTO settings) {
-        Set<ConstraintViolation<OrganizationSettingsDTO>> violations = validator.validate(settings);
+    private void validateSettings(final OrganizationSettingsDTO settings) {
+        final Set<ConstraintViolation<OrganizationSettingsDTO>> violations = validator.validate(settings);
         if (!violations.isEmpty()) {
-            String message = violations.iterator().next().getMessage();
+            final String message = violations.iterator().next().getMessage();
             throw new BusinessException(ResultCode.PARAM_ERROR, message);
         }
     }

@@ -10,15 +10,15 @@ public record DeliveryResult(
         String message,
         long durationMs
 ) {
-    public static DeliveryResult success(String channel, long durationMs) {
+    public static DeliveryResult success(final String channel, final long durationMs) {
         return new DeliveryResult(true, channel, "Delivered", durationMs);
     }
 
-    public static DeliveryResult success(String channel, String message, long durationMs) {
+    public static DeliveryResult success(final String channel, final String message, final long durationMs) {
         return new DeliveryResult(true, channel, message, durationMs);
     }
 
-    public static DeliveryResult failure(String channel, String errorMessage, long durationMs) {
+    public static DeliveryResult failure(final String channel, final String errorMessage, final long durationMs) {
         return new DeliveryResult(false, channel, errorMessage, durationMs);
     }
 }

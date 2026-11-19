@@ -38,16 +38,16 @@ public class ProblemDetailAccessDeniedHandler implements AccessDeniedHandler {
 
     @Override
     public void handle(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            AccessDeniedException accessDeniedException) throws IOException {
+            final HttpServletRequest request,
+            final HttpServletResponse response,
+            final AccessDeniedException accessDeniedException) throws IOException {
 
         log.warn("Access denied: message={}, uri={}, ip={}",
                 accessDeniedException.getMessage(),
                 request.getRequestURI(),
                 getClientIpAddress(request));
 
-        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.FORBIDDEN,
+        final ProblemDetail problem = ProblemDetailFactory.of(ResultCode.FORBIDDEN,
                 accessDeniedException.getMessage());
 
         response.setStatus(HttpStatus.FORBIDDEN.value());
@@ -57,15 +57,15 @@ public class ProblemDetailAccessDeniedHandler implements AccessDeniedHandler {
         response.getWriter().flush();
     }
 
-    private String getClientIpAddress(HttpServletRequest request) {
-        String[] headers = {
+    private String getClientIpAddress(final HttpServletRequest request) {
+        final String[] headers = {
                 "X-Forwarded-For",
                 "X-Real-IP",
                 "Proxy-Client-IP",
                 "WL-Proxy-Client-IP"
         };
-        for (String header : headers) {
-            String ip = request.getHeader(header);
+        for (final String header : headers) {
+            final String ip = request.getHeader(header);
             if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
                 return ip.split(",")[0].trim();
             }

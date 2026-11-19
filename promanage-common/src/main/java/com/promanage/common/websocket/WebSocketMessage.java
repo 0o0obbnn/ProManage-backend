@@ -42,7 +42,7 @@ public class WebSocketMessage {
     /**
      * 创建通知消息
      */
-    public static WebSocketMessage notification(String title, Object content, Long relatedId, String relatedType) {
+    public static WebSocketMessage notification(final String title, final Object content, final Long relatedId, final String relatedType) {
         return WebSocketMessage.builder()
                 .type("notification")
                 .title(title)
@@ -55,7 +55,7 @@ public class WebSocketMessage {
     /**
      * 创建系统消息
      */
-    public static WebSocketMessage system(String content) {
+    public static WebSocketMessage system(final String content) {
         return WebSocketMessage.builder()
                 .type("system")
                 .content(content)
@@ -65,7 +65,7 @@ public class WebSocketMessage {
     /**
      * 创建带标题的系统消息
      */
-    public static WebSocketMessage system(String title, String content) {
+    public static WebSocketMessage system(final String title, final String content) {
         return WebSocketMessage.builder()
                 .type("system")
                 .title(title)
@@ -86,7 +86,7 @@ public class WebSocketMessage {
     /**
      * 创建错误消息
      */
-    public static WebSocketMessage error(String content) {
+    public static WebSocketMessage error(final String content) {
         return WebSocketMessage.builder()
                 .type("error")
                 .content(content)
@@ -102,12 +102,12 @@ public class WebSocketMessage {
     public LocalDateTime getTimestamp() { return timestamp; }
     
     // Setter方法
-    public void setType(String type) { this.type = type; }
-    public void setContent(Object content) { this.content = content; }
-    public void setTitle(String title) { this.title = title; }
-    public void setRelatedId(Long relatedId) { this.relatedId = relatedId; }
-    public void setRelatedType(String relatedType) { this.relatedType = relatedType; }
-    public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+    public void setType(final String type) { this.type = type; }
+    public void setContent(final Object content) { this.content = content; }
+    public void setTitle(final String title) { this.title = title; }
+    public void setRelatedId(final Long relatedId) { this.relatedId = relatedId; }
+    public void setRelatedType(final String relatedType) { this.relatedType = relatedType; }
+    public void setTimestamp(final LocalDateTime timestamp) { this.timestamp = timestamp; }
     
     // Builder模式
     public static Builder builder() {
@@ -122,15 +122,15 @@ public class WebSocketMessage {
         private String relatedType;
         private LocalDateTime timestamp;
         
-        public Builder type(String type) { this.type = type; return this; }
-        public Builder content(Object content) { this.content = content; return this; }
-        public Builder title(String title) { this.title = title; return this; }
-        public Builder relatedId(Long relatedId) { this.relatedId = relatedId; return this; }
-        public Builder relatedType(String relatedType) { this.relatedType = relatedType; return this; }
-        public Builder timestamp(LocalDateTime timestamp) { this.timestamp = timestamp; return this; }
+        public Builder type(final String type) { this.type = type; return this; }
+        public Builder content(final Object content) { this.content = content; return this; }
+        public Builder title(final String title) { this.title = title; return this; }
+        public Builder relatedId(final Long relatedId) { this.relatedId = relatedId; return this; }
+        public Builder relatedType(final String relatedType) { this.relatedType = relatedType; return this; }
+        public Builder timestamp(final LocalDateTime timestamp) { this.timestamp = timestamp; return this; }
         
         public WebSocketMessage build() {
-            WebSocketMessage message = new WebSocketMessage();
+            final WebSocketMessage message = new WebSocketMessage();
             message.type = this.type;
             message.content = this.content;
             message.title = this.title;
@@ -145,7 +145,7 @@ public class WebSocketMessage {
     public WebSocketMessage() {}
     
     // 全参构造器
-    public WebSocketMessage(String type, Object content, String title, Long relatedId, String relatedType, LocalDateTime timestamp) {
+    public WebSocketMessage(final String type, final Object content, final String title, final Long relatedId, final String relatedType, final LocalDateTime timestamp) {
         this.type = type;
         this.content = content;
         this.title = title;

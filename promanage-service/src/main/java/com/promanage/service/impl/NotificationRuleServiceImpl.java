@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
@@ -29,19 +30,19 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public NotificationRule createRule(Long userId, String eventType, String channel, String digestMode, Integer digestWindowMinutes) {
+    public NotificationRule createRule(final Long userId, final String eventType, final String channel, final String digestMode, final Integer digestWindowMinutes) {
         // Check for duplicate
-        LambdaQueryWrapper<NotificationRule> dupCheck = new LambdaQueryWrapper<NotificationRule>()
+        final LambdaQueryWrapper<NotificationRule> dupCheck = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .eq(NotificationRule::getEventType, eventType)
                 .eq(NotificationRule::getChannel, channel);
-        NotificationRule existing = notificationRuleMapper.selectOne(dupCheck);
+        final NotificationRule existing = notificationRuleMapper.selectOne(dupCheck);
         if (existing != null) {
             throw new BusinessException(ResultCode.BAD_REQUEST,
                     "Rule already exists for user=" + userId + ", eventType=" + eventType + ", channel=" + channel);
         }
 
-        NotificationRule rule = new NotificationRule();
+        final NotificationRule rule = new NotificationRule();
         rule.setUserId(userId);
         rule.setEventType(eventType);
         rule.setChannel(channel);
@@ -55,8 +56,8 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public NotificationRule updateRule(Long ruleId, Long userId, Boolean enabled, String channel, String digestMode, Integer digestWindowMinutes) {
-        NotificationRule rule = notificationRuleMapper.selectById(ruleId);
+    public NotificationRule updateRule(final Long ruleId, final Long userId, final Boolean enabled, final String channel, final String digestMode, final Integer digestWindowMinutes) {
+        final NotificationRule rule = notificationRuleMapper.selectById(ruleId);
         if (rule == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "Notification rule not found: " + ruleId);
         }
@@ -81,8 +82,8 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteRule(Long ruleId, Long userId) {
-        NotificationRule rule = notificationRuleMapper.selectById(ruleId);
+    public void deleteRule(final Long ruleId, final Long userId) {
+        final NotificationRule rule = notificationRuleMapper.selectById(ruleId);
         if (rule == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "Notification rule not found: " + ruleId);
         }
@@ -95,8 +96,8 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    public List<NotificationRule> getUserRules(Long userId) {
-        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+    public List<NotificationRule> getUserRules(final Long userId) {
+        final LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .orderByAsc(NotificationRule::getEventType)
                 .orderByAsc(NotificationRule::getChannel);
@@ -104,24 +105,21 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    public boolean isNotificationEnabled(Long userId, String eventType) {
+    public boolean isNotificationEnabled(final Long userId, final String eventType) {
         // Look for an IN_APP rule matching the user and event type
-        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+        final LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .eq(NotificationRule::getEventType, eventType)
                 .eq(NotificationRule::getChannel, CHANNEL_IN_APP);
-        NotificationRule rule = notificationRuleMapper.selectOne(query);
+        final NotificationRule rule = notificationRuleMapper.selectOne(query);
 
         // If no explicit rule exists, notifications are enabled by default
-        if (rule == null) {
-            return true;
-        }
-        return rule.getEnabled();
+        return rule == null || rule.getEnabled();
     }
 
     @Override
-    public List<NotificationRule> getEnabledRules(Long userId, String eventType) {
-        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+    public List<NotificationRule> getEnabledRules(final Long userId, final String eventType) {
+        final LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .eq(NotificationRule::getEventType, eventType)
                 .eq(NotificationRule::getEnabled, true);
@@ -129,8 +127,8 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    public String getDigestMode(Long userId, String eventType) {
-        NotificationRule inAppRule = getInAppRule(userId, eventType);
+    public String getDigestMode(final Long userId, final String eventType) {
+        final NotificationRule inAppRule = getInAppRule(userId, eventType);
         if (inAppRule == null || inAppRule.getDigestMode() == null) {
             return DIGEST_MODE_INSTANT;
         }
@@ -138,24 +136,24 @@ public class NotificationRuleServiceImpl implements INotificationRuleService {
     }
 
     @Override
-    public int getDigestWindowMinutes(Long userId, String eventType) {
-        NotificationRule inAppRule = getInAppRule(userId, eventType);
+    public int getDigestWindowMinutes(final Long userId, final String eventType) {
+        final NotificationRule inAppRule = getInAppRule(userId, eventType);
         if (inAppRule == null || inAppRule.getDigestWindowMinutes() == null) {
             return DIGEST_WINDOW_INSTANT;
         }
         return Math.max(inAppRule.getDigestWindowMinutes(), DIGEST_WINDOW_INSTANT);
     }
 
-    private NotificationRule getInAppRule(Long userId, String eventType) {
-        LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
+    private NotificationRule getInAppRule(final Long userId, final String eventType) {
+        final LambdaQueryWrapper<NotificationRule> query = new LambdaQueryWrapper<NotificationRule>()
                 .eq(NotificationRule::getUserId, userId)
                 .eq(NotificationRule::getEventType, eventType)
                 .eq(NotificationRule::getChannel, CHANNEL_IN_APP);
         return notificationRuleMapper.selectOne(query);
     }
 
-    private void applyDigestPreference(NotificationRule rule, String digestMode, Integer digestWindowMinutes) {
-        String normalizedMode = digestMode == null ? DIGEST_MODE_INSTANT : digestMode.trim().toUpperCase();
+    private void applyDigestPreference(final NotificationRule rule, final String digestMode, final Integer digestWindowMinutes) {
+        final String normalizedMode = digestMode == null ? DIGEST_MODE_INSTANT : digestMode.trim().toUpperCase(Locale.ROOT);
         switch (normalizedMode) {
             case "INSTANT" -> {
                 rule.setDigestMode(DIGEST_MODE_INSTANT);

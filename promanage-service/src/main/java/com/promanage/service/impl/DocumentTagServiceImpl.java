@@ -20,13 +20,17 @@ public class DocumentTagServiceImpl implements IDocumentTagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void setDocumentTags(Long documentId, List<Long> tagIds) {
-        if (documentId == null) return;
+    public void setDocumentTags(final Long documentId, final List<Long> tagIds) {
+        if (documentId == null) {
+            return;
+        }
         // clear existing
         documentTagMapper.deleteByDocumentId(documentId);
-        if (tagIds == null || tagIds.isEmpty()) return;
-        for (Long tagId : tagIds) {
-            DocumentTag dt = new DocumentTag();
+        if (tagIds == null || tagIds.isEmpty()) {
+            return;
+        }
+        for (final Long tagId : tagIds) {
+            final DocumentTag dt = new DocumentTag();
             dt.setDocumentId(documentId);
             dt.setTagId(tagId);
             dt.setCreatedAt(LocalDateTime.now());
@@ -35,8 +39,10 @@ public class DocumentTagServiceImpl implements IDocumentTagService {
     }
 
     @Override
-    public List<Long> getDocumentTagIds(Long documentId) {
-        if (documentId == null) return List.of();
+    public List<Long> getDocumentTagIds(final Long documentId) {
+        if (documentId == null) {
+            return List.of();
+        }
         return documentTagMapper.findTagIdsByDocumentId(documentId);
     }
 }

@@ -61,10 +61,10 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createTask(Task task) {
+    public Long createTask(final Task task) {
         log.info("创建任务, projectId={}, title={}", task.getProjectId(), task.getTitle());
 
-        validateProjectAccess(task.getProjectId(), task.getReporterId());
+        validateProjectAccess(task.getProjectId());
 
         if (task.getAssigneeId() != null) {
             validateUserExists(task.getAssigneeId());
@@ -93,17 +93,17 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Cacheable(value = "tasks", key = "#taskId")
-    public Task getTaskById(Long taskId) {
+    public Task getTaskById(final Long taskId) {
         return taskMapper.selectById(taskId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#task.id")
-    public void updateTask(Task task) {
+    public void updateTask(final Task task) {
         log.info("更新任务, taskId={}", task.getId());
 
-        Task existingTask = taskMapper.selectById(task.getId());
+        final Task existingTask = taskMapper.selectById(task.getId());
         if (existingTask == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
@@ -124,20 +124,20 @@ public class TaskServiceImpl implements ITaskService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
-    public void deleteTask(Long taskId, Long userId) {
+    public void deleteTask(final Long taskId, final Long userId) {
         log.info("删除任务, taskId={}, userId={}", taskId, userId);
 
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
 
         // 检查是否有子任务
-        List<Task> subtasks = listSubtasks(taskId);
+        final List<Task> subtasks = listSubtasks(taskId);
         if (!subtasks.isEmpty()) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "存在子任务，无法删除");
         }
 
         // 软删除
-        Task task = new Task();
+        final Task task = new Task();
         task.setId(taskId);
         task.setDeleted(true);
         task.setUpdaterId((long) userId);
@@ -152,12 +152,12 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public PageResult<Task> listTasks(Long projectId, Integer page, Integer size,
-                                     Integer status, Integer priority, Long assigneeId, Long reporterId) {
+    public PageResult<Task> listTasks(final Long projectId, final Integer page, final Integer size,
+                                     final Integer status, final Integer priority, final Long assigneeId, final Long reporterId) {
         log.debug("获取项目任务列表, projectId={}, page={}, size={}, status={}, priority={}, assigneeId={}, reporterId={}",
                 projectId, page, size, status, priority, assigneeId, reporterId);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getProjectId, projectId)
                 .eq(Task::getDeleted, false)
                 .orderByDesc(Task::getCreateTime);
@@ -176,13 +176,13 @@ public class TaskServiceImpl implements ITaskService {
             wrapper.eq(Task::getReporterId, reporterId);
         }
 
-        IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
+        final IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
 
         return PageResult.of(taskPage.getRecords(), taskPage.getTotal(), page, size);
     }
 
     @Override
-    public List<Long> findTaskIdsByProject(Long projectId) {
+    public List<Long> findTaskIdsByProject(final Long projectId) {
         // SP-3 R5: 仅查 id 列,避免加载全部任务字段(listTasks(10000) OOM)
         return taskMapper.selectList(new LambdaQueryWrapper<Task>()
                 .select(Task::getId)
@@ -194,10 +194,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public PageResult<Task> listTasksByAssignee(Long userId, Integer page, Integer size, Integer status) {
+    public PageResult<Task> listTasksByAssignee(final Long userId, final Integer page, final Integer size, final Integer status) {
         log.debug("获取用户负责的任务列表, userId={}, page={}, size={}, status={}", userId, page, size, status);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
                 .eq(Task::getDeleted, false)
                 .orderByDesc(Task::getCreateTime);
@@ -206,16 +206,16 @@ public class TaskServiceImpl implements ITaskService {
             wrapper.eq(Task::getStatus, status);
         }
 
-        IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
+        final IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
 
         return PageResult.of(taskPage.getRecords(), taskPage.getTotal(), page, size);
     }
 
     @Override
-    public PageResult<Task> listTasksByReporter(Long userId, Integer page, Integer size, Integer status) {
+    public PageResult<Task> listTasksByReporter(final Long userId, final Integer page, final Integer size, final Integer status) {
         log.debug("获取用户创建的任务列表, userId={}, page={}, size={}, status={}", userId, page, size, status);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getReporterId, userId)
                 .eq(Task::getDeleted, false)
                 .orderByDesc(Task::getCreateTime);
@@ -224,7 +224,7 @@ public class TaskServiceImpl implements ITaskService {
             wrapper.eq(Task::getStatus, status);
         }
 
-        IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
+        final IPage<Task> taskPage = taskMapper.selectPage(new Page<>(page, size), wrapper);
 
         return PageResult.of(taskPage.getRecords(), taskPage.getTotal(), page, size);
     }
@@ -232,19 +232,19 @@ public class TaskServiceImpl implements ITaskService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
-    public void updateTaskStatus(Long taskId, Integer status, Long userId) {
+    public void updateTaskStatus(final Long taskId, final Integer status, final Long userId) {
         log.info("更新任务状态, taskId={}, status={}, userId={}", taskId, status, userId);
 
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
 
-        Task existingTask = taskMapper.selectById(taskId);
+        final Task existingTask = taskMapper.selectById(taskId);
         validateStatusTransition(existingTask.getStatus(), status);
 
         // B4: 关闭主任务（DONE）前检查子任务是否全部完成（DDD 聚合根不变量）
         if (TaskStatus.DONE.getCode().equals(status)) {
-            List<Task> subtasks = listSubtasks(taskId);
-            List<Task> openSubtasks = subtasks.stream()
+            final List<Task> subtasks = listSubtasks(taskId);
+            final List<Task> openSubtasks = subtasks.stream()
                     .filter(s -> !TaskStatus.DONE.getCode().equals(s.getStatus()))
                     .collect(java.util.stream.Collectors.toList());
             if (!openSubtasks.isEmpty()) {
@@ -256,7 +256,7 @@ public class TaskServiceImpl implements ITaskService {
         // B5: 转 IN_PROGRESS 前检查前置依赖任务是否全部完成（DDD 聚合根不变量）
         if (TaskStatus.IN_PROGRESS.getCode().equals(status)
                 && !TaskStatus.IN_PROGRESS.getCode().equals(existingTask.getStatus())) {
-            List<TaskDependency> deps = taskDependencyMapper.selectList(
+            final List<TaskDependency> deps = taskDependencyMapper.selectList(
                     new LambdaQueryWrapper<TaskDependency>()
                             .eq(TaskDependency::getDependentTaskId, taskId));
             List<Long> blockedBy = deps.stream()
@@ -264,7 +264,7 @@ public class TaskServiceImpl implements ITaskService {
                     .distinct()
                     .collect(java.util.stream.Collectors.toList());
             // M1 修复: 批量查询替代逐个 selectById（消除 N+1）
-            List<Task> prerequisites = blockedBy.isEmpty()
+            final List<Task> prerequisites = blockedBy.isEmpty()
                     ? java.util.Collections.emptyList()
                     : taskMapper.selectBatchIds(blockedBy);
             blockedBy = prerequisites.stream()
@@ -277,7 +277,7 @@ public class TaskServiceImpl implements ITaskService {
             }
         }
 
-        Task task = new Task();
+        final Task task = new Task();
         task.setId(taskId);
         task.setStatus(status);
         task.setUpdaterId((long) userId);
@@ -298,14 +298,14 @@ public class TaskServiceImpl implements ITaskService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
-    public void assignTask(Long taskId, Long assigneeId, Long userId) {
+    public void assignTask(final Long taskId, final Long assigneeId, final Long userId) {
         log.info("分配任务, taskId={}, assigneeId={}, userId={}", taskId, assigneeId, userId);
 
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
         validateUserExists(assigneeId);
 
-        Task task = new Task();
+        final Task task = new Task();
         task.setId(taskId);
         task.setAssigneeId(assigneeId);
         task.setUpdaterId((long) userId);
@@ -313,8 +313,8 @@ public class TaskServiceImpl implements ITaskService {
         taskMapper.updateById(task);
         
         // 记录活动
-        User assignee = userMapper.selectById(assigneeId);
-        String assigneeName = assignee != null ? assignee.getUsername() : String.valueOf(assigneeId);
+        final User assignee = userMapper.selectById(assigneeId);
+        final String assigneeName = assignee != null ? assignee.getUsername() : String.valueOf(assigneeId);
         recordTaskActivity(taskId, userId, "ASSIGN", "指派了任务给: " + assigneeName);
 
         log.info("任务分配成功, taskId={}, assigneeId={}", taskId, assigneeId);
@@ -323,7 +323,7 @@ public class TaskServiceImpl implements ITaskService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "tasks", key = "#taskId")
-    public void updateTaskProgress(Long taskId, Integer progress, Long userId) {
+    public void updateTaskProgress(final Long taskId, final Integer progress, final Long userId) {
         log.info("更新任务进度, taskId={}, progress={}, userId={}", taskId, progress, userId);
 
         validateTaskExists(taskId);
@@ -333,7 +333,7 @@ public class TaskServiceImpl implements ITaskService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "进度必须在0-100之间");
         }
 
-        Task task = new Task();
+        final Task task = new Task();
         task.setId(taskId);
         task.setProgressPercentage(progress);
         task.setUpdaterId((long) userId);
@@ -353,10 +353,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<Task> listSubtasks(Long parentTaskId) {
+    public List<Task> listSubtasks(final Long parentTaskId) {
         log.debug("获取子任务列表, parentTaskId={}", parentTaskId);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getParentTaskId, parentTaskId)
                 .eq(Task::getDeleted, false)
                 .orderByAsc(Task::getCreateTime);
@@ -365,21 +365,21 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<Task> listTaskDependencies(Long taskId) {
+    public List<Task> listTaskDependencies(final Long taskId) {
         log.debug("获取任务依赖列表, taskId={}", taskId);
 
         // 查询该任务依赖的所有前置任务ID
-        List<Long> prerequisiteTaskIds = taskDependencyMapper.findPrerequisiteTaskIds(taskId);
+        final List<Long> prerequisiteTaskIds = taskDependencyMapper.findPrerequisiteTaskIds(taskId);
 
         if (prerequisiteTaskIds.isEmpty()) {
             return new ArrayList<>();
         }
 
         // 批量查询前置任务详情
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .in(Task::getId, prerequisiteTaskIds)
                 .eq(Task::getDeleted, false);
-        List<Task> prerequisiteTasks = taskMapper.selectList(wrapper);
+        final List<Task> prerequisiteTasks = taskMapper.selectList(wrapper);
 
         log.debug("任务依赖查询完成, taskId={}, 依赖任务数={}", taskId, prerequisiteTasks.size());
         return prerequisiteTasks;
@@ -387,7 +387,7 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void addTaskDependency(Long taskId, Long dependencyTaskId) {
+    public void addTaskDependency(final Long taskId, final Long dependencyTaskId) {
         log.info("添加任务依赖, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
 
         // 验证两个任务都存在
@@ -411,7 +411,7 @@ public class TaskServiceImpl implements ITaskService {
         }
 
         // 创建依赖关系
-        TaskDependency dependency = new TaskDependency();
+        final TaskDependency dependency = new TaskDependency();
         dependency.setPrerequisiteTaskId(dependencyTaskId); // dependencyTaskId 是前置任务
         dependency.setDependentTaskId(taskId); // taskId 依赖于 dependencyTaskId
         dependency.setDependencyType("FINISH_TO_START"); // 默认类型：完成-开始
@@ -424,7 +424,7 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void removeTaskDependency(Long taskId, Long dependencyTaskId) {
+    public void removeTaskDependency(final Long taskId, final Long dependencyTaskId) {
         log.info("移除任务依赖, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
 
         // 验证两个任务都存在
@@ -432,7 +432,7 @@ public class TaskServiceImpl implements ITaskService {
         validateTaskExists(dependencyTaskId);
 
         // 删除依赖关系
-        int deleted = taskDependencyMapper.deleteDependency(dependencyTaskId, taskId);
+        final int deleted = taskDependencyMapper.deleteDependency(dependencyTaskId, taskId);
 
         if (deleted == 0) {
             log.warn("任务依赖关系不存在, taskId={}, dependencyTaskId={}", taskId, dependencyTaskId);
@@ -443,10 +443,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public int countTasksByProject(Long projectId) {
+    public int countTasksByProject(final Long projectId) {
         log.debug("统计项目任务数量, projectId={}", projectId);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getProjectId, projectId)
                 .eq(Task::getDeleted, false);
 
@@ -454,10 +454,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public int countTasksByAssignee(Long userId, Integer status) {
+    public int countTasksByAssignee(final Long userId, final Integer status) {
         log.debug("统计用户负责的任务数量, userId={}, status={}", userId, status);
 
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
                 .eq(Task::getDeleted, false);
 
@@ -469,22 +469,22 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public PageResult<TaskComment> listTaskComments(Long taskId, Integer page, Integer size) {
+    public PageResult<TaskComment> listTaskComments(final Long taskId, final Integer page, final Integer size) {
         log.debug("获取任务评论列表, taskId={}, page={}, size={}", taskId, page, size);
 
-        LambdaQueryWrapper<TaskComment> wrapper = new LambdaQueryWrapper<TaskComment>()
+        final LambdaQueryWrapper<TaskComment> wrapper = new LambdaQueryWrapper<TaskComment>()
                 .eq(TaskComment::getTaskId, taskId)
                 .eq(TaskComment::getStatus, 0) // 正常状态
                 .orderByDesc(TaskComment::getCreateTime);
 
-        IPage<TaskComment> commentPage = taskCommentMapper.selectPage(new Page<>(page, size), wrapper);
+        final IPage<TaskComment> commentPage = taskCommentMapper.selectPage(new Page<>(page, size), wrapper);
 
         return PageResult.of(commentPage.getRecords(), commentPage.getTotal(), page, size);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long addTaskComment(TaskComment comment) {
+    public Long addTaskComment(final TaskComment comment) {
         log.info("添加任务评论, taskId={}, authorId={}", comment.getTaskId(), comment.getAuthorId());
 
         validateTaskExists(comment.getTaskId());
@@ -492,7 +492,7 @@ public class TaskServiceImpl implements ITaskService {
 
         // 验证父评论是否存在
         if (comment.getParentCommentId() != null) {
-            TaskComment parentComment = taskCommentMapper.selectById(comment.getParentCommentId());
+            final TaskComment parentComment = taskCommentMapper.selectById(comment.getParentCommentId());
             if (parentComment == null || !parentComment.getTaskId().equals(comment.getTaskId())) {
                 throw new BusinessException(ResultCode.DATA_NOT_FOUND, "父评论不存在或不属于此任务");
             }
@@ -513,10 +513,10 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteTaskComment(Long commentId, Long userId) {
+    public void deleteTaskComment(final Long commentId, final Long userId) {
         log.info("删除任务评论, commentId={}, userId={}", commentId, userId);
 
-        TaskComment comment = taskCommentMapper.selectById(commentId);
+        final TaskComment comment = taskCommentMapper.selectById(commentId);
         if (comment == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
@@ -536,10 +536,10 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateTaskComment(TaskComment comment) {
+    public void updateTaskComment(final TaskComment comment) {
         log.info("更新任务评论, commentId={}", comment.getId());
 
-        TaskComment existingComment = taskCommentMapper.selectById(comment.getId());
+        final TaskComment existingComment = taskCommentMapper.selectById(comment.getId());
         if (existingComment == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
@@ -555,17 +555,17 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public TaskComment getTaskCommentById(Long commentId) {
+    public TaskComment getTaskCommentById(final Long commentId) {
         log.debug("根据ID获取任务评论, commentId={}", commentId);
         return taskCommentMapper.selectById(commentId);
     }
 
     @Override
-    public boolean hasTaskPermission(Long taskId, Long userId) {
+    public boolean hasTaskPermission(final Long taskId, final Long userId) {
         if (userId == null) {
             return false;
         }
-        Task task = taskMapper.selectById(taskId);
+        final Task task = taskMapper.selectById(taskId);
         if (task == null) {
             return false;
         }
@@ -578,7 +578,7 @@ public class TaskServiceImpl implements ITaskService {
 
         // 2. 项目成员有权限
         if (projectMemberMapper != null) {
-            LambdaQueryWrapper<ProjectMember> memberWrapper = new LambdaQueryWrapper<>();
+            final LambdaQueryWrapper<ProjectMember> memberWrapper = new LambdaQueryWrapper<>();
             memberWrapper.eq(ProjectMember::getProjectId, task.getProjectId())
                          .eq(ProjectMember::getUserId, userId)
                          .eq(ProjectMember::getStatus, 1) // 1 - 活动/启用
@@ -589,53 +589,49 @@ public class TaskServiceImpl implements ITaskService {
         }
 
         // 3. 项目所有者有权限
-        Project project = projectMapper.selectById(task.getProjectId());
-        if (project != null && userId.equals(project.getOwnerId())) {
-            return true;
-        }
-
-        return false;
+        final Project project = projectMapper.selectById(task.getProjectId());
+        return project != null && userId.equals(project.getOwnerId());
     }
 
 
     @Override
-    public boolean hasTaskViewPermission(Long taskId, Long userId) {
+    public boolean hasTaskViewPermission(final Long taskId, final Long userId) {
         return hasTaskPermission(taskId, userId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchUpdateTasks(List<Long> taskIds, Integer status, Integer priority,
-                               Long assigneeId, String tags, Long userId) {
+    public int batchUpdateTasks(final List<Long> taskIds, final Integer status, final Integer priority,
+                               final Long assigneeId, final String tags, final Long userId) {
         return taskBatchHelper.batchUpdateTasks(taskIds, status, priority, assigneeId, tags, userId, this);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteTasks(List<Long> taskIds, Long userId) {
+    public int batchDeleteTasks(final List<Long> taskIds, final Long userId) {
         return taskBatchHelper.batchDeleteTasks(taskIds, userId, this);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchAssignTasks(List<Long> taskIds, Long assigneeId, Long userId) {
+    public int batchAssignTasks(final List<Long> taskIds, final Long assigneeId, final Long userId) {
         return taskBatchHelper.batchAssignTasks(taskIds, assigneeId, userId, this);
     }
 
     @Override
-    public PageResult<TaskActivity> listTaskActivities(Long taskId, Integer page, Integer size) {
+    public PageResult<TaskActivity> listTaskActivities(final Long taskId, final Integer page, final Integer size) {
         log.debug("获取任务活动列表, taskId={}, page={}, size={}", taskId, page, size);
         validateTaskExists(taskId);
-        LambdaQueryWrapper<TaskActivity> wrapper = new LambdaQueryWrapper<TaskActivity>()
+        final LambdaQueryWrapper<TaskActivity> wrapper = new LambdaQueryWrapper<TaskActivity>()
                 .eq(TaskActivity::getTaskId, taskId)
                 .orderByDesc(TaskActivity::getCreateTime);
-        IPage<TaskActivity> activityPage = taskActivityMapper.selectPage(new Page<>(page, size), wrapper);
+        final IPage<TaskActivity> activityPage = taskActivityMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(activityPage.getRecords(), activityPage.getTotal(), page, size);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long addTaskActivity(TaskActivity activity) {
+    public Long addTaskActivity(final TaskActivity activity) {
         log.info("添加任务活动, taskId={}, activityType={}", activity.getTaskId(), activity.getActivityType());
         validateTaskExists(activity.getTaskId());
         taskActivityMapper.insert(activity);
@@ -643,10 +639,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<TaskAttachment> listTaskAttachments(Long taskId) {
+    public List<TaskAttachment> listTaskAttachments(final Long taskId) {
         log.debug("获取任务附件列表, taskId={}", taskId);
         validateTaskExists(taskId);
-        LambdaQueryWrapper<TaskAttachment> wrapper = new LambdaQueryWrapper<TaskAttachment>()
+        final LambdaQueryWrapper<TaskAttachment> wrapper = new LambdaQueryWrapper<TaskAttachment>()
                 .eq(TaskAttachment::getTaskId, taskId)
                 .eq(TaskAttachment::getDeleted, false)
                 .orderByDesc(TaskAttachment::getCreateTime);
@@ -654,7 +650,7 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<TaskAttachment> listTaskAttachments(Long taskId, Long userId) {
+    public List<TaskAttachment> listTaskAttachments(final Long taskId, final Long userId) {
         log.debug("获取任务附件列表（权限校验）, taskId={}, userId={}", taskId, userId);
         validateTaskAccess(taskId, userId);
         return listTaskAttachments(taskId);
@@ -662,11 +658,11 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long addTaskAttachment(TaskAttachment attachment) {
+    public Long addTaskAttachment(final TaskAttachment attachment) {
         log.info("添加任务附件, taskId={}, fileName={}", attachment.getTaskId(), attachment.getFileName());
         validateTaskExists(attachment.getTaskId());
         // 附件创建者(creatorId)在 insert 前尚未自动填充,回退使用 uploaderId 进行权限校验
-        Long accessUserId = attachment.getCreatorId() != null ? attachment.getCreatorId() : attachment.getUploaderId();
+        final Long accessUserId = attachment.getCreatorId() != null ? attachment.getCreatorId() : attachment.getUploaderId();
         validateTaskAccess(attachment.getTaskId(), accessUserId);
         taskAttachmentMapper.insert(attachment);
         recordTaskActivity(attachment.getTaskId(), attachment.getCreatorId(), "ATTACHMENT_ADD", "添加了附件: " + attachment.getFileName());
@@ -675,9 +671,9 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteTaskAttachment(Long attachmentId, Long userId) {
+    public void deleteTaskAttachment(final Long attachmentId, final Long userId) {
         log.info("删除任务附件, attachmentId={}, userId={}", attachmentId, userId);
-        TaskAttachment attachment = taskAttachmentMapper.selectById(attachmentId);
+        final TaskAttachment attachment = taskAttachmentMapper.selectById(attachmentId);
         if (attachment == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "附件不存在");
         }
@@ -687,10 +683,10 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<TaskCheckItem> listTaskCheckItems(Long taskId) {
+    public List<TaskCheckItem> listTaskCheckItems(final Long taskId) {
         log.debug("获取任务检查项列表, taskId={}", taskId);
         validateTaskExists(taskId);
-        LambdaQueryWrapper<TaskCheckItem> wrapper = new LambdaQueryWrapper<TaskCheckItem>()
+        final LambdaQueryWrapper<TaskCheckItem> wrapper = new LambdaQueryWrapper<TaskCheckItem>()
                 .eq(TaskCheckItem::getTaskId, taskId)
                 .orderByAsc(TaskCheckItem::getSortOrder);
         return taskCheckItemMapper.selectList(wrapper);
@@ -698,7 +694,7 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long addTaskCheckItem(TaskCheckItem checkItem) {
+    public Long addTaskCheckItem(final TaskCheckItem checkItem) {
         log.info("添加任务检查项, taskId={}, content={}", checkItem.getTaskId(), checkItem.getContent());
         validateTaskExists(checkItem.getTaskId());
         taskCheckItemMapper.insert(checkItem);
@@ -707,9 +703,9 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateTaskCheckItem(TaskCheckItem checkItem) {
+    public void updateTaskCheckItem(final TaskCheckItem checkItem) {
         log.info("更新任务检查项, checkItemId={}", checkItem.getId());
-        TaskCheckItem existingCheckItem = taskCheckItemMapper.selectById(checkItem.getId());
+        final TaskCheckItem existingCheckItem = taskCheckItemMapper.selectById(checkItem.getId());
         if (existingCheckItem == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "检查项不存在");
         }
@@ -719,9 +715,9 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteTaskCheckItem(Long checkItemId, Long userId) {
+    public void deleteTaskCheckItem(final Long checkItemId, final Long userId) {
         log.info("删除任务检查项, checkItemId={}, userId={}", checkItemId, userId);
-        TaskCheckItem checkItem = taskCheckItemMapper.selectById(checkItemId);
+        final TaskCheckItem checkItem = taskCheckItemMapper.selectById(checkItemId);
         if (checkItem == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "检查项不存在");
         }
@@ -731,21 +727,21 @@ public class TaskServiceImpl implements ITaskService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void associateDocument(Long taskId, Long documentId, Long userId) {
+    public void associateDocument(final Long taskId, final Long documentId, final Long userId) {
         log.info("关联文档到任务, taskId={}, documentId={}, userId={}", taskId, documentId, userId);
         validateTaskExists(taskId);
         validateTaskAccess(taskId, userId);
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null || Boolean.TRUE.equals(document.getDeleted())) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "文档不存在");
         }
-        Task task = taskMapper.selectById(taskId);
-        String currentIds = task.getDocumentIds();
+        final Task task = taskMapper.selectById(taskId);
+        final String currentIds = task.getDocumentIds();
         if (currentIds == null || currentIds.isEmpty()) {
             task.setDocumentIds(String.valueOf(documentId));
         } else {
-            String[] ids = currentIds.split(",");
-            for (String id : ids) {
+            final String[] ids = currentIds.split(",");
+            for (final String id : ids) {
                 if (id.trim().equals(String.valueOf(documentId))) {
                     return;
                 }
@@ -758,15 +754,15 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public List<Document> listAssociatedDocuments(Long taskId) {
+    public List<Document> listAssociatedDocuments(final Long taskId) {
         log.debug("获取任务关联文档列表, taskId={}", taskId);
-        Task task = taskMapper.selectById(taskId);
+        final Task task = taskMapper.selectById(taskId);
         if (task == null || task.getDocumentIds() == null || task.getDocumentIds().isEmpty()) {
             return new ArrayList<>();
         }
-        String[] ids = task.getDocumentIds().split(",");
-        List<Long> documentIds = new ArrayList<>();
-        for (String id : ids) {
+        final String[] ids = task.getDocumentIds().split(",");
+        final List<Long> documentIds = new ArrayList<>();
+        for (final String id : ids) {
             try {
                 documentIds.add(Long.parseLong(id.trim()));
             } catch (Exception e) {
@@ -782,53 +778,55 @@ public class TaskServiceImpl implements ITaskService {
     }
 
     @Override
-    public int countTaskAttachments(Long taskId) {
+    public int countTaskAttachments(final Long taskId) {
         return taskAttachmentMapper.countByTaskId(taskId);
     }
 
     @Override
-    public int countCommentReplies(Long commentId) {
+    public int countCommentReplies(final Long commentId) {
         return taskCommentMapper.countReplies(commentId);
     }
 
     // 辅助方法
 
-    private void validateProjectAccess(Long projectId, Long userId) {
-        Project project = projectMapper.selectById(projectId);
+    private void validateProjectAccess(final Long projectId) {
+        final Project project = projectMapper.selectById(projectId);
         if (project == null || project.getDeleted()) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "项目不存在");
         }
     }
 
-    private void validateTaskExists(Long taskId) {
-        Task task = taskMapper.selectById(taskId);
+    private void validateTaskExists(final Long taskId) {
+        final Task task = taskMapper.selectById(taskId);
         if (task == null || task.getDeleted()) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
     }
 
-    private void validateTaskAccess(Long taskId, Long userId) {
+    private void validateTaskAccess(final Long taskId, final Long userId) {
         if (!hasTaskPermission(taskId, userId)) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限操作此任务");
         }
     }
 
-    private void validateUserExists(Long userId) {
-        User user = userMapper.selectById(userId);
+    private void validateUserExists(final Long userId) {
+        final User user = userMapper.selectById(userId);
         if (user == null || user.getDeleted()) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
     }
 
-    private void validateStatusTransition(Integer oldStatus, Integer newStatus) {
-        if (oldStatus.equals(newStatus)) return;
+    private void validateStatusTransition(final Integer oldStatus, final Integer newStatus) {
+        if (oldStatus.equals(newStatus)) {
+            return;
+        }
         if (oldStatus == 3 || oldStatus == 4) {
             throw new BusinessException(ResultCode.INVALID_STATUS, "已完成或已取消的任务不能再改变状态");
         }
     }
 
-    private void recordTaskActivity(Long taskId, Long userId, String type, String content) {
-        TaskActivity activity = new TaskActivity();
+    private void recordTaskActivity(final Long taskId, final Long userId, final String type, final String content) {
+        final TaskActivity activity = new TaskActivity();
         activity.setTaskId(taskId);
         activity.setUserId(userId);
         activity.setActivityType(type);
@@ -837,7 +835,7 @@ public class TaskServiceImpl implements ITaskService {
         taskActivityMapper.insert(activity);
     }
 
-    private String getStatusName(Integer status) {
+    private String getStatusName(final Integer status) {
         switch (status) {
             case 0: return "待办";
             case 1: return "进行中";
@@ -849,20 +847,24 @@ public class TaskServiceImpl implements ITaskService {
         }
     }
 
-    private boolean wouldCreateCircularDependency(Long taskId, Long dependencyTaskId) {
+    private boolean wouldCreateCircularDependency(final Long taskId, final Long dependencyTaskId) {
         return hasTransitiveDependency(dependencyTaskId, taskId);
     }
 
-    private boolean hasTransitiveDependency(Long fromTask, Long toTask) {
-        List<Long> prerequisites = taskDependencyMapper.findPrerequisiteTaskIds(fromTask);
-        if (prerequisites.contains(toTask)) return true;
-        for (Long prerequisite : prerequisites) {
-            if (hasTransitiveDependency(prerequisite, toTask)) return true;
+    private boolean hasTransitiveDependency(final Long fromTask, final Long toTask) {
+        final List<Long> prerequisites = taskDependencyMapper.findPrerequisiteTaskIds(fromTask);
+        if (prerequisites.contains(toTask)) {
+            return true;
+        }
+        for (final Long prerequisite : prerequisites) {
+            if (hasTransitiveDependency(prerequisite, toTask)) {
+                return true;
+            }
         }
         return false;
     }
 
-    private void triggerIndexTask(Task task) {
+    private void triggerIndexTask(final Task task) {
         if (task == null || task.getId() == null) {
             return;
         }
@@ -874,7 +876,7 @@ public class TaskServiceImpl implements ITaskService {
         }
     }
 
-    private void triggerDeleteTask(Long taskId) {
+    private void triggerDeleteTask(final Long taskId) {
         if (taskId == null) {
             return;
         }

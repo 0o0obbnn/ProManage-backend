@@ -1,5 +1,6 @@
 package com.promanage.api.websocket;
 
+import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.websocket.WebSocketMessage;
 import com.promanage.api.websocket.WebSocketSessionManager.WebSocketSessionInfo;
@@ -14,27 +15,27 @@ import com.promanage.service.IAuthService;
  * 通知WebSocket处理器
  */
 @Component
+@Slf4j
 public class NotificationWebSocketHandler implements WebSocketHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
 
     private final ObjectMapper objectMapper;
     private final WebSocketSessionManager sessionManager;
     private final IAuthService authService;
 
-    public NotificationWebSocketHandler(ObjectMapper objectMapper, WebSocketSessionManager sessionManager, IAuthService authService) {
+    public NotificationWebSocketHandler(final ObjectMapper objectMapper, final WebSocketSessionManager sessionManager, final IAuthService authService) {
         this.objectMapper = objectMapper;
         this.sessionManager = sessionManager;
         this.authService = authService;
     }
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+    public void afterConnectionEstablished(final WebSocketSession session) throws Exception {
         // 从会话属性中获取用户ID
-        Long userId = getUserIdFromSession(session);
+        final Long userId = getUserIdFromSession(session);
         if (userId != null) {
             // 创建会话处理器
-            WebSocketSessionHandler handler = new DefaultWebSocketSessionHandler(session, objectMapper);
+            final WebSocketSessionHandler handler = new DefaultWebSocketSessionHandler(session, objectMapper);
             
             // 添加到会话管理器
             sessionManager.addUserSession(userId, session.getId(), handler);
@@ -50,10 +51,10 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
     }
 
     @Override
-    public void handleMessage(WebSocketSession session, org.springframework.web.socket.WebSocketMessage<?> message) throws Exception {
-        String sessionId = session.getId();
+    public void handleMessage(final WebSocketSession session, final org.springframework.web.socket.WebSocketMessage<?> message) throws Exception {
+        final String sessionId = session.getId();
         try {
-            String payload = message.getPayload().toString();
+            final String payload = message.getPayload().toString();
             log.debug("收到会话 {} 的消息: {}", sessionId, payload);
             
             // 处理心跳消息
@@ -61,8 +62,8 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
                 sessionManager.updateHeartbeat(sessionId);
                 // 通过sessionId找到对应的userId
                 Long userId = null;
-                for (Long onlineUserId : sessionManager.getOnlineUserIds()) {
-                    WebSocketSessionInfo sessionInfo = sessionManager.getUserSessionInfo(onlineUserId);
+                for (final Long onlineUserId : sessionManager.getOnlineUserIds()) {
+                    final WebSocketSessionInfo sessionInfo = sessionManager.getUserSessionInfo(onlineUserId);
                     if (sessionInfo != null && sessionId.equals(sessionInfo.getSessionId())) {
                         userId = onlineUserId;
                         break;
@@ -70,12 +71,11 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
                 }
                 
                 if (userId != null) {
-                    WebSocketSessionInfo sessionInfo = sessionManager.getUserSessionInfo(userId);
+                    final WebSocketSessionInfo sessionInfo = sessionManager.getUserSessionInfo(userId);
                     if (sessionInfo != null) {
                         sessionInfo.getHandler().sendMessage(WebSocketMessage.heartbeat());
                     }
                 }
-                return;
             }
             
             // 这里可以处理其他类型的客户端消息
@@ -86,8 +86,8 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
     }
 
     @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
-        String sessionId = session.getId();
+    public void handleTransportError(final WebSocketSession session, final Throwable exception) throws Exception {
+        final String sessionId = session.getId();
         log.error("WebSocket传输错误, 会话ID: {}, 错误: {}", 
                 sessionId, exception.getMessage(), exception);
         
@@ -96,8 +96,8 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
     }
 
     @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus closeStatus) throws Exception {
-        String sessionId = session.getId();
+    public void afterConnectionClosed(final WebSocketSession session, final CloseStatus closeStatus) throws Exception {
+        final String sessionId = session.getId();
         log.info("会话 {} 关闭WebSocket连接, 状态: {}", 
                 sessionId, closeStatus);
         
@@ -113,21 +113,21 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
     /**
      * 向指定用户发送消息
      */
-    public boolean sendMessageToUser(Long userId, WebSocketMessage message) {
+    public boolean sendMessageToUser(final Long userId, final WebSocketMessage message) {
         return sessionManager.sendMessageToUser(userId, message);
     }
 
     /**
      * 向所有用户广播消息
      */
-    public void broadcastMessage(WebSocketMessage message) {
+    public void broadcastMessage(final WebSocketMessage message) {
         sessionManager.broadcastMessage(message);
     }
 
     /**
      * 检查用户是否在线
      */
-    public boolean isUserOnline(Long userId) {
+    public boolean isUserOnline(final Long userId) {
         return sessionManager.isUserOnline(userId);
     }
 
@@ -141,19 +141,19 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
     /**
      * 从会话中获取用户ID
      */
-    private Long getUserIdFromSession(WebSocketSession session) {
+    private Long getUserIdFromSession(final WebSocketSession session) {
         try {
             // 1. 尝试从 Sec-WebSocket-Protocol 获取 token (推荐方式)
-            List<String> protocols = session.getHandshakeHeaders().get("Sec-WebSocket-Protocol");
+            final List<String> protocols = session.getHandshakeHeaders().get("Sec-WebSocket-Protocol");
             if (protocols != null && !protocols.isEmpty()) {
             // 协议格式通常是: promanage-auth, <token>
             // 我们在前端发送的是: ['promanage-auth', token]
             // 浏览器可能会将其合并为逗号分隔的字符串
-            for (String protocolHeader : protocols) {
-                String[] parts = protocolHeader.split(",");
-                for (String part : parts) {
-                    String trimmedPart = part.trim();
-                    if (!trimmedPart.equals("promanage-auth") && isValidActiveToken(trimmedPart)) {
+            for (final String protocolHeader : protocols) {
+                final String[] parts = protocolHeader.split(",");
+                for (final String part : parts) {
+                    final String trimmedPart = part.trim();
+                    if (!"promanage-auth".equals(trimmedPart) && isValidActiveToken(trimmedPart)) {
                         return authService.extractUserId(trimmedPart);
                     }
                 }
@@ -161,12 +161,12 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
             }
 
             // 2. 备选方案: 从查询参数中获取 (旧方式，为了向后兼容)
-            String query = session.getUri().getQuery();
+            final String query = session.getUri().getQuery();
             if (query != null) {
-                String[] params = query.split("&");
-                for (String param : params) {
+                final String[] params = query.split("&");
+                for (final String param : params) {
                     if (param.startsWith("token=")) {
-                        String token = param.substring(6);
+                        final String token = param.substring(6);
                         if (isValidActiveToken(token)) {
                             return authService.extractUserId(token);
                         }
@@ -183,7 +183,7 @@ public class NotificationWebSocketHandler implements WebSocketHandler {
      * #4 修复: WebSocket 握手认证与 HTTP 路径（JwtAuthenticationFilter）对齐——
      * 除验签外还须检查黑名单，已登出/被挤退的 token 不允许建立连接接收通知流。
      */
-    private boolean isValidActiveToken(String token) {
+    private boolean isValidActiveToken(final String token) {
         return authService.isTokenValid(token) && !authService.isTokenBlacklisted(token);
     }
 }

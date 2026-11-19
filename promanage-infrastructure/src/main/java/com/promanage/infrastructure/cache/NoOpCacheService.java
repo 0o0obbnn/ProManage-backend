@@ -32,12 +32,12 @@ public class NoOpCacheService implements CacheService {
     public void set(String key, Object value, long timeout, TimeUnit timeUnit) {}
 
     @Override
-    public Boolean setIfAbsent(String key, Object value) {
+    public Boolean putIfAbsent(String key, Object value) {
         return false;
     }
 
     @Override
-    public Boolean setIfAbsent(String key, Object value, Duration timeout) {
+    public Boolean putIfAbsent(String key, Object value, Duration timeout) {
         return false;
     }
 

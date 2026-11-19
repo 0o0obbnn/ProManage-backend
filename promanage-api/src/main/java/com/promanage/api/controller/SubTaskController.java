@@ -59,10 +59,10 @@ public class SubTaskController {
     @GetMapping("/tasks/{taskId}/subtasks")
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取子任务列表")
-    public Result<List<SubTaskResponse>> getSubTasks(@PathVariable Long taskId) {
+    public Result<List<SubTaskResponse>> getSubTasks(@PathVariable final Long taskId) {
         log.info("获取子任务列表, taskId={}", taskId);
-        List<Task> subtasks = taskService.listSubtasks(taskId);
-        List<SubTaskResponse> responses = subtasks.stream()
+        final List<Task> subtasks = taskService.listSubtasks(taskId);
+        final List<SubTaskResponse> responses = subtasks.stream()
                 .map(this::convertToSubTaskResponse)
                 .collect(Collectors.toList());
         return Result.success(responses);
@@ -72,21 +72,21 @@ public class SubTaskController {
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "创建子任务")
     public Result<SubTaskResponse> createSubTask(
-            @PathVariable Long taskId,
-            @Valid @RequestBody CreateSubTaskRequest request) {
-        String title = request.getTitle();
-        Long assigneeId = request.getAssigneeId();
+            @PathVariable final Long taskId,
+            @Valid @RequestBody final CreateSubTaskRequest request) {
+        final String title = request.getTitle();
+        final Long assigneeId = request.getAssigneeId();
         log.info("创建子任务, taskId={}, title={}, assigneeId={}", taskId, title, assigneeId);
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
 
-        Task parentTask = taskService.getTaskById(taskId);
+        final Task parentTask = taskService.getTaskById(taskId);
         if (parentTask == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "父任务不存在");
         }
 
-        Task subtask = new Task();
+        final Task subtask = new Task();
         subtask.setProjectId(parentTask.getProjectId());
         subtask.setParentTaskId(taskId);
         subtask.setTitle(title);
@@ -97,8 +97,8 @@ public class SubTaskController {
         subtask.setCreatorId(currentUserId);
         subtask.setUpdaterId(currentUserId);
 
-        Long subtaskId = taskService.createTask(subtask);
-        Task created = taskService.getTaskById(subtaskId);
+        final Long subtaskId = taskService.createTask(subtask);
+        final Task created = taskService.getTaskById(subtaskId);
         return Result.success(convertToSubTaskResponse(created));
     }
 
@@ -106,15 +106,15 @@ public class SubTaskController {
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新子任务")
     public Result<SubTaskResponse> updateSubTask(
-            @PathVariable Long id,
-            @RequestBody UpdateSubTaskRequest request) {
+            @PathVariable final Long id,
+            @RequestBody final UpdateSubTaskRequest request) {
         log.info("更新子任务, id={}", id);
-        Task subtask = taskService.getTaskById(id);
+        final Task subtask = taskService.getTaskById(id);
         if (subtask == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "子任务不存在");
         }
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
 
         if (request.getTitle() != null) {
@@ -130,16 +130,16 @@ public class SubTaskController {
         subtask.setUpdaterId(currentUserId);
         taskService.updateTask(subtask);
 
-        Task updated = taskService.getTaskById(id);
+        final Task updated = taskService.getTaskById(id);
         return Result.success(convertToSubTaskResponse(updated));
     }
 
     @DeleteMapping("/subtasks/{id}")
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除子任务")
-    public Result<Void> deleteSubTask(@PathVariable Long id) {
+    public Result<Void> deleteSubTask(@PathVariable final Long id) {
         log.info("删除子任务, id={}", id);
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
         taskService.deleteTask(id, currentUserId);
         return Result.success();
@@ -149,43 +149,41 @@ public class SubTaskController {
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #id) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "切换子任务完成状态")
     public Result<SubTaskResponse> toggleSubTaskComplete(
-            @PathVariable Long id,
-            @Valid @RequestBody ToggleSubTaskRequest request) {
-        Boolean completed = request.getCompleted();
+            @PathVariable final Long id,
+            @Valid @RequestBody final ToggleSubTaskRequest request) {
+        final Boolean completed = request.getCompleted();
         log.info("切换子任务完成状态, id={}, completed={}", id, completed);
 
-        Task subtask = taskService.getTaskById(id);
+        final Task subtask = taskService.getTaskById(id);
         if (subtask == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "子任务不存在");
         }
 
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
 
         subtask.setStatus(Boolean.TRUE.equals(completed) ? 3 : 0);
         subtask.setUpdaterId(currentUserId);
         taskService.updateTask(subtask);
 
-        Task updated = taskService.getTaskById(id);
+        final Task updated = taskService.getTaskById(id);
         return Result.success(convertToSubTaskResponse(updated));
     }
 
-    private SubTaskResponse convertToSubTaskResponse(Task task) {
+    private SubTaskResponse convertToSubTaskResponse(final Task task) {
         SubTaskUser assignee = null;
-        if (task.getAssigneeId() != null) {
-            User user = userService.getById(task.getAssigneeId());
-            if (user != null) {
-                String name = user.getRealName();
-                if (name == null || name.isBlank()) {
-                    name = user.getUsername();
-                }
-                assignee = SubTaskUser.builder()
-                        .id(user.getId())
-                        .name(name)
-                        .avatar(user.getAvatar())
-                        .email(user.getEmail())
-                        .build();
+        if (task.getAssigneeId() != null
+                && userService.getById(task.getAssigneeId()) instanceof User user) {
+            String name = user.getRealName();
+            if (name == null || name.isBlank()) {
+                name = user.getUsername();
             }
+            assignee = SubTaskUser.builder()
+                    .id(user.getId())
+                    .name(name)
+                    .avatar(user.getAvatar())
+                    .email(user.getEmail())
+                    .build();
         }
 
         return SubTaskResponse.builder()

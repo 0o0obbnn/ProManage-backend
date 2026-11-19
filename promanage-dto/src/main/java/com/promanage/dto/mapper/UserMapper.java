@@ -14,7 +14,7 @@ public interface UserMapper {
     /**
      * MapStruct 自定义映射：Integer 状态码 -> UserStatus 枚举
      */
-    default UserStatus map(Integer status) {
+    default UserStatus map(final Integer status) {
         return UserStatus.getByCode(status);
     }
 }

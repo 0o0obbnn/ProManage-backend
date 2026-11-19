@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.service.dto.VersionDiffResult;
@@ -26,6 +27,8 @@ import java.util.Set;
 @Service
 public class DocumentVersionServiceImpl implements IDocumentVersionService {
 
+    private static final Set<String> TEXT_CONTENT_TYPES = Set.of("markdown", "html", "rich_text", "text");
+
     @Autowired
     private DocumentVersionMapper documentVersionMapper;
 
@@ -39,7 +42,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     // SP-2(NEW-2) 核实: #documentId 为主键全局唯一(每条版本归属唯一文档/租户),
     // 本类 @Cacheable 的 key 不跨租户污染,无需加 organizationId。
     @Cacheable(value = "documentVersions", key = "#documentId")
-    public List<DocumentVersion> listVersions(Long documentId, Long userId) {
+    public List<DocumentVersion> listVersions(final Long documentId, final Long userId) {
         log.info("查询文档版本列表, documentId={}, userId={}", documentId, userId);
 
         if (documentId == null) {
@@ -53,7 +56,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
 
     @Override
     @Cacheable(value = "documentVersions", key = "#documentId + ':' + #version")
-    public DocumentVersion getVersion(Long documentId, String version, Long userId) {
+    public DocumentVersion getVersion(final Long documentId, final String version, final Long userId) {
         log.info("查询文档版本, documentId={}, version={}, userId={}", documentId, version, userId);
 
         if (documentId == null || StringUtils.isBlank(version)) {
@@ -62,7 +65,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
 
         validateDocumentAccess(documentId, userId);
 
-        DocumentVersion documentVersion = documentVersionMapper.findByDocumentIdAndVersion(documentId, version);
+        final DocumentVersion documentVersion = documentVersionMapper.findByDocumentIdAndVersion(documentId, version);
         if (documentVersion == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档版本不存在");
         }
@@ -73,7 +76,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "documentVersions", allEntries = true)
-    public Long createVersion(DocumentVersion documentVersion, Long creatorId) {
+    public Long createVersion(final DocumentVersion documentVersion, final Long creatorId) {
         log.info("创建文档版本, documentId={}, version={}, creatorId={}",
                 documentVersion.getDocumentId(), documentVersion.getVersionNumber(), creatorId);
 
@@ -93,27 +96,27 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"documents", "documentVersions"}, allEntries = true)
-    public Document rollbackToVersion(Long documentId, String version, Long updaterId) {
+    public Document rollbackToVersion(final Long documentId, final String version, final Long updaterId) {
         log.info("回滚文档到指定版本, documentId={}, version={}, updaterId={}", documentId, version, updaterId);
 
         validateDocumentUpdateAccess(documentId, updaterId);
 
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
 
-        DocumentVersion targetVersion = getVersion(documentId, version, updaterId);
+        final DocumentVersion targetVersion = getVersion(documentId, version, updaterId);
 
         document.setContent(targetVersion.getContent());
         document.setFileUrl(targetVersion.getFileUrl());
 
-        String newVersion = generateNextVersion(document.getCurrentVersion());
+        final String newVersion = generateNextVersion(document.getCurrentVersion());
         document.setCurrentVersion(newVersion);
 
         documentMapper.updateById(document);
 
-        DocumentVersion newVersionRecord = new DocumentVersion();
+        final DocumentVersion newVersionRecord = new DocumentVersion();
         newVersionRecord.setDocumentId(documentId);
         newVersionRecord.setVersionNumber(newVersion);
         newVersionRecord.setContent(targetVersion.getContent());
@@ -126,11 +129,11 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         return document;
     }
 
-    private void validateDocumentAccess(Long documentId, Long userId) {
+    private void validateDocumentAccess(final Long documentId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -139,11 +142,11 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         }
     }
 
-    private void validateDocumentUpdateAccess(Long documentId, Long userId) {
+    private void validateDocumentUpdateAccess(final Long documentId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -155,17 +158,17 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         }
     }
 
-    private String generateNextVersion(String currentVersion) {
+    private String generateNextVersion(final String currentVersion) {
         if (StringUtils.isBlank(currentVersion)) {
             return "1.0";
         }
         try {
-            String[] parts = currentVersion.split("\\.");
+            final String[] parts = currentVersion.split("\\.");
             if (parts.length >= 2) {
-                int minor = Integer.parseInt(parts[parts.length - 1]);
-                StringBuilder sb = new StringBuilder();
+                final int minor = Integer.parseInt(parts[parts.length - 1]);
+                final StringBuilder sb = new StringBuilder();
                 for (int i = 0; i < parts.length - 1; i++) {
-                    sb.append(parts[i]).append(".");
+                    sb.append(parts[i]).append('.');
                 }
                 sb.append(minor + 1);
                 return sb.toString();
@@ -180,17 +183,17 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"documents", "documentVersions"}, allEntries = true)
-    public String autoCreateVersion(Long documentId, String changeLog, Long creatorId) {
+    public String autoCreateVersion(final Long documentId, final String changeLog, final Long creatorId) {
         log.info("自动创建版本记录, documentId={}, creatorId={}", documentId, creatorId);
 
         // BOLA防范：在自动生成版本前检查文档的更新权限
         validateDocumentUpdateAccess(documentId, creatorId);
 
-        Document document = documentMapper.selectById(documentId);
-        String currentVersion = document.getCurrentVersion();
-        String newVersion = generateNextVersion(currentVersion);
+        final Document document = documentMapper.selectById(documentId);
+        final String currentVersion = document.getCurrentVersion();
+        final String newVersion = generateNextVersion(currentVersion);
 
-        DocumentVersion versionRecord = new DocumentVersion();
+        final DocumentVersion versionRecord = new DocumentVersion();
         versionRecord.setDocumentId(documentId);
         versionRecord.setVersionNumber(newVersion);
         versionRecord.setTitle(document.getTitle());
@@ -215,7 +218,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     }
 
     @Override
-    public VersionDiffResult compareVersions(Long documentId, String fromVersion, String toVersion, Long userId) {
+    public VersionDiffResult compareVersions(final Long documentId, final String fromVersion, final String toVersion, final Long userId) {
         log.info("比较文档版本差异, documentId={}, fromVersion={}, toVersion={}, userId={}",
                 documentId, fromVersion, toVersion, userId);
 
@@ -225,18 +228,18 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
 
         validateDocumentAccess(documentId, userId);
 
-        DocumentVersion from = documentVersionMapper.findByDocumentIdAndVersion(documentId, fromVersion);
+        final DocumentVersion from = documentVersionMapper.findByDocumentIdAndVersion(documentId, fromVersion);
         if (from == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "源版本不存在: " + fromVersion);
         }
 
-        DocumentVersion to = documentVersionMapper.findByDocumentIdAndVersion(documentId, toVersion);
+        final DocumentVersion to = documentVersionMapper.findByDocumentIdAndVersion(documentId, toVersion);
         if (to == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "目标版本不存在: " + toVersion);
         }
 
         // Determine if this is text content that can be diffed line-by-line
-        boolean isTextContent = isTextContent(from.getContentType());
+        final boolean isTextContent = isTextContent(from.getContentType());
 
         if (isTextContent && from.getContent() != null && to.getContent() != null) {
             return buildTextDiff(fromVersion, toVersion, from.getContent(), to.getContent());
@@ -245,31 +248,31 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         }
     }
 
-    private static final Set<String> TEXT_CONTENT_TYPES = Set.of("markdown", "html", "rich_text", "text");
 
-    private boolean isTextContent(String contentType) {
-        return contentType != null && TEXT_CONTENT_TYPES.contains(contentType.toLowerCase());
+    private boolean isTextContent(final String contentType) {
+        return contentType != null && TEXT_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT));
     }
 
-    private VersionDiffResult buildTextDiff(String fromVersion, String toVersion,
-                                             String fromContent, String toContent) {
-        String[] fromLines = splitLines(fromContent);
-        String[] toLines = splitLines(toContent);
+    private VersionDiffResult buildTextDiff(final String fromVersion, final String toVersion,
+                                             final String fromContent, final String toContent) {
+        final String[] fromLines = splitLines(fromContent);
+        final String[] toLines = splitLines(toContent);
 
         // Compute LCS-based diff
-        int[][] lcs = computeLcsTable(fromLines, toLines);
-        List<VersionDiffResult.DiffChange> changes = new ArrayList<>();
+        final int[][] lcs = computeLcsTable(fromLines, toLines);
+        final List<VersionDiffResult.DiffChange> changes = new ArrayList<>();
         collectDiffChanges(lcs, fromLines, toLines, fromLines.length, toLines.length, changes);
 
         // Build summary
         int added = 0;
         int removed = 0;
         int modified = 0;
-        for (VersionDiffResult.DiffChange change : changes) {
+        for (final VersionDiffResult.DiffChange change : changes) {
             switch (change.getType()) {
                 case "ADDED" -> added++;
                 case "REMOVED" -> removed++;
                 case "MODIFIED" -> modified++;
+                default -> { /* 其他类型不计入统计 */ }
             }
         }
 
@@ -288,9 +291,9 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
                 .build();
     }
 
-    private VersionDiffResult buildMetadataDiff(String fromVersion, String toVersion,
-                                                 DocumentVersion from, DocumentVersion to) {
-        List<VersionDiffResult.DiffChange> changes = new ArrayList<>();
+    private VersionDiffResult buildMetadataDiff(final String fromVersion, final String toVersion,
+                                                 final DocumentVersion from, final DocumentVersion to) {
+        final List<VersionDiffResult.DiffChange> changes = new ArrayList<>();
         int lineNumber = 1;
 
         if (!equalsNullSafe(from.getTitle(), to.getTitle())) {
@@ -318,7 +321,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
                     .build());
         }
 
-        int modified = (int) changes.size();
+        final int modified = changes.size();
         return VersionDiffResult.builder()
                 .fromVersion(fromVersion)
                 .toVersion(toVersion)
@@ -334,7 +337,7 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
                 .build();
     }
 
-    private String[] splitLines(String content) {
+    private String[] splitLines(final String content) {
         if (content == null || content.isEmpty()) {
             return new String[0];
         }
@@ -345,10 +348,10 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
     /**
      * Compute LCS dynamic programming table for two line arrays.
      */
-    private int[][] computeLcsTable(String[] a, String[] b) {
-        int m = a.length;
-        int n = b.length;
-        int[][] dp = new int[m + 1][n + 1];
+    private int[][] computeLcsTable(final String[] a, final String... b) {
+        final int m = a.length;
+        final int n = b.length;
+        final int[][] dp = new int[m + 1][n + 1];
 
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
@@ -367,15 +370,17 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
      * Lines present in 'to' but not in the LCS are ADDED.
      * Lines present in 'from' but not in the LCS are REMOVED.
      */
-    private void collectDiffChanges(int[][] lcs, String[] fromLines, String[] toLines,
-                                     int i, int j, List<VersionDiffResult.DiffChange> changes) {
+    private void collectDiffChanges(final int[][] lcs, final String[] fromLines, final String[] toLines,
+                                     final int i, final int j, final List<VersionDiffResult.DiffChange> changes) {
         // We track line numbers using position counters
         collectDiffChangesInternal(lcs, fromLines, toLines, i, j, changes, new int[]{fromLines.length, toLines.length});
     }
 
-    private void collectDiffChangesInternal(int[][] lcs, String[] fromLines, String[] toLines,
-                                             int i, int j, List<VersionDiffResult.DiffChange> changes,
-                                             int[] pos) {
+    private void collectDiffChangesInternal(final int[][] lcs, final String[] fromLines, final String[] toLines,
+                                             final int startI, final int startJ, final List<VersionDiffResult.DiffChange> changes,
+                                             final int... pos) {
+        int i = startI;
+        int j = startJ;
         while (i > 0 && j > 0) {
             if (fromLines[i - 1].equals(toLines[j - 1])) {
                 i--;
@@ -427,25 +432,29 @@ public class DocumentVersionServiceImpl implements IDocumentVersionService {
         java.util.Collections.reverse(changes);
     }
 
-    private boolean equalsNullSafe(Object a, Object b) {
-        if (a == null && b == null) return true;
-        if (a == null || b == null) return false;
+    private boolean equalsNullSafe(final Object a, final Object b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
         return a.equals(b);
     }
 
-    private String nullSafe(Object val) {
+    private String nullSafe(final Object val) {
         return val != null ? val.toString() : "";
     }
 
-    private String computeHash(String content) {
+    private String computeHash(final String content) {
         if (content == null) {
             return "";
         }
         try {
-            var digest = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte b : hash) {
+            final java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            final byte[] hash = digest.digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            final StringBuilder hex = new StringBuilder();
+            for (final byte b : hash) {
                 hex.append(String.format("%02x", b));
             }
             return hex.toString();

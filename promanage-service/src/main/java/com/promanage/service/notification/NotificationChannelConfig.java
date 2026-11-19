@@ -22,12 +22,12 @@ public class NotificationChannelConfig {
     @Bean
     @ConditionalOnProperty(name = "promanage.notification.email.enabled", havingValue = "true", matchIfMissing = true)
     public EmailNotificationDeliveryChannel emailNotificationDeliveryChannel(
-            IEmailService emailService,
-            UserMapper userMapper) {
+            final IEmailService emailService,
+            final UserMapper userMapper) {
         return new EmailNotificationDeliveryChannel(
                 emailService,
                 userId -> {
-                    User user = userMapper.selectById(userId);
+                    final User user = userMapper.selectById(userId);
                     return user != null ? user.getEmail() : null;
                 },
                 true

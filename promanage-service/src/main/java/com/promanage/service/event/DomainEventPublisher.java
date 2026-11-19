@@ -38,7 +38,7 @@ public class DomainEventPublisher {
      *
      * @param event 领域事件
      */
-    public void publish(DomainEvent event) {
+    public void publish(final DomainEvent event) {
         if (event == null) {
             throw new IllegalArgumentException("领域事件不能为 null");
         }

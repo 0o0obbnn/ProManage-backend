@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -54,7 +55,7 @@ public final class ProblemDetailFactory {
      * @param detail     具体描述（可为 null，回退到 resultCode.message）
      * @return ProblemDetail
      */
-    public static ProblemDetail of(ResultCode resultCode, String detail) {
+    public static ProblemDetail of(final ResultCode resultCode, final String detail) {
         return build(resultCode, detail, null);
     }
 
@@ -66,7 +67,7 @@ public final class ProblemDetailFactory {
      * @param errors     校验错误列表（每项 {field, message}）
      * @return ProblemDetail
      */
-    public static ProblemDetail of(ResultCode resultCode, String detail, List<Map<String, String>> errors) {
+    public static ProblemDetail of(final ResultCode resultCode, final String detail, final List<Map<String, String>> errors) {
         return build(resultCode, detail, errors);
     }
 
@@ -79,15 +80,15 @@ public final class ProblemDetailFactory {
      * @param ex 业务异常
      * @return ProblemDetail
      */
-    public static ProblemDetail of(BusinessException ex) {
-        ResultCode rc = resolveResultCode(ex.getCode());
-        String detail = ex.getMessage();
+    public static ProblemDetail of(final BusinessException ex) {
+        final ResultCode rc = resolveResultCode(ex.getCode());
+        final String detail = ex.getMessage();
         if (rc != null) {
             return build(rc, detail, null);
         }
         // 异常 code 无法匹配到 ResultCode：用裸 code 构造，状态按 code 数值推断
-        HttpStatus status = resolveHttpStatusByCode(ex.getCode());
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail == null ? status.getReasonPhrase() : detail);
+        final HttpStatus status = resolveHttpStatusByCode(ex.getCode());
+        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail == null ? status.getReasonPhrase() : detail);
         problem.setType(URI.create(TYPE_URI_PREFIX + "B_" + ex.getCode()));
         problem.setTitle(status.getReasonPhrase());
         problem.setProperty("code", ex.getCode());
@@ -97,9 +98,9 @@ public final class ProblemDetailFactory {
 
     // ============================== 内部实现 ==============================
 
-    private static ProblemDetail build(ResultCode rc, String detail, List<Map<String, String>> errors) {
-        HttpStatus status = resolveHttpStatus(rc);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
+    private static ProblemDetail build(final ResultCode rc, final String detail, final List<Map<String, String>> errors) {
+        final HttpStatus status = resolveHttpStatus(rc);
+        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
                 (detail == null || detail.isBlank()) ? rc.getMessage() : detail);
         problem.setType(URI.create(TYPE_URI_PREFIX + rc.name()));
         problem.setTitle(rc.getMessage());
@@ -121,13 +122,13 @@ public final class ProblemDetailFactory {
      *   <li>仍未映射则默认 400 BAD_REQUEST 并告警。</li>
      * </ol>
      */
-    private static HttpStatus resolveHttpStatus(ResultCode rc) {
-        int code = rc.getCode();
-        HttpStatus direct = HttpStatus.resolve(code);
+    private static HttpStatus resolveHttpStatus(final ResultCode rc) {
+        final int code = rc.getCode();
+        final HttpStatus direct = HttpStatus.resolve(code);
         if (direct != null) {
             return direct;
         }
-        HttpStatus mapped = mapBusinessCode(rc);
+        final HttpStatus mapped = mapBusinessCode(rc);
         if (mapped != null) {
             return mapped;
         }
@@ -139,7 +140,7 @@ public final class ProblemDetailFactory {
      * 业务码（1xxx-6xxx）→ HTTP 状态语义映射表。
      * 对齐 治理版API设计.md §3.2。
      */
-    private static HttpStatus mapBusinessCode(ResultCode rc) {
+    private static HttpStatus mapBusinessCode(final ResultCode rc) {
         // 不存在语义 → 404
         if (rc == ResultCode.DATA_NOT_FOUND
                 || rc == ResultCode.USER_NOT_FOUND
@@ -206,11 +207,11 @@ public final class ProblemDetailFactory {
     /**
      * 给定裸 code 推断 HTTP 状态（用于 BusinessException code 无对应 ResultCode 的情况）。
      */
-    private static HttpStatus resolveHttpStatusByCode(Integer code) {
+    private static HttpStatus resolveHttpStatusByCode(final Integer code) {
         if (code == null) {
             return HttpStatus.BAD_REQUEST;
         }
-        HttpStatus direct = HttpStatus.resolve(code);
+        final HttpStatus direct = HttpStatus.resolve(code);
         if (direct != null) {
             return direct;
         }
@@ -220,11 +221,11 @@ public final class ProblemDetailFactory {
     /**
      * 由裸 code 反查 ResultCode（精确匹配 code 值）。
      */
-    private static ResultCode resolveResultCode(Integer code) {
+    private static ResultCode resolveResultCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (ResultCode rc : ResultCode.values()) {
+        for (final ResultCode rc : ResultCode.values()) {
             if (rc.getCode().equals(code)) {
                 return rc;
             }
@@ -235,11 +236,11 @@ public final class ProblemDetailFactory {
     /**
      * 填充 instance（请求路径）与 traceId。
      */
-    private static void applyContext(ProblemDetail problem) {
+    private static void applyContext(final ProblemDetail problem) {
         // instance —— 请求路径
-        HttpServletRequest request = currentRequest();
+        final HttpServletRequest request = currentRequest();
         if (request != null) {
-            String instance = request.getRequestURI();
+            final String instance = request.getRequestURI();
             if (instance != null && !instance.isBlank()) {
                 problem.setInstance(URI.create(instance));
             }
@@ -254,7 +255,7 @@ public final class ProblemDetailFactory {
     }
 
     private static HttpServletRequest currentRequest() {
-        var attrs = RequestContextHolder.getRequestAttributes();
+        final RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
         if (attrs instanceof ServletRequestAttributes servletAttrs) {
             return servletAttrs.getRequest();
         }

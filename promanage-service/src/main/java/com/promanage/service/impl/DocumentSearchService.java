@@ -45,14 +45,14 @@ public class DocumentSearchService {
     /**
      * 分页查询文档列表
      */
-    public PageResult<Document> listDocuments(Integer page, Integer pageSize, String keyword,
-                                               Long projectId, String type, Integer status) {
+    public PageResult<Document> listDocuments(final Integer page, final Integer pageSize, final String keyword,
+                                               final Long projectId, final String type, final Integer status) {
         log.info("分页查询文档列表, page={}, pageSize={}, keyword={}, projectId={}, type={}, status={}",
                 page, pageSize, keyword, projectId, type, status);
 
-        Page<Document> pageParam = new Page<>(page, pageSize);
+        final Page<Document> pageParam = new Page<>(page, pageSize);
 
-        LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
 
         if (projectId != null) {
             queryWrapper.eq(Document::getProjectId, projectId);
@@ -72,7 +72,7 @@ public class DocumentSearchService {
         }
         queryWrapper.orderByDesc(Document::getUpdateTime);
 
-        IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
+        final IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
 
         log.info("查询文档列表成功, total={}", result.getTotal());
         return PageResult.of(result.getRecords(), result.getTotal(), page, pageSize);
@@ -81,7 +81,7 @@ public class DocumentSearchService {
     /**
      * 关键词搜索文档
      */
-    public List<Document> searchByKeyword(String keyword) {
+    public List<Document> searchByKeyword(final String keyword) {
         log.info("搜索文档, keyword={}", keyword);
 
         if (StringUtils.isBlank(keyword)) {
@@ -94,22 +94,22 @@ public class DocumentSearchService {
     /**
      * 高级搜索文档
      */
-    public PageResult<Document> searchDocuments(DocumentSearchRequest request) {
+    public PageResult<Document> searchDocuments(final DocumentSearchRequest request) {
         log.info("高级搜索文档, page={}, pageSize={}, projectId={}, status={}, keyword={}, folderId={}, creatorId={}, type={}, categoryId={}, tags={}, startTime={}, endTime={}",
                 request.getPage(), request.getPageSize(), request.getProjectId(), request.getStatus(),
                 request.getKeyword(), request.getFolderId(), request.getCreatorId(), request.getType(),
                 request.getCategoryId(), request.getTags(), request.getStartTime(), request.getEndTime());
 
-        Page<Document> pageParam = new Page<>(request.getPage(), request.getPageSize());
+        final Page<Document> pageParam = new Page<>(request.getPage(), request.getPageSize());
 
-        LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
 
         if (request.getProjectId() != null) {
             queryWrapper.eq(Document::getProjectId, request.getProjectId());
         }
 
         if (StringUtils.isNotBlank(request.getStatus())) {
-            Integer statusCode = DocumentStatus.toCode(request.getStatus());
+            final Integer statusCode = DocumentStatus.toCode(request.getStatus());
             if (statusCode != null) {
                 queryWrapper.eq(Document::getStatus, statusCode);
             } else {
@@ -139,19 +139,19 @@ public class DocumentSearchService {
             queryWrapper.le(Document::getCreateTime, request.getEndTime());
         }
         if (StringUtils.isNotBlank(request.getTags())) {
-            List<String> tagNames = Arrays.stream(request.getTags().split(","))
+            final List<String> tagNames = Arrays.stream(request.getTags().split(","))
                     .map(String::trim)
                     .filter(StringUtils::isNotBlank)
                     .distinct()
                     .toList();
 
             List<Long> matchedDocumentIds = null;
-            for (String tagName : tagNames) {
-                Tag tag = tagMapper.findByName(tagName, request.getProjectId());
+            for (final String tagName : tagNames) {
+                final Tag tag = tagMapper.findByName(tagName, request.getProjectId());
                 if (tag == null) {
                     continue;
                 }
-                List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tag.getId());
+                final List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tag.getId());
                 if (matchedDocumentIds == null) {
                     matchedDocumentIds = new ArrayList<>(docIds);
                 } else {
@@ -179,7 +179,7 @@ public class DocumentSearchService {
 
         queryWrapper.orderByDesc(Document::getUpdateTime);
 
-        IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
+        final IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
 
         log.info("高级搜索文档成功, total={}", result.getTotal());
 
@@ -194,19 +194,19 @@ public class DocumentSearchService {
     /**
      * 查询所有文档列表（带筛选）
      */
-    public PageResult<Document> listAllDocuments(Integer page, Integer pageSize,
-                                                  Long projectId, String status, String keyword) {
+    public PageResult<Document> listAllDocuments(final Integer page, final Integer pageSize,
+                                                  final Long projectId, final String status, final String keyword) {
         log.info("查询所有文档列表, page={}, pageSize={}, projectId={}, status={}, keyword={}",
                 page, pageSize, projectId, status, keyword);
 
-        LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
 
         if (projectId != null) {
             queryWrapper.eq(Document::getProjectId, projectId);
         }
 
         if (StringUtils.isNotBlank(status)) {
-            Integer statusValue = DocumentStatus.toCode(status);
+            final Integer statusValue = DocumentStatus.toCode(status);
             if (statusValue != null) {
                 queryWrapper.eq(Document::getStatus, statusValue);
             } else {
@@ -224,8 +224,8 @@ public class DocumentSearchService {
 
         queryWrapper.orderByDesc(Document::getUpdateTime);
 
-        Page<Document> pageRequest = new Page<>(page, pageSize);
-        IPage<Document> pageResult = documentMapper.selectPage(pageRequest, queryWrapper);
+        final Page<Document> pageRequest = new Page<>(page, pageSize);
+        final IPage<Document> pageResult = documentMapper.selectPage(pageRequest, queryWrapper);
 
         log.info("查询所有文档列表成功, total={}", pageResult.getTotal());
 
@@ -240,7 +240,7 @@ public class DocumentSearchService {
     /**
      * 查询项目的所有文档
      */
-    public List<Document> listByProject(Long projectId) {
+    public List<Document> listByProject(final Long projectId) {
         log.info("查询项目的所有文档, projectId={}", projectId);
 
         if (projectId == null) {
@@ -253,20 +253,20 @@ public class DocumentSearchService {
     /**
      * 分页查询项目文档
      */
-    public PageResult<Document> listByProject(Long projectId, Integer page, Integer pageSize) {
+    public PageResult<Document> listByProject(final Long projectId, final Integer page, final Integer pageSize) {
         log.info("分页查询项目文档, projectId={}, page={}, pageSize={}", projectId, page, pageSize);
 
         if (projectId == null) {
             throw new IllegalArgumentException("项目ID不能为空");
         }
 
-        Page<Document> pageParam = new Page<>(page != null ? page : 1, pageSize != null ? pageSize : 20);
+        final Page<Document> pageParam = new Page<>(page != null ? page : 1, pageSize != null ? pageSize : 20);
 
-        LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Document> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Document::getProjectId, projectId);
         queryWrapper.orderByDesc(Document::getUpdateTime);
 
-        IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
+        final IPage<Document> result = documentMapper.selectPage(pageParam, queryWrapper);
 
         return PageResult.of(result.getRecords(), result.getTotal(), (int) pageParam.getCurrent(), (int) pageParam.getSize());
     }
@@ -274,7 +274,7 @@ public class DocumentSearchService {
     /**
      * 查询用户创建的文档
      */
-    public List<Document> listByCreator(Long creatorId) {
+    public List<Document> listByCreator(final Long creatorId) {
         log.info("查询用户创建的文档, creatorId={}", creatorId);
 
         if (creatorId == null) {
@@ -287,7 +287,7 @@ public class DocumentSearchService {
     /**
      * 统计项目文档数量
      */
-    public int countByProject(Long projectId) {
+    public int countByProject(final Long projectId) {
         if (projectId == null) {
             return 0;
         }
@@ -298,7 +298,7 @@ public class DocumentSearchService {
     /**
      * 统计用户创建的文档数量
      */
-    public int countByCreator(Long creatorId) {
+    public int countByCreator(final Long creatorId) {
         if (creatorId == null) {
             return 0;
         }

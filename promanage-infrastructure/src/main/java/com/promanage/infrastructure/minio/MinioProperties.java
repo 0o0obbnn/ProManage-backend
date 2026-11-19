@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class MinioProperties {
 
     /** Whether MinIO integration is enabled. */
-    private boolean enabled = false;
+    private boolean enabled;
 
     /** MinIO server endpoint, e.g. {@code http://localhost:9000}. */
     private String endpoint = "http://localhost:9000";

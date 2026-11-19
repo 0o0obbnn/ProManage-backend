@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.Comment;
@@ -29,7 +30,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(readOnly = true)
-    public int countByDocumentId(Long documentId) {
+    public int countByDocumentId(final Long documentId) {
         try {
             return commentMapper.countByEntityTypeAndEntityId("DOCUMENT", documentId);
         } catch (Exception e) {
@@ -40,11 +41,11 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Comment addComment(Long documentId, String content, Long userId) {
+    public Comment addComment(final Long documentId, final String content, final Long userId) {
         // BOLA防范：校验用户对文档的可访问性
         documentPermissionService.validateDocumentAccess(documentId, userId);
 
-        Comment comment = new Comment();
+        final Comment comment = new Comment();
         comment.setEntityType("DOCUMENT");
         comment.setEntityId(documentId);
         comment.setContent(content);
@@ -62,11 +63,11 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Comment addAnnotation(Long documentId, String content, Long userId,
-                                 String originalText, String suggestedText, String annotationAnchor) {
+    public Comment addAnnotation(final Long documentId, final String content, final Long userId,
+                                 final String originalText, final String suggestedText, final String annotationAnchor) {
         documentPermissionService.validateDocumentAccess(documentId, userId);
 
-        Comment comment = new Comment();
+        final Comment comment = new Comment();
         comment.setEntityType("DOCUMENT");
         comment.setEntityId(documentId);
         comment.setContent(content != null ? content : "");
@@ -88,8 +89,8 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Comment acceptAnnotation(Long commentId, Long userId) {
-        Comment comment = commentMapper.selectById(commentId);
+    public Comment acceptAnnotation(final Long commentId, final Long userId) {
+        final Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "批注不存在");
         }
@@ -100,26 +101,26 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "该批注已被采纳");
         }
 
-        Long documentId = comment.getEntityId();
-        Document document = documentMapper.selectById(documentId);
+        final Long documentId = comment.getEntityId();
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
 
         // 权限校验：项目管理员或文档作者方可采纳
-        boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
-        boolean isDocAuthor = userId.equals(document.getCreatorId());
+        final boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
+        final boolean isDocAuthor = userId.equals(document.getCreatorId());
         if (!isProjectAdmin && !isDocAuthor) {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权采纳批注，需为文档作者或项目管理员");
         }
 
         // 应用文本替换 (带 Anchor 支持)
-        String newContent = documentModifierService.applyAnnotationWithAnchor(document,
+        final String newContent = documentModifierService.applyAnnotationWithAnchor(document,
                 comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
 
         // 更新文档内容（排除了 binary 格式）
         if (!isBinaryFormat(document)) {
-            Document updateDoc = new Document();
+            final Document updateDoc = new Document();
             updateDoc.setId(document.getId());
             updateDoc.setContent(newContent);
             updateDoc.setUpdaterId(userId);
@@ -127,14 +128,14 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         }
 
         // 自动创建版本记录
-        String changeLog = String.format("采纳批注 #%d：[%s] → [%s]",
+        final String changeLog = String.format("采纳批注 #%d：[%s] → [%s]",
                 commentId,
                 truncate(comment.getOriginalText(), 30),
                 truncate(comment.getSuggestedText(), 30));
         documentVersionService.autoCreateVersion(documentId, changeLog, userId);
 
         // 更新批注状态为 ACCEPTED
-        Comment updateComment = new Comment();
+        final Comment updateComment = new Comment();
         updateComment.setId(comment.getId());
         updateComment.setStatus("ACCEPTED");
         updateComment.setUpdaterId(userId);
@@ -143,7 +144,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         log.info("批注已采纳, commentId={}, documentId={}", commentId, documentId);
 
         // 返回复制的实体以遵循不可变性原则，避免修改已缓存或返回的实体对象
-        Comment resultComment = new Comment();
+        final Comment resultComment = new Comment();
         org.springframework.beans.BeanUtils.copyProperties(comment, resultComment);
         resultComment.setStatus("ACCEPTED");
         resultComment.setUpdaterId(userId);
@@ -152,8 +153,8 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Comment undoAcceptAnnotation(Long commentId, Long userId) {
-        Comment comment = commentMapper.selectById(commentId);
+    public Comment undoAcceptAnnotation(final Long commentId, final Long userId) {
+        final Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "批注不存在");
         }
@@ -161,26 +162,26 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "该批注尚未被采纳，无需撤销");
         }
 
-        Long documentId = comment.getEntityId();
-        Document document = documentMapper.selectById(documentId);
+        final Long documentId = comment.getEntityId();
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
 
         // 权限校验
-        boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
-        boolean isDocAuthor = userId.equals(document.getCreatorId());
+        final boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
+        final boolean isDocAuthor = userId.equals(document.getCreatorId());
         if (!isProjectAdmin && !isDocAuthor) {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权撤销采纳，需为文档作者或项目管理员");
         }
 
         // 还原文本替换 (带 Anchor 支持)
-        String restoredContent = documentModifierService.revertAnnotationWithAnchor(document,
+        final String restoredContent = documentModifierService.revertAnnotationWithAnchor(document,
                 comment.getOriginalText(), comment.getSuggestedText(), comment.getAnnotationAnchor());
 
         // 更新文档内容（排除了 binary 格式）
         if (!isBinaryFormat(document)) {
-            Document updateDoc = new Document();
+            final Document updateDoc = new Document();
             updateDoc.setId(document.getId());
             updateDoc.setContent(restoredContent);
             updateDoc.setUpdaterId(userId);
@@ -188,14 +189,14 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         }
 
         // 自动创建回滚版本记录
-        String changeLog = String.format("撤销批注 #%d 采纳：[%s] ← [%s]",
+        final String changeLog = String.format("撤销批注 #%d 采纳：[%s] ← [%s]",
                 commentId,
                 truncate(comment.getOriginalText(), 30),
                 truncate(comment.getSuggestedText(), 30));
         documentVersionService.autoCreateVersion(documentId, changeLog, userId);
 
         // 将批注状态回归 PENDING
-        Comment updateComment = new Comment();
+        final Comment updateComment = new Comment();
         updateComment.setId(comment.getId());
         updateComment.setStatus("PENDING");
         updateComment.setUpdaterId(userId);
@@ -204,7 +205,7 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
         log.info("已撤销批注采纳, commentId={}, documentId={}", commentId, documentId);
 
         // 返回复制的实体以遵循不可变性原则，避免修改已缓存或返回的实体对象
-        Comment resultComment = new Comment();
+        final Comment resultComment = new Comment();
         org.springframework.beans.BeanUtils.copyProperties(comment, resultComment);
         resultComment.setStatus("PENDING");
         resultComment.setUpdaterId(userId);
@@ -213,31 +214,31 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(readOnly = true)
-    public Comment getCommentById(Long commentId) {
+    public Comment getCommentById(final Long commentId) {
         return commentMapper.selectById(commentId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteComment(Long commentId, Long userId) {
-        Comment comment = commentMapper.selectById(commentId);
+    public void deleteComment(final Long commentId, final Long userId) {
+        final Comment comment = commentMapper.selectById(commentId);
         if (comment == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "评论不存在");
         }
 
         if ("DOCUMENT".equals(comment.getEntityType())) {
-            Long documentId = comment.getEntityId();
+            final Long documentId = comment.getEntityId();
             // 1. 验证用户对该文档有读取/访问权限
             documentPermissionService.validateDocumentAccess(documentId, userId);
 
             // 2. 验证用户为评论作者或项目管理员
-            Document document = documentMapper.selectById(documentId);
+            final Document document = documentMapper.selectById(documentId);
             if (document == null) {
                 throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
             }
 
-            boolean isAuthor = userId.equals(comment.getAuthorId());
-            boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
+            final boolean isAuthor = userId.equals(comment.getAuthorId());
+            final boolean isProjectAdmin = documentPermissionService.hasProjectAdminPermission(document.getProjectId(), userId);
 
             if (!isAuthor && !isProjectAdmin) {
                 throw new BusinessException(ResultCode.FORBIDDEN, "无权删除此评论");
@@ -254,12 +255,12 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Comment> getCommentsByDocumentId(Long documentId) {
+    public List<Comment> getCommentsByDocumentId(final Long documentId) {
         return commentMapper.findByEntityTypeAndEntityId("DOCUMENT", documentId);
     }
 
-    private boolean isBinaryFormat(Document document) {
-        String fileUrl = document.getFileUrl();
+    private boolean isBinaryFormat(final Document document) {
+        final String fileUrl = document.getFileUrl();
         if (fileUrl == null) {
             return false;
         }
@@ -267,8 +268,10 @@ public class DocumentCommentServiceImpl implements IDocumentCommentService {
             || fileUrl.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx");
     }
 
-    private String truncate(String s, int maxLen) {
-        if (s == null) return "";
+    private String truncate(final String s, final int maxLen) {
+        if (s == null) {
+            return "";
+        }
         return s.length() <= maxLen ? s : s.substring(0, maxLen) + "…";
     }
 

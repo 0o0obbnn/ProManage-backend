@@ -62,7 +62,7 @@ public abstract class DomainEvent implements Serializable {
         // Jackson 反序列化需要无参构造
     }
 
-    protected DomainEvent(String aggregateType, Long aggregateId, String eventType) {
+    protected DomainEvent(final String aggregateType, final Long aggregateId, final String eventType) {
         this.eventId = UUID.randomUUID().toString();
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
@@ -73,7 +73,7 @@ public abstract class DomainEvent implements Serializable {
     /**
      * 设置租户ID（链式）。
      */
-    public DomainEvent withOrganizationId(Long organizationId) {
+    public DomainEvent withOrganizationId(final Long organizationId) {
         this.organizationId = organizationId;
         return this;
     }

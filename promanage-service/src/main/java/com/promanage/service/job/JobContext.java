@@ -34,7 +34,7 @@ public record JobContext(
      *
      * @param progress 进度值 0.0~1.0
      */
-    public void updateProgress(BigDecimal progress) {
+    public void updateProgress(final BigDecimal progress) {
         if (progressCallback != null) {
             progressCallback.accept(progress);
         }
@@ -45,7 +45,7 @@ public record JobContext(
      *
      * @param progress 进度值 0.0~1.0
      */
-    public void updateProgress(double progress) {
+    public void updateProgress(final double progress) {
         updateProgress(BigDecimal.valueOf(progress));
     }
 }

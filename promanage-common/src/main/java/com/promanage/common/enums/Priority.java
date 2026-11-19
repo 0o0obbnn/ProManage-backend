@@ -27,11 +27,11 @@ public enum Priority {
     private final String color;
     
     @JsonCreator
-    public static Priority fromApiValue(String apiValue) {
+    public static Priority fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (Priority priority : values()) {
+        for (final Priority priority : values()) {
             if (priority.getApiValue().equalsIgnoreCase(apiValue)) {
                 return priority;
             }
@@ -39,11 +39,11 @@ public enum Priority {
         return null;
     }
     
-    public static Priority getByCode(Integer code) {
+    public static Priority getByCode(final Integer code) {
         if (code == null) {
             return MEDIUM; // Maintain previous default behavior
         }
-        for (Priority priority : values()) {
+        for (final Priority priority : values()) {
             if (priority.getCode().equals(code)) {
                 return priority;
             }
@@ -52,7 +52,7 @@ public enum Priority {
     }
 
     // Previous codebase calls fromValue and gets 'value'
-    public static Priority fromValue(Integer value) {
+    public static Priority fromValue(final Integer value) {
         return getByCode(value);
     }
     

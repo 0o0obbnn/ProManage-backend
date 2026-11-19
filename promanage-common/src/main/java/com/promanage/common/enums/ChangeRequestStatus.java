@@ -31,7 +31,7 @@ public enum ChangeRequestStatus {
     
     private final int order;
     
-    ChangeRequestStatus(String code, String apiValue, String description, int order) {
+    ChangeRequestStatus(final String code, final String apiValue, final String description, final int order) {
         this.code = code;
         this.apiValue = apiValue;
         this.description = description;
@@ -39,11 +39,11 @@ public enum ChangeRequestStatus {
     }
 
     @JsonCreator
-    public static ChangeRequestStatus fromApiValue(String apiValue) {
+    public static ChangeRequestStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (ChangeRequestStatus status : values()) {
+        for (final ChangeRequestStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -51,7 +51,7 @@ public enum ChangeRequestStatus {
         return null;
     }
     
-    public static ChangeRequestStatus fromCode(String code) {
+    public static ChangeRequestStatus fromCode(final String code) {
         if (code == null) {
             return null;
         }
@@ -61,7 +61,7 @@ public enum ChangeRequestStatus {
                 .orElse(null);
     }
     
-    public boolean canTransitionTo(ChangeRequestStatus target) {
+    public boolean canTransitionTo(final ChangeRequestStatus target) {
         if (target == null) {
             return false;
         }

@@ -37,8 +37,8 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     // ========== Plan Subscription Methods ==========
 
     @Override
-    public List<Subscription> listSubscriptions(Long userId) {
-        LambdaQueryWrapper<Subscription> wrapper = new LambdaQueryWrapper<>();
+    public List<Subscription> listSubscriptions(final Long userId) {
+        final LambdaQueryWrapper<Subscription> wrapper = new LambdaQueryWrapper<>();
         if (userId != null) {
             wrapper.eq(Subscription::getUserId, userId);
         }
@@ -47,17 +47,17 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     }
 
     @Override
-    public Subscription createSubscription(Subscription subscription) {
+    public Subscription createSubscription(final Subscription subscription) {
         subscriptionMapper.insert(subscription);
         return subscription;
     }
 
     @Override
-    public Subscription updateSubscription(Long id, Subscription subscription, Long userId) {
+    public Subscription updateSubscription(final Long id, final Subscription subscription, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
-        Subscription existing = subscriptionMapper.selectById(id);
+        final Subscription existing = subscriptionMapper.selectById(id);
         if (existing == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "订阅不存在");
         }
@@ -74,11 +74,11 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     }
 
     @Override
-    public void deleteSubscription(Long id, Long userId) {
+    public void deleteSubscription(final Long id, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
-        Subscription existing = subscriptionMapper.selectById(id);
+        final Subscription existing = subscriptionMapper.selectById(id);
         if (existing == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "订阅不存在");
         }
@@ -93,18 +93,18 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     // ========== Content Follow Methods ==========
 
     @Override
-    public ContentFollow follow(Long userId, String targetType, Long targetId) {
+    public ContentFollow follow(final Long userId, final String targetType, final Long targetId) {
         validateTargetType(targetType);
 
         // Check for existing active follow (idempotent)
-        int existing = contentFollowMapper.countByUserAndTarget(userId, targetType, targetId);
+        final int existing = contentFollowMapper.countByUserAndTarget(userId, targetType, targetId);
         if (existing > 0) {
             log.debug("User {} already follows {} {}, returning existing", userId, targetType, targetId);
             return findExistingFollow(userId, targetType, targetId);
         }
 
         // Create new follow record (previous follows that were soft-deleted remain as historical records)
-        ContentFollow follow = new ContentFollow();
+        final ContentFollow follow = new ContentFollow();
         follow.setUserId(userId);
         follow.setTargetType(targetType);
         follow.setTargetId(targetId);
@@ -115,10 +115,10 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     }
 
     @Override
-    public void unfollow(Long userId, String targetType, Long targetId) {
+    public void unfollow(final Long userId, final String targetType, final Long targetId) {
         validateTargetType(targetType);
 
-        ContentFollow existing = findExistingFollow(userId, targetType, targetId);
+        final ContentFollow existing = findExistingFollow(userId, targetType, targetId);
         if (existing == null) {
             log.debug("No active follow to unfollow: user={} target={}/{}", userId, targetType, targetId);
             return;
@@ -131,33 +131,33 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     }
 
     @Override
-    public List<ContentFollow> listFollows(Long userId) {
+    public List<ContentFollow> listFollows(final Long userId) {
         return contentFollowMapper.findByUserId(userId);
     }
 
     @Override
-    public List<Long> listFollowedTargetIds(Long userId, String targetType) {
+    public List<Long> listFollowedTargetIds(final Long userId, final String targetType) {
         validateTargetType(targetType);
         return contentFollowMapper.findTargetIdsByUserIdAndType(userId, targetType);
     }
 
     @Override
-    public boolean isFollowing(Long userId, String targetType, Long targetId) {
+    public boolean isFollowing(final Long userId, final String targetType, final Long targetId) {
         validateTargetType(targetType);
         return contentFollowMapper.countByUserAndTarget(userId, targetType, targetId) > 0;
     }
 
     // ========== Private Helpers ==========
 
-    private void validateTargetType(String targetType) {
+    private void validateTargetType(final String targetType) {
         if (targetType == null || !VALID_TARGET_TYPES.contains(targetType)) {
             throw new BusinessException(ResultCode.BAD_REQUEST,
                     "无效的目标类型，支持: PROJECT, DOCUMENT");
         }
     }
 
-    private ContentFollow findExistingFollow(Long userId, String targetType, Long targetId) {
-        LambdaQueryWrapper<ContentFollow> wrapper = new LambdaQueryWrapper<ContentFollow>()
+    private ContentFollow findExistingFollow(final Long userId, final String targetType, final Long targetId) {
+        final LambdaQueryWrapper<ContentFollow> wrapper = new LambdaQueryWrapper<ContentFollow>()
                 .eq(ContentFollow::getUserId, userId)
                 .eq(ContentFollow::getTargetType, targetType)
                 .eq(ContentFollow::getTargetId, targetId)

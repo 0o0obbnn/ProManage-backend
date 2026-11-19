@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 @TableName("tb_change_request_approval")
 @Schema(description = "变更请求审批信息")
 public class ChangeRequestApproval extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 变更请求ID
@@ -61,7 +62,7 @@ public class ChangeRequestApproval extends BaseEntity {
      * 审批意见
      */
     @Schema(description = "审批意见", example = "同意此变更请求，建议尽快实施")
-    @TableField(value = "approval_comment")
+    @TableField("approval_comment")
     private String comments;
 
     /**

@@ -39,11 +39,11 @@ public class DocumentCommentController {
     @GetMapping("/documents/{documentId}/comments")
     @Operation(summary = "获取文档评论", description = "获取文档评论列表（含批注建议）")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<List<Map<String, Object>>> getDocumentComments(@PathVariable Long documentId) {
+    public Result<List<Map<String, Object>>> getDocumentComments(@PathVariable final Long documentId) {
         log.info("获取文档评论请求, documentId={}", documentId);
-        List<Comment> comments = documentCommentService.getCommentsByDocumentId(documentId);
-        List<Map<String, Object>> result = comments.stream().map(c -> {
-            Map<String, Object> map = new java.util.HashMap<>();
+        final List<Comment> comments = documentCommentService.getCommentsByDocumentId(documentId);
+        final List<Map<String, Object>> result = comments.stream().map(c -> {
+            final Map<String, Object> map = new java.util.HashMap<>();
             map.put("id", c.getId());
             map.put("documentId", c.getEntityId());
             map.put("content", c.getContent());
@@ -58,7 +58,7 @@ public class DocumentCommentController {
 
             if (c.getAuthorId() != null) {
                 try {
-                    User user = userService.getById(c.getAuthorId());
+                    final User user = userService.getById(c.getAuthorId());
                     if (user != null) {
                         map.put("author", Map.of(
                             "id", user.getId(),
@@ -87,24 +87,23 @@ public class DocumentCommentController {
                description = "commentType=NORMAL 时为普通评论；commentType=SUGGESTION 时为批注建议，需同时提供 originalText、suggestedText")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<Map<String, Object>> addDocumentComment(
-            @PathVariable Long documentId,
-            @RequestBody(required = false) AddDocumentCommentRequest request) {
+            @PathVariable final Long documentId,
+            @RequestBody(required = false) final AddDocumentCommentRequest request) {
 
-        Long currentUserId = currentUserId();
-        String content = request != null && request.getContent() != null ? request.getContent() : "";
-        String commentType = request != null && request.getCommentType() != null ? request.getCommentType() : "NORMAL";
+        final Long currentUserId = currentUserId();
+        final String content = request != null && request.getContent() != null ? request.getContent() : "";
+        final String commentType = request != null && request.getCommentType() != null ? request.getCommentType() : "NORMAL";
 
         Comment comment;
         if ("SUGGESTION".equalsIgnoreCase(commentType)) {
-            String originalText = request != null ? request.getOriginalText() : null;
-            String suggestedText = request != null ? request.getSuggestedText() : null;
-            String annotationAnchor = request != null ? request.getAnnotationAnchor() : null;
+            final String originalText = request != null ? request.getOriginalText() : null;
+            final String suggestedText = request != null ? request.getSuggestedText() : null;
 
             if (originalText == null || suggestedText == null) {
                 throw new BusinessException(ResultCode.PARAM_ERROR, "批注建议必须提供 originalText 和 suggestedText");
             }
             comment = documentCommentService.addAnnotation(documentId, content, currentUserId,
-                    originalText, suggestedText, annotationAnchor);
+                    originalText, suggestedText, request != null ? request.getAnnotationAnchor() : null);
         } else {
             comment = documentCommentService.addComment(documentId, content, currentUserId);
         }
@@ -118,17 +117,17 @@ public class DocumentCommentController {
     @Operation(summary = "采纳批注建议",
                description = "将文档中 originalText 自动替换为 suggestedText，并自动创建新版本记录")
     @PreAuthorize("hasAuthority('document:update')")
-    public Result<Map<String, Object>> acceptAnnotation(@PathVariable Long commentId) {
-        Long currentUserId = currentUserId();
+    public Result<Map<String, Object>> acceptAnnotation(@PathVariable final Long commentId) {
+        final Long currentUserId = currentUserId();
         // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
-            Comment existing = documentCommentService.getCommentById(commentId);
-            Long documentId = existing != null ? existing.getEntityId() : null;
+            final Comment existing = documentCommentService.getCommentById(commentId);
+            final Long documentId = existing != null ? existing.getEntityId() : null;
             if (documentId == null || !permissionService.canAccessDocument(currentUserId, documentId)) {
                 throw new BusinessException(ResultCode.FORBIDDEN, "无权操作此文档评论");
             }
         }
-        Comment comment = documentCommentService.acceptAnnotation(commentId, currentUserId);
+        final Comment comment = documentCommentService.acceptAnnotation(commentId, currentUserId);
         return Result.success(buildCommentMap(comment, comment.getEntityId()));
     }
 
@@ -138,17 +137,17 @@ public class DocumentCommentController {
     @Operation(summary = "撤销批注采纳",
                description = "将已采纳的批注回滚，文档内容还原，并将批注状态重置为 PENDING")
     @PreAuthorize("hasAuthority('document:update')")
-    public Result<Map<String, Object>> undoAcceptAnnotation(@PathVariable Long commentId) {
-        Long currentUserId = currentUserId();
+    public Result<Map<String, Object>> undoAcceptAnnotation(@PathVariable final Long commentId) {
+        final Long currentUserId = currentUserId();
         // 权限校验：确认用户可访问评论所属文档（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
-            Comment existing = documentCommentService.getCommentById(commentId);
-            Long documentId = existing != null ? existing.getEntityId() : null;
+            final Comment existing = documentCommentService.getCommentById(commentId);
+            final Long documentId = existing != null ? existing.getEntityId() : null;
             if (documentId == null || !permissionService.canAccessDocument(currentUserId, documentId)) {
                 throw new BusinessException(ResultCode.FORBIDDEN, "无权操作此文档评论");
             }
         }
-        Comment comment = documentCommentService.undoAcceptAnnotation(commentId, currentUserId);
+        final Comment comment = documentCommentService.undoAcceptAnnotation(commentId, currentUserId);
         return Result.success(buildCommentMap(comment, comment.getEntityId()));
     }
 
@@ -157,10 +156,10 @@ public class DocumentCommentController {
     @DeleteMapping("/documents/{documentId}/comments/{commentId}")
     @Operation(summary = "删除文档评论（兼容路径）")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<Map<String, Object>> deleteDocumentComment(@PathVariable Long documentId,
-                                                             @PathVariable Long commentId) {
-        Long userId = currentUserId();
-        Comment comment = documentCommentService.getCommentById(commentId);
+    public Result<Map<String, Object>> deleteDocumentComment(@PathVariable final Long documentId,
+                                                             @PathVariable final Long commentId) {
+        final Long userId = currentUserId();
+        final Comment comment = documentCommentService.getCommentById(commentId);
         if (comment == null
                 || !DOCUMENT_ENTITY_TYPE.equals(comment.getEntityType())
                 || !Objects.equals(documentId, comment.getEntityId())) {
@@ -177,8 +176,8 @@ public class DocumentCommentController {
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
     }
 
-    private Map<String, Object> buildCommentMap(Comment comment, Long documentId) {
-        Map<String, Object> map = new java.util.HashMap<>();
+    private Map<String, Object> buildCommentMap(final Comment comment, final Long documentId) {
+        final Map<String, Object> map = new java.util.HashMap<>();
         map.put("id", comment.getId());
         map.put("documentId", documentId);
         map.put("content", comment.getContent());

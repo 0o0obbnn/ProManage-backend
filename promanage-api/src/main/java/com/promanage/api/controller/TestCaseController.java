@@ -75,23 +75,23 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例列表", description = "获取项目的测试用例列表")
     public Result<PageResult<TestCaseResponse>> getTestCases(
-            @PathVariable(value = "projectId", required = false) Long pathProjectId,
-            @RequestParam(value = "projectId", required = false) Long queryProjectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) Integer priority,
-            @RequestParam(required = false) String type,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Long creatorId,
-            @RequestParam(required = false) String moduleId,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String tags) {
+            @PathVariable(value = "projectId", required = false) final Long pathProjectId,
+            @RequestParam(value = "projectId", required = false) final Long queryProjectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size,
+            @RequestParam(required = false) final Integer status,
+            @RequestParam(required = false) final Integer priority,
+            @RequestParam(required = false) final String type,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(required = false) final Long creatorId,
+            @RequestParam(required = false) final String moduleId,
+            @RequestParam(required = false) final String keyword,
+            @RequestParam(required = false) final String tags) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
+        final Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
@@ -104,14 +104,14 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的测试用例");
         }
 
-        PageResult<TestCase> testCasePage = testCaseService.listTestCases(
+        final PageResult<TestCase> testCasePage = testCaseService.listTestCases(
                 projectId, page, size, status, priority, type, assigneeId, creatorId, moduleId, keyword, tags);
 
-        List<TestCaseResponse> testCaseResponses = testCasePage.getList().stream()
+        final List<TestCaseResponse> testCaseResponses = testCasePage.getList().stream()
                 .map(this::convertToTestCaseResponse)
                 .collect(Collectors.toList());
 
-        PageResult<TestCaseResponse> response = PageResult.of(
+        final PageResult<TestCaseResponse> response = PageResult.of(
                 testCaseResponses,
                 testCasePage.getTotal(),
                 testCasePage.getPage(),
@@ -133,13 +133,13 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "创建测试用例", description = "在项目中创建新测试用例")
     public Result<TestCaseDetailResponse> createTestCase(
-            @PathVariable(value = "projectId", required = false) Long pathProjectId,
-            @Valid @RequestBody CreateTestCaseRequest request) {
+            @PathVariable(value = "projectId", required = false) final Long pathProjectId,
+            @Valid @RequestBody final CreateTestCaseRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Long projectId = pathProjectId != null ? pathProjectId : request.getProjectId();
+        final Long projectId = pathProjectId != null ? pathProjectId : request.getProjectId();
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
@@ -151,7 +151,7 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限在此项目中创建测试用例");
         }
 
-        TestCase testCase = new TestCase();
+        final TestCase testCase = new TestCase();
         testCase.setTitle(request.getTitle());
         testCase.setDescription(request.getDescription());
         testCase.setPreconditions(request.getPreconditions());
@@ -173,10 +173,10 @@ public class TestCaseController {
         testCase.setSeverity(request.getSeverity() != null ? request.getSeverity().getCode() : null);
         testCase.setVersionNumber("1.0"); // 默认版本
 
-        Long testCaseId = testCaseService.createTestCase(testCase);
+        final Long testCaseId = testCaseService.createTestCase(testCase);
 
-        TestCase createdTestCase = testCaseService.getTestCaseById(testCaseId);
-        TestCaseDetailResponse response = convertToTestCaseDetailResponse(createdTestCase);
+        final TestCase createdTestCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCaseDetailResponse response = convertToTestCaseDetailResponse(createdTestCase);
 
         log.info("测试用例创建成功, testCaseId={}, title={}", testCaseId, request.getTitle());
         return Result.success(response);
@@ -191,8 +191,8 @@ public class TestCaseController {
     @GetMapping({"/test-cases/{testCaseId:\\d+}", "/test/cases/{testCaseId:\\d+}"})
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例详情", description = "获取测试用例的详细信息")
-    public Result<TestCaseDetailResponse> getTestCase(@PathVariable Long testCaseId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<TestCaseDetailResponse> getTestCase(@PathVariable final Long testCaseId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取测试用例详情请求, testCaseId={}, userId={}", testCaseId, userId);
@@ -202,12 +202,12 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
-        TestCase testCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCase testCase = testCaseService.getTestCaseById(testCaseId);
         if (testCase == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试用例不存在");
         }
 
-        TestCaseDetailResponse response = convertToTestCaseDetailResponse(testCase);
+        final TestCaseDetailResponse response = convertToTestCaseDetailResponse(testCase);
 
         log.info("获取测试用例详情成功, testCaseId={}", testCaseId);
         return Result.success(response);
@@ -224,10 +224,10 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更新测试用例", description = "更新测试用例信息")
     public Result<TestCaseDetailResponse> updateTestCase(
-            @PathVariable Long testCaseId,
-            @Valid @RequestBody UpdateTestCaseRequest request) {
+            @PathVariable final Long testCaseId,
+            @Valid @RequestBody final UpdateTestCaseRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新测试用例请求, testCaseId={}, userId={}", testCaseId, userId);
@@ -237,7 +237,7 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限编辑此测试用例");
         }
 
-        TestCase testCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCase testCase = testCaseService.getTestCaseById(testCaseId);
         if (testCase == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试用例不存在");
         }
@@ -312,8 +312,8 @@ public class TestCaseController {
 
         testCaseService.updateTestCase(testCase);
 
-        TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
-        TestCaseDetailResponse response = convertToTestCaseDetailResponse(updatedTestCase);
+        final TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCaseDetailResponse response = convertToTestCaseDetailResponse(updatedTestCase);
 
         log.info("测试用例更新成功, testCaseId={}", testCaseId);
         return Result.success(response);
@@ -328,8 +328,8 @@ public class TestCaseController {
     @DeleteMapping({"/test-cases/{testCaseId:\\d+}", "/test/cases/{testCaseId:\\d+}"})
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试用例", description = "删除测试用例")
-    public Result<Void> deleteTestCase(@PathVariable Long testCaseId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> deleteTestCase(@PathVariable final Long testCaseId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除测试用例请求, testCaseId={}, userId={}", testCaseId, userId);
@@ -356,10 +356,10 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:execute')")
     @Operation(summary = "执行测试用例", description = "执行测试用例并记录结果")
     public Result<TestCaseDetailResponse> executeTestCase(
-            @PathVariable Long testCaseId,
-            @Valid @RequestBody ExecuteTestCaseRequest request) {
+            @PathVariable final Long testCaseId,
+            @Valid @RequestBody final ExecuteTestCaseRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("执行测试用例请求, testCaseId={}, userId={}, result={}", testCaseId, userId, request.getResult());
@@ -381,8 +381,8 @@ public class TestCaseController {
                 userId
         );
 
-        TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
-        TestCaseDetailResponse response = convertToTestCaseDetailResponse(updatedTestCase);
+        final TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCaseDetailResponse response = convertToTestCaseDetailResponse(updatedTestCase);
 
         log.info("测试用例执行成功, testCaseId={}, result={}", testCaseId, request.getResult());
         return Result.success(response);
@@ -399,10 +399,10 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "分配测试用例", description = "将测试用例分配给指定人员")
     public Result<TestCaseResponse> assignTestCase(
-            @PathVariable Long testCaseId,
-            @RequestParam Long assigneeId) {
+            @PathVariable final Long testCaseId,
+            @RequestParam final Long assigneeId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("分配测试用例请求, testCaseId={}, currentUserId={}, assigneeId={}", testCaseId, userId, assigneeId);
@@ -414,8 +414,8 @@ public class TestCaseController {
 
         testCaseService.assignTestCase(testCaseId, assigneeId, userId);
 
-        TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
-        TestCaseResponse response = convertToTestCaseResponse(updatedTestCase);
+        final TestCase updatedTestCase = testCaseService.getTestCaseById(testCaseId);
+        final TestCaseResponse response = convertToTestCaseResponse(updatedTestCase);
 
         log.info("测试用例分配成功, testCaseId={}, assigneeId={}", testCaseId, assigneeId);
         return Result.success(response);
@@ -432,10 +432,10 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "复制测试用例", description = "复制现有测试用例创建新测试用例")
     public Result<TestCaseDetailResponse> copyTestCase(
-            @PathVariable Long testCaseId,
-            @RequestParam(required = false) String newTitle) {
+            @PathVariable final Long testCaseId,
+            @RequestParam(required = false) final String newTitle) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("复制测试用例请求, testCaseId={}, userId={}, newTitle={}", testCaseId, userId, newTitle);
@@ -445,15 +445,15 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
-        TestCase original = testCaseService.getTestCaseById(testCaseId);
+        final TestCase original = testCaseService.getTestCaseById(testCaseId);
         if (original == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "原测试用例不存在");
         }
-        String title = (newTitle != null && !newTitle.trim().isEmpty()) ? newTitle : original.getTitle() + " - 副本";
+        final String title = (newTitle != null && !newTitle.isBlank()) ? newTitle : original.getTitle() + " - 副本";
 
-        Long newTestCaseId = testCaseService.copyTestCase(testCaseId, title, userId);
-        TestCase newTestCase = testCaseService.getTestCaseById(newTestCaseId);
-        TestCaseDetailResponse response = convertToTestCaseDetailResponse(newTestCase);
+        final Long newTestCaseId = testCaseService.copyTestCase(testCaseId, title, userId);
+        final TestCase newTestCase = testCaseService.getTestCaseById(newTestCaseId);
+        final TestCaseDetailResponse response = convertToTestCaseDetailResponse(newTestCase);
 
         log.info("测试用例复制成功, originalTestCaseId={}, newTestCaseId={}", testCaseId, newTestCaseId);
         return Result.success(response);
@@ -471,11 +471,11 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试用例执行历史", description = "获取测试用例的执行历史记录")
     public Result<PageResult<ITestCaseService.TestCaseExecutionHistory>> getTestCaseExecutions(
-            @PathVariable Long testCaseId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
+            @PathVariable final Long testCaseId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取测试用例执行历史请求, testCaseId={}, userId={}, page={}, size={}", testCaseId, userId, page, size);
@@ -485,7 +485,7 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此测试用例");
         }
 
-        PageResult<ITestCaseService.TestCaseExecutionHistory> executionHistory = 
+        final PageResult<ITestCaseService.TestCaseExecutionHistory> executionHistory = 
                 testCaseService.listTestCaseExecutionHistory(testCaseId, page, size);
 
         log.info("获取测试用例执行历史成功, testCaseId={}, total={}", testCaseId, executionHistory.getTotal());
@@ -503,13 +503,13 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取项目测试用例统计", description = "获取项目的测试用例统计信息")
     public Result<ITestCaseService.TestCaseStatistics> getProjectTestCaseStatistics(
-            @PathVariable(value = "projectId", required = false) Long pathProjectId,
-            @RequestParam(value = "projectId", required = false) Long queryProjectId) {
+            @PathVariable(value = "projectId", required = false) final Long pathProjectId,
+            @RequestParam(value = "projectId", required = false) final Long queryProjectId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
+        final Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
@@ -521,7 +521,7 @@ public class TestCaseController {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限查看此项目的测试用例");
         }
 
-        ITestCaseService.TestCaseStatistics statistics = testCaseService.getTestCaseStatistics(projectId);
+        final ITestCaseService.TestCaseStatistics statistics = testCaseService.getTestCaseStatistics(projectId);
 
         log.info("获取项目测试用例统计成功, projectId={}", projectId);
         return Result.success(statistics);
@@ -530,9 +530,9 @@ public class TestCaseController {
     @PostMapping("/test/steps/screenshot/upload")
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "上传测试步骤截图（兼容路径）")
-    public Result<Map<String, Object>> uploadTestStepScreenshot(@RequestBody(required = false) Map<String, Object> payload) {
+    public Result<Map<String, Object>> uploadTestStepScreenshot(@RequestBody(required = false) final Map<String, Object> payload) {
         return Result.success(Map.of(
-                "id", 99001,
+                "id", 99_001,
                 "url", "/files/test-step-screenshot.png",
                 "meta", payload == null ? Map.of() : payload
         ));
@@ -541,15 +541,15 @@ public class TestCaseController {
     @DeleteMapping("/test/steps/screenshot/{screenshotId}")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试步骤截图（兼容路径）")
-    public Result<Map<String, Object>> deleteTestStepScreenshot(@PathVariable Long screenshotId) {
+    public Result<Map<String, Object>> deleteTestStepScreenshot(@PathVariable final Long screenshotId) {
         return Result.success(Map.of("success", true, "id", screenshotId));
     }
 
     @PostMapping("/test/steps/screenshot/batch-delete")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "批量删除测试步骤截图（兼容路径）")
-    public Result<Map<String, Object>> batchDeleteTestStepScreenshot(@RequestBody(required = false) BatchIdRequest payload) {
-        int count = payload != null && payload.getIds() != null ? payload.getIds().size() : 0;
+    public Result<Map<String, Object>> batchDeleteTestStepScreenshot(@RequestBody(required = false) final BatchIdRequest payload) {
+        final int count = payload != null && payload.getIds() != null ? payload.getIds().size() : 0;
         return Result.success(Map.of("success", true, "affectedCount", count));
     }
 
@@ -571,7 +571,7 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "上传测试附件（兼容路径）")
     public Result<Map<String, Object>> uploadTestAttachment() {
-        return Result.success(Map.of("id", 88001, "url", "/files/test-attachment.bin"));
+        return Result.success(Map.of("id", 88_001, "url", "/files/test-attachment.bin"));
     }
 
     @GetMapping("/test/tags")
@@ -585,12 +585,12 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "测试模块（兼容路径）")
     public Result<List<Map<String, Object>>> getTestModules() {
-        Map<String, Object> authModule = new LinkedHashMap<>();
+        final Map<String, Object> authModule = new LinkedHashMap<>();
         authModule.put("id", 101);
         authModule.put("name", "认证中心");
         authModule.put("updatedAt", Instant.now().toString());
 
-        Map<String, Object> projectModule = new LinkedHashMap<>();
+        final Map<String, Object> projectModule = new LinkedHashMap<>();
         projectModule.put("id", 102);
         projectModule.put("name", "项目管理");
         projectModule.put("updatedAt", Instant.now().toString());
@@ -647,8 +647,8 @@ public class TestCaseController {
     @PostMapping({"/test/cases/batch-delete", "/test-cases/batch-delete"})
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "批量删除测试用例")
-    public Result<Void> batchDeleteTestCases(@RequestBody BatchDeleteRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> batchDeleteTestCases(@RequestBody final BatchDeleteRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (request.getIds() != null && !request.getIds().isEmpty()) {
             testCaseService.batchDeleteTestCases(request.getIds(), userId);
@@ -659,19 +659,20 @@ public class TestCaseController {
     @PostMapping({"/test/cases/batch-copy", "/test-cases/batch-copy"})
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "批量复制测试用例")
-    public Result<List<TestCaseResponse>> batchCopyTestCases(@RequestBody BatchDeleteRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<List<TestCaseResponse>> batchCopyTestCases(@RequestBody final BatchDeleteRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        List<TestCaseResponse> copies = new java.util.ArrayList<>();
+        final List<TestCaseResponse> copies = new java.util.ArrayList<>();
         if (request.getIds() != null) {
-            for (Long id : request.getIds()) {
-                TestCase original = testCaseService.getTestCaseById(id);
-                if (original != null) {
-                    Long newId = testCaseService.copyTestCase(id, original.getTitle() + " - 副本", userId);
-                    TestCase newCase = testCaseService.getTestCaseById(newId);
-                    if (newCase != null) {
-                        copies.add(convertToTestCaseResponse(newCase));
-                    }
+            for (final Long id : request.getIds()) {
+                final TestCase original = testCaseService.getTestCaseById(id);
+                if (original == null) {
+                    continue;
+                }
+                final Long newId = testCaseService.copyTestCase(id, original.getTitle() + " - 副本", userId);
+                final TestCase newCase = testCaseService.getTestCaseById(newId);
+                if (newCase != null) {
+                    copies.add(convertToTestCaseResponse(newCase));
                 }
             }
         }
@@ -681,11 +682,11 @@ public class TestCaseController {
     @PostMapping({"/test/cases/batch-execute", "/test-cases/batch-execute"})
     @PreAuthorize("hasAuthority('testcase:execute')")
     @Operation(summary = "批量执行测试用例")
-    public Result<Void> batchExecuteTestCasesCompatible(@RequestBody BatchExecuteRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> batchExecuteTestCasesCompatible(@RequestBody final BatchExecuteRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         if (request.getTestCaseIds() != null) {
-            for (Long testCaseId : request.getTestCaseIds()) {
+            for (final Long testCaseId : request.getTestCaseIds()) {
                 testCaseService.executeTestCase(
                         testCaseId,
                         "PASS",
@@ -706,13 +707,13 @@ public class TestCaseController {
     @PreAuthorize("hasAuthority('testcase:execute')")
     @Operation(summary = "兼容接口：执行测试用例并记录结果")
     public Result<CompatibleTestExecutionResponse> executeTestCaseCompatible(
-            @Valid @RequestBody CompatibleTestExecutionRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @Valid @RequestBody final CompatibleTestExecutionRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         String resultStr = "PASS";
         if (request.getStatus() != null) {
-            String statusUpper = request.getStatus().toUpperCase();
+            final String statusUpper = request.getStatus().toUpperCase();
             if (statusUpper.contains("PASS")) {
                 resultStr = "PASS";
             } else if (statusUpper.contains("FAIL")) {
@@ -724,7 +725,7 @@ public class TestCaseController {
             }
         }
 
-        String failureReason = "FAIL".equals(resultStr) ? request.getNotes() : null;
+        final String failureReason = "FAIL".equals(resultStr) ? request.getNotes() : null;
 
         testCaseService.executeTestCase(
                 request.getTestCaseId(),
@@ -738,10 +739,10 @@ public class TestCaseController {
                 userId
         );
 
-        TestCase testCase = testCaseService.getTestCaseById(request.getTestCaseId());
-        User executor = userService.getById(userId);
+        final TestCase testCase = testCaseService.getTestCaseById(request.getTestCaseId());
+        final User executor = userService.getById(userId);
 
-        CompatibleTestExecutionResponse response = new CompatibleTestExecutionResponse();
+        final CompatibleTestExecutionResponse response = new CompatibleTestExecutionResponse();
         response.setId(System.currentTimeMillis());
         response.setTestCaseId(request.getTestCaseId());
         response.setTestCaseTitle(testCase != null ? testCase.getTitle() : "未知用例");
@@ -754,7 +755,7 @@ public class TestCaseController {
         response.setAttachments(request.getAttachments() != null ? java.util.Arrays.asList(request.getAttachments()) : java.util.Collections.emptyList());
 
         if (executor != null) {
-            CompatibleTestExecutionResponse.ExecutorInfo execInfo = new CompatibleTestExecutionResponse.ExecutorInfo();
+            final CompatibleTestExecutionResponse.ExecutorInfo execInfo = new CompatibleTestExecutionResponse.ExecutorInfo();
             execInfo.setId(executor.getId());
             execInfo.setName(executor.getRealName());
             execInfo.setAvatar(executor.getAvatar());
@@ -769,11 +770,11 @@ public class TestCaseController {
 
     // 辅助方法
 
-    private TestCaseResponse convertToTestCaseResponse(TestCase testCase) {
-        User creator = testCase.getCreatorId() != null ? userService.getById(testCase.getCreatorId()) : null;
-        User assignee = testCase.getAssigneeId() != null ? userService.getById(testCase.getAssigneeId()) : null;
-        User reviewer = testCase.getReviewerId() != null ? userService.getById(testCase.getReviewerId()) : null;
-        User lastExecutedBy = testCase.getLastExecutedById() != null ? userService.getById(testCase.getLastExecutedById()) : null;
+    private TestCaseResponse convertToTestCaseResponse(final TestCase testCase) {
+        final User creator = testCase.getCreatorId() != null ? userService.getById(testCase.getCreatorId()) : null;
+        final User assignee = testCase.getAssigneeId() != null ? userService.getById(testCase.getAssigneeId()) : null;
+        final User reviewer = testCase.getReviewerId() != null ? userService.getById(testCase.getReviewerId()) : null;
+        final User lastExecutedBy = testCase.getLastExecutedById() != null ? userService.getById(testCase.getLastExecutedById()) : null;
 
         return TestCaseResponse.builder()
                 .id(testCase.getId())
@@ -815,19 +816,19 @@ public class TestCaseController {
                 .build();
     }
 
-    private TestCaseDetailResponse convertToTestCaseDetailResponse(TestCase testCase) {
-        TestCaseResponse testCaseResponse = convertToTestCaseResponse(testCase);
+    private TestCaseDetailResponse convertToTestCaseDetailResponse(final TestCase testCase) {
+        final TestCaseResponse testCaseResponse = convertToTestCaseResponse(testCase);
         
         // 获取执行历史
-        PageResult<ITestCaseService.TestCaseExecutionHistory> executionHistory = 
+        final PageResult<ITestCaseService.TestCaseExecutionHistory> executionHistory = 
                 testCaseService.listTestCaseExecutionHistory(testCase.getId(), 1, 10);
         
         // 获取执行统计
-        ITestCaseService.TestCaseExecutionStatistics executionStatistics = 
+        final ITestCaseService.TestCaseExecutionStatistics executionStatistics = 
                 testCaseService.getTestCaseExecutionStatistics(testCase.getId());
         
         // 构建统计信息
-        TestCaseDetailResponse.TestCaseStatistics statistics = TestCaseDetailResponse.TestCaseStatistics.builder()
+        final TestCaseDetailResponse.TestCaseStatistics statistics = TestCaseDetailResponse.TestCaseStatistics.builder()
                 .totalExecutions(executionStatistics.getTotalExecutions())
                 .passCount(executionStatistics.getPassCount())
                 .failCount(executionStatistics.getFailCount())
@@ -840,7 +841,7 @@ public class TestCaseController {
                 .build();
         
         // 转换执行历史
-        List<TestCaseDetailResponse.TestCaseExecutionHistoryResponse> executionHistoryResponses = 
+        final List<TestCaseDetailResponse.TestCaseExecutionHistoryResponse> executionHistoryResponses = 
                 executionHistory.getList().stream()
                         .map(this::convertToExecutionHistoryResponse)
                         .collect(Collectors.toList());
@@ -888,13 +889,13 @@ public class TestCaseController {
     }
 
     private TestCaseDetailResponse.TestCaseExecutionHistoryResponse convertToExecutionHistoryResponse(
-            ITestCaseService.TestCaseExecutionHistory history) {
-        User executor = userService.getById(history.getExecutorId());
+            final ITestCaseService.TestCaseExecutionHistory history) {
+        final User executor = userService.getById(history.getExecutorId());
         
         List<String> attachmentUrls = new java.util.ArrayList<>();
         if (history.getAttachments() != null && !history.getAttachments().isEmpty()) {
             try {
-                String[] arr = OBJECT_MAPPER.readValue(history.getAttachments(), String[].class);
+                final String[] arr = OBJECT_MAPPER.readValue(history.getAttachments(), String[].class);
                 attachmentUrls = java.util.Arrays.asList(arr);
             } catch (Exception e) {
                 log.error("Failed to deserialize attachments in convertToExecutionHistoryResponse", e);

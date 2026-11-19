@@ -46,11 +46,11 @@ public enum JobStatus {
     private static final Set<JobStatus> TERMINAL = EnumSet.of(SUCCEEDED, FAILED, CANCELLED);
 
     @JsonCreator
-    public static JobStatus fromApiValue(String apiValue) {
+    public static JobStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (JobStatus status : values()) {
+        for (final JobStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -58,11 +58,11 @@ public enum JobStatus {
         return null;
     }
 
-    public static JobStatus getByCode(Integer code) {
+    public static JobStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (JobStatus status : values()) {
+        for (final JobStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }
@@ -83,7 +83,7 @@ public enum JobStatus {
      * @param target 目标状态
      * @throws BusinessException 当转移不合法时
      */
-    public void assertTransitionTo(JobStatus target) {
+    public void assertTransitionTo(final JobStatus target) {
         if (!canTransitionTo(target)) {
             throw new BusinessException(ResultCode.INVALID_STATUS,
                     String.format("作业状态非法转移: %s -> %s", this.apiValue, target.apiValue));
@@ -98,7 +98,7 @@ public enum JobStatus {
      *   <li>RUNNING → SUCCEEDED / FAILED / CANCELLED</li>
      * </ul>
      */
-    public boolean canTransitionTo(JobStatus target) {
+    public boolean canTransitionTo(final JobStatus target) {
         if (this == target) {
             return true; // 幂等：同状态转移允许
         }

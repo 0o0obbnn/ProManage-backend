@@ -1,5 +1,6 @@
 package com.promanage.api.websocket;
 
+import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.websocket.WebSocketMessage;
 import org.slf4j.Logger;
@@ -12,23 +13,23 @@ import java.io.IOException;
 /**
  * 默认WebSocket会话处理器实现
  */
+@Slf4j
 public class DefaultWebSocketSessionHandler implements WebSocketSessionHandler {
     
-    private static final Logger log = LoggerFactory.getLogger(DefaultWebSocketSessionHandler.class);
 
     private final WebSocketSession session;
     private final ObjectMapper objectMapper;
 
-    public DefaultWebSocketSessionHandler(WebSocketSession session, ObjectMapper objectMapper) {
+    public DefaultWebSocketSessionHandler(final WebSocketSession session, final ObjectMapper objectMapper) {
         this.session = session;
         this.objectMapper = objectMapper;
     }
 
     @Override
-    public boolean sendMessage(WebSocketMessage message) {
+    public boolean sendMessage(final WebSocketMessage message) {
         try {
             if (session.isOpen()) {
-                String jsonMessage = objectMapper.writeValueAsString(message);
+                final String jsonMessage = objectMapper.writeValueAsString(message);
                 session.sendMessage(new TextMessage(jsonMessage));
                 return true;
             }

@@ -22,11 +22,11 @@ public enum AiThreadStatus {
     private final String description;
 
     @JsonCreator
-    public static AiThreadStatus fromApiValue(String apiValue) {
+    public static AiThreadStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (AiThreadStatus e : values()) {
+        for (final AiThreadStatus e : values()) {
             if (e.getApiValue().equalsIgnoreCase(apiValue)) {
                 return e;
             }

@@ -19,11 +19,11 @@ public enum TestCaseSource {
     private final String description;
 
     @JsonCreator
-    public static TestCaseSource fromApiValue(String apiValue) {
+    public static TestCaseSource fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (TestCaseSource e : values()) {
+        for (final TestCaseSource e : values()) {
             if (e.getApiValue().equalsIgnoreCase(apiValue)) {
                 return e;
             }

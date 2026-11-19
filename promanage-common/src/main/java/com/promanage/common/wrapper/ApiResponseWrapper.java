@@ -30,13 +30,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 public class ApiResponseWrapper implements ResponseBodyAdvice<Object> {
 
     @Override
-    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+    public boolean supports(final MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
         // 如果返回类型已经是Result，则不需要再次包装
         return !returnType.getParameterType().equals(Result.class);
     }
 
     @Override
-    public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType selectedContentType,
+    public Object beforeBodyWrite(final Object body, MethodParameter returnType, MediaType selectedContentType,
                                   Class<? extends HttpMessageConverter<?>> selectedConverterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
         // ProblemDetail（RFC 9457 错误响应）直接放行，不得包装（ADR 0004）

@@ -22,6 +22,7 @@ import java.time.LocalDate;
 @TableName("tb_change_request")
 @Schema(description = "变更请求信息")
 public class ChangeRequest extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 变更标题
@@ -91,14 +92,14 @@ public class ChangeRequest extends BaseEntity {
      * 预估工时（小时）
      */
     @Schema(description = "预估工时（小时）", example = "16")
-    @TableField(value = "estimated_effort_hours")
+    @TableField("estimated_effort_hours")
     private Integer estimatedEffort;
 
     /**
      * 实际工时（小时）
      */
     @Schema(description = "实际工时（小时）", example = "20")
-    @TableField(value = "actual_effort_hours")
+    @TableField("actual_effort_hours")
     private Integer actualEffort;
 
     /**

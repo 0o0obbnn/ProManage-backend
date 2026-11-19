@@ -137,7 +137,7 @@ public class DocumentResponse {
      * @param document Document实体
      * @return DocumentResponse对象
      */
-    public static DocumentResponse fromEntity(Document document) {
+    public static DocumentResponse fromEntity(final Document document) {
         if (document == null) {
             return null;
         }

@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         }
 )
 @MapperScan(value = "com.promanage.service.mapper", annotationClass = org.apache.ibatis.annotations.Mapper.class)
+// PMD.UseUtilityClass 抑制：Spring Boot 入口类由框架实例化（@Configuration CGLIB 增强），不能收窄/加 final 构造器
 @EnableCaching
 @EnableAsync
 @EnableScheduling
@@ -40,12 +41,13 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableConfigurationProperties(com.promanage.infrastructure.minio.MinioProperties.class)
 public class ProManageApplication {
 
-    public static void main(String[] args) {
+    public static void main(final String[] args) {
         printStartupBanner();
         SpringApplication.run(ProManageApplication.class, args);
         printStartupSuccess();
     }
 
+    @SuppressWarnings("PMD.SystemPrintln") // 启动横幅需在日志系统初始化前直接输出到控制台
     private static void printStartupBanner() {
         System.out.println("\n" +
                 "================================================\n" +
@@ -63,6 +65,7 @@ public class ProManageApplication {
                 "================================================\n");
     }
 
+    @SuppressWarnings("PMD.SystemPrintln") // 同上：启动成功横幅先于日志系统
     private static void printStartupSuccess() {
         System.out.println("\n" +
                 "================================================\n" +

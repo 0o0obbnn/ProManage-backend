@@ -37,10 +37,10 @@ public class DocumentEditSessionController {
     @PostMapping("/documents/{documentId}/edit-sessions")
     @Operation(summary = "开始编辑会话", description = "为文档创建在线编辑会话，用于协作编辑锁和冲突检测")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Result<EditSessionResponse>> startEditSession(@PathVariable Long documentId,
-                                                                             @Valid @RequestBody StartEditSessionRequest request) {
-        Long currentUserId = currentUserId();
-        EditSessionResponse response = editSessionService.startSession(documentId, request, currentUserId);
+    public ResponseEntity<Result<EditSessionResponse>> startEditSession(@PathVariable final Long documentId,
+                                                                             @Valid @RequestBody final StartEditSessionRequest request) {
+        final Long currentUserId = currentUserId();
+        final EditSessionResponse response = editSessionService.startSession(documentId, request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(response));
     }
 
@@ -48,19 +48,19 @@ public class DocumentEditSessionController {
     @Operation(summary = "编辑会话心跳", description = "维持编辑会话活跃状态并检测版本冲突")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<EditSessionResponse> heartbeatEditSession(@PathVariable Long documentId,
-                                                                 @PathVariable String sessionId,
-                                                                 @Valid @RequestBody HeartbeatEditSessionRequest request) {
-        Long currentUserId = currentUserId();
-        EditSessionResponse response = editSessionService.heartbeat(sessionId, request, currentUserId);
+                                                                 @PathVariable final String sessionId,
+                                                                 @Valid @RequestBody final HeartbeatEditSessionRequest request) {
+        final Long currentUserId = currentUserId();
+        final EditSessionResponse response = editSessionService.heartbeat(sessionId, request, currentUserId);
         return Result.success(response);
     }
 
     @GetMapping("/documents/{documentId}/edit-sessions")
     @Operation(summary = "获取活跃编辑会话", description = "获取文档的所有活跃编辑会话列表")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<List<EditSessionResponse>> listEditSessions(@PathVariable Long documentId) {
-        Long currentUserId = currentUserId();
-        List<EditSessionResponse> sessions = editSessionService.listActiveSessions(documentId, currentUserId);
+    public Result<List<EditSessionResponse>> listEditSessions(@PathVariable final Long documentId) {
+        final Long currentUserId = currentUserId();
+        final List<EditSessionResponse> sessions = editSessionService.listActiveSessions(documentId, currentUserId);
         return Result.success(sessions);
     }
 
@@ -68,9 +68,9 @@ public class DocumentEditSessionController {
     @Operation(summary = "关闭编辑会话", description = "正常结束编辑会话，释放编辑锁")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public Result<EditSessionResponse> closeEditSession(@PathVariable Long documentId,
-                                                              @PathVariable String sessionId) {
-        Long currentUserId = currentUserId();
-        EditSessionResponse response = editSessionService.closeSession(sessionId, currentUserId);
+                                                              @PathVariable final String sessionId) {
+        final Long currentUserId = currentUserId();
+        final EditSessionResponse response = editSessionService.closeSession(sessionId, currentUserId);
         return Result.success(response);
     }
 

@@ -13,6 +13,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @TableName("tb_security_policy")
 public class SecurityPolicy extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     @TableField("name")
     private String name;

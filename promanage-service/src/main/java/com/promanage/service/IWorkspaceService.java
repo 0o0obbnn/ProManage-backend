@@ -120,16 +120,16 @@ public interface IWorkspaceService {
         /**
          * 便捷构造：基于组织与用户信息构造，并自动计算 projectCount = owned + member（去重为集合大小）。
          */
-        public static WorkspaceSummary of(Organization organization, Long userId,
-                                          int ownedProjectCount, long membershipCount,
-                                          int visibleProjectCount,
-                                          LocalDateTime createdAt, LocalDateTime updatedAt) {
-            Long orgId = organization == null ? null : organization.getId();
-            String name = (organization != null && organization.getName() != null)
+        public static WorkspaceSummary of(final Organization organization, final Long userId,
+                                          final int ownedProjectCount, final long membershipCount,
+                                          final int visibleProjectCount,
+                                          final LocalDateTime createdAt, final LocalDateTime updatedAt) {
+            final Long orgId = organization == null ? null : organization.getId();
+            final String name = (organization != null && organization.getName() != null)
                     ? organization.getName() : "个人工作空间";
-            String code = (organization != null && organization.getSlug() != null)
+            final String code = (organization != null && organization.getSlug() != null)
                     ? organization.getSlug() : "USER-" + userId;
-            String desc = organization != null ? organization.getDescription() : "当前用户个人工作空间";
+            final String desc = organization != null ? organization.getDescription() : "当前用户个人工作空间";
             return new WorkspaceSummary(orgId != null ? orgId : userId, name, code, desc, orgId,
                     visibleProjectCount, ownedProjectCount, membershipCount, createdAt, updatedAt);
         }

@@ -80,7 +80,7 @@ public class AsyncConfig implements AsyncConfigurer {
     public Executor getAsyncExecutor() {
         log.info("Configuring async task executor");
 
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
         // Core thread pool configuration
         executor.setCorePoolSize(CORE_POOL_SIZE);
@@ -137,12 +137,12 @@ public class AsyncConfig implements AsyncConfigurer {
      * - Stack trace for debugging
      * </p>
      */
+    @Slf4j
     public static class CustomAsyncExceptionHandler implements AsyncUncaughtExceptionHandler {
 
-        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CustomAsyncExceptionHandler.class);
 
         @Override
-        public void handleUncaughtException(Throwable throwable, Method method, Object... params) {
+        public void handleUncaughtException(final Throwable throwable, final Method method, final Object... params) {
             log.error("Async task execution failed - Method: {}, Exception: {}",
                     method.getName(),
                     throwable.getMessage(),
@@ -167,7 +167,7 @@ public class AsyncConfig implements AsyncConfigurer {
          * @param method 方法信息
          * @param params 方法参数
          */
-        private void handleAsyncTaskException(Throwable throwable, Method method, Object... params) {
+        private void handleAsyncTaskException(final Throwable throwable, final Method method, final Object... params) {
             try {
                 // 1. 记录异常指标
                 recordAsyncExceptionMetrics(throwable, method);
@@ -189,7 +189,7 @@ public class AsyncConfig implements AsyncConfigurer {
         /**
          * 记录异步异常指标
          */
-        private void recordAsyncExceptionMetrics(Throwable throwable, Method method) {
+        private void recordAsyncExceptionMetrics(final Throwable throwable, final Method method) {
             // 这里可以集成Micrometer或其他监控系统
             log.warn("异步任务异常指标记录: method={}, exception={}", 
                 method.getName(), throwable.getClass().getSimpleName());
@@ -198,7 +198,7 @@ public class AsyncConfig implements AsyncConfigurer {
         /**
          * 判断是否需要触发告警
          */
-        private boolean shouldTriggerAlert(Throwable throwable, Method method) {
+        private boolean shouldTriggerAlert(final Throwable throwable, final Method method) {
             // 根据异常类型和方法重要性判断是否需要告警
             return throwable instanceof RuntimeException || 
                    throwable instanceof Error ||
@@ -209,18 +209,18 @@ public class AsyncConfig implements AsyncConfigurer {
         /**
          * 发送异步任务告警
          */
-        private void sendAsyncTaskAlert(Throwable throwable, Method method, Object... params) {
+        private void sendAsyncTaskAlert(final Throwable throwable, final Method method, final Object... params) {
             // 这里可以集成邮件、短信、钉钉等告警渠道
-            log.error("异步任务告警: method={}, exception={}, message={}", 
-                method.getName(), throwable.getClass().getSimpleName(), throwable.getMessage());
+            log.error("异步任务告警: method={}, exception={}, message={}, params={}", 
+                method.getName(), throwable.getClass().getSimpleName(), throwable.getMessage(), params.length);
         }
 
         /**
          * 记录到监控系统
          */
-        private void logToMonitoringSystem(Throwable throwable, Method method, Object... params) {
+        private void logToMonitoringSystem(final Throwable throwable, final Method method, final Object... params) {
             // 这里可以集成ELK、Prometheus等监控系统
-            log.debug("异步任务异常已记录到监控系统: method={}", method.getName());
+            log.debug("异步任务异常已记录到监控系统: method={}, type={}, params={}", method.getName(), throwable.getClass().getSimpleName(), params.length);
         }
     }
 
@@ -236,7 +236,7 @@ public class AsyncConfig implements AsyncConfigurer {
     public Executor emailTaskExecutor() {
         log.info("Configuring email task executor");
 
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
         // Smaller pool for email tasks (I/O bound, not CPU intensive)
         executor.setCorePoolSize(2);
@@ -268,7 +268,7 @@ public class AsyncConfig implements AsyncConfigurer {
     public Executor fileTaskExecutor() {
         log.info("Configuring file task executor");
 
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
         // Medium-sized pool for file operations
         executor.setCorePoolSize(5);

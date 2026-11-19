@@ -39,7 +39,7 @@ public class LicenseController {
     @PreAuthorize("hasAuthority('org:view')")
     @Operation(summary = "获取组织许可证概览")
     public Result<LicenseOverviewResponse> getOverview(
-            @Parameter(description = "组织ID") @PathVariable Long organizationId) {
+            @Parameter(description = "组织ID") @PathVariable final Long organizationId) {
         return Result.success(licenseService.getOverview(organizationId));
     }
 
@@ -47,9 +47,9 @@ public class LicenseController {
     @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动激活许可证")
     public Result<License> activate(
-            @Parameter(description = "组织ID") @PathVariable Long organizationId,
-            @Valid @RequestBody LicenseActivateRequest request) {
-        Long operatorId = requireCurrentUserId();
+            @Parameter(description = "组织ID") @PathVariable final Long organizationId,
+            @Valid @RequestBody final LicenseActivateRequest request) {
+        final Long operatorId = requireCurrentUserId();
         log.info("激活组织许可证, organizationId={}, operatorId={}", organizationId, operatorId);
         return Result.success(licenseService.activateLicense(organizationId, request, operatorId));
     }
@@ -58,9 +58,9 @@ public class LicenseController {
     @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动续期许可证")
     public Result<License> renew(
-            @Parameter(description = "组织ID") @PathVariable Long organizationId,
-            @Valid @RequestBody LicenseRenewRequest request) {
-        Long operatorId = requireCurrentUserId();
+            @Parameter(description = "组织ID") @PathVariable final Long organizationId,
+            @Valid @RequestBody final LicenseRenewRequest request) {
+        final Long operatorId = requireCurrentUserId();
         log.info("续期组织许可证, organizationId={}, operatorId={}", organizationId, operatorId);
         return Result.success(licenseService.renewLicense(organizationId, request, operatorId));
     }
@@ -69,8 +69,8 @@ public class LicenseController {
     @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "手动收回许可证")
     public Result<License> revoke(
-            @Parameter(description = "组织ID") @PathVariable Long organizationId) {
-        Long operatorId = requireCurrentUserId();
+            @Parameter(description = "组织ID") @PathVariable final Long organizationId) {
+        final Long operatorId = requireCurrentUserId();
         log.info("收回组织许可证, organizationId={}, operatorId={}", organizationId, operatorId);
         return Result.success(licenseService.revokeLicense(organizationId, operatorId));
     }

@@ -91,19 +91,19 @@ public class TestPlanController {
     @GetMapping
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试计划列表")
-    public Result<List<TestPlanCompat>> getTestPlans(@RequestParam Long projectId) {
+    public Result<List<TestPlanCompat>> getTestPlans(@RequestParam final Long projectId) {
         log.info("获取项目 {} 的测试计划列表", projectId);
         assertProjectMember(projectId, currentUserId());
-        List<TestPlan> plans = testPlanService.listByProjectId(projectId);
+        final List<TestPlan> plans = testPlanService.listByProjectId(projectId);
         return Result.success(plans.stream().map(this::toCompat).collect(Collectors.toList()));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取测试计划详情")
-    public Result<TestPlanCompat> getTestPlan(@PathVariable Long id) {
+    public Result<TestPlanCompat> getTestPlan(@PathVariable final Long id) {
         log.info("获取测试计划详情, id={}", id);
-        TestPlan plan = testPlanService.getById(id);
+        final TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
@@ -114,16 +114,16 @@ public class TestPlanController {
     @PostMapping
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "创建测试计划")
-    public Result<TestPlanCompat> createTestPlan(@RequestBody TestPlanCompat request) {
+    public Result<TestPlanCompat> createTestPlan(@RequestBody final TestPlanCompat request) {
         log.info("创建测试计划: {}", request.getName());
-        Long currentUserId = currentUserId();
-        Long projectId = request.getProjectId();
+        final Long currentUserId = currentUserId();
+        final Long projectId = request.getProjectId();
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
         assertProjectMember(projectId, currentUserId);
 
-        TestPlan plan = new TestPlan();
+        final TestPlan plan = new TestPlan();
         plan.setName(request.getName());
         plan.setDescription(request.getDescription());
         plan.setProjectId(projectId);
@@ -141,20 +141,32 @@ public class TestPlanController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更新测试计划")
-    public Result<TestPlanCompat> updateTestPlan(@PathVariable Long id, @RequestBody TestPlanCompat request) {
+    public Result<TestPlanCompat> updateTestPlan(@PathVariable final Long id, @RequestBody final TestPlanCompat request) {
         log.info("更新测试计划, id={}", id);
-        TestPlan plan = testPlanService.getById(id);
+        final TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
         assertProjectMember(plan.getProjectId(), currentUserId());
 
-        if (request.getName() != null) plan.setName(request.getName());
-        if (request.getDescription() != null) plan.setDescription(request.getDescription());
-        if (request.getStartDate() != null) plan.setStartDate(parseDate(request.getStartDate()));
-        if (request.getEndDate() != null) plan.setEndDate(parseDate(request.getEndDate()));
-        if (request.getStatus() != null) plan.setStatus(toStatusCode(request.getStatus()));
-        if (request.getTestCaseIds() != null) plan.setTestCaseIds(toTestCaseIdsJson(request.getTestCaseIds()));
+        if (request.getName() != null) {
+            plan.setName(request.getName());
+        }
+        if (request.getDescription() != null) {
+            plan.setDescription(request.getDescription());
+        }
+        if (request.getStartDate() != null) {
+            plan.setStartDate(parseDate(request.getStartDate()));
+        }
+        if (request.getEndDate() != null) {
+            plan.setEndDate(parseDate(request.getEndDate()));
+        }
+        if (request.getStatus() != null) {
+            plan.setStatus(toStatusCode(request.getStatus()));
+        }
+        if (request.getTestCaseIds() != null) {
+            plan.setTestCaseIds(toTestCaseIdsJson(request.getTestCaseIds()));
+        }
 
         testPlanService.updateById(plan);
         return Result.success(toCompat(plan));
@@ -163,9 +175,9 @@ public class TestPlanController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除测试计划")
-    public Result<Void> deleteTestPlan(@PathVariable Long id) {
+    public Result<Void> deleteTestPlan(@PathVariable final Long id) {
         log.info("删除测试计划, id={}", id);
-        TestPlan plan = testPlanService.getById(id);
+        final TestPlan plan = testPlanService.getById(id);
         if (plan == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "测试计划不存在");
         }
@@ -189,8 +201,8 @@ public class TestPlanController {
      * 解析当前用户所属组织ID，用于写入实体的 organizationId（租户隔离）。
      * 参照 AnalyticsController：取不到时回退到 1L（默认组织）。
      */
-    private Long currentOrgId(Long userId) {
-        User user = userService.getById(userId);
+    private Long currentOrgId(final Long userId) {
+        final User user = userService.getById(userId);
         return (user != null && user.getOrganizationId() != null) ? user.getOrganizationId() : 1L;
     }
 
@@ -198,7 +210,7 @@ public class TestPlanController {
      * ABAC 核心：校验当前用户是否为指定项目的成员。
      * 非成员抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})，映射为 HTTP 403。
      */
-    private void assertProjectMember(Long projectId, Long userId) {
+    private void assertProjectMember(final Long projectId, final Long userId) {
         if (projectId == null || !projectService.isMember(projectId, userId)) {
             throw new BusinessException(ResultCode.NOT_PROJECT_MEMBER);
         }
@@ -206,8 +218,8 @@ public class TestPlanController {
 
     // ===== 转换辅助 =====
 
-    private TestPlanCompat toCompat(TestPlan plan) {
-        TestPlanCompat dto = new TestPlanCompat();
+    private TestPlanCompat toCompat(final TestPlan plan) {
+        final TestPlanCompat dto = new TestPlanCompat();
         dto.setId(plan.getId());
         dto.setName(plan.getName());
         dto.setDescription(plan.getDescription());
@@ -215,7 +227,7 @@ public class TestPlanController {
         dto.setStartDate(plan.getStartDate() != null ? plan.getStartDate().format(DATE_FMT) : null);
         dto.setEndDate(plan.getEndDate() != null ? plan.getEndDate().format(DATE_FMT) : null);
         dto.setStatus(CODE_TO_STATUS.getOrDefault(plan.getStatus(), "planning"));
-        List<Long> tcIds = parseTestCaseIds(plan.getTestCaseIds());
+        final List<Long> tcIds = parseTestCaseIds(plan.getTestCaseIds());
         dto.setTestCaseIds(tcIds);
         dto.setTestCaseCount(tcIds.size());
         dto.setPassedCount(0);
@@ -228,11 +240,11 @@ public class TestPlanController {
         return dto;
     }
 
-    private Integer toStatusCode(String status) {
+    private Integer toStatusCode(final String status) {
         return STATUS_TO_CODE.getOrDefault(status != null ? status : "planning", 0);
     }
 
-    private LocalDate parseDate(String dateStr) {
+    private LocalDate parseDate(final String dateStr) {
         if (dateStr == null || dateStr.isBlank()) {
             return null;
         }
@@ -244,14 +256,14 @@ public class TestPlanController {
     }
 
     /** 用例 ID 集合 ↔ JSON text（简单逗号分隔，避免引入 jsonb） */
-    private String toTestCaseIdsJson(List<Long> ids) {
+    private String toTestCaseIdsJson(final List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return null;
         }
         return ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
-    private List<Long> parseTestCaseIds(String json) {
+    private List<Long> parseTestCaseIds(final String json) {
         if (json == null || json.isBlank()) {
             return new ArrayList<>();
         }

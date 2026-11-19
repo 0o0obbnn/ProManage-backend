@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 @TableName("tb_ai_feedback")
 @Schema(description = "Feedback for AI generated content")
 public class AiFeedback extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     private String threadId;
 

@@ -9,6 +9,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @TableName("tb_project_activity")
 public class ProjectActivity extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     private Long projectId;
 

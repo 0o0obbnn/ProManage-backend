@@ -21,7 +21,7 @@ public class UploadProperties {
     /**
      * 最大文件大小（字节）
      */
-    private long maxFileSize = 524288000L; // 默认 500MB
+    private long maxFileSize = 524_288_000L; // 默认 500MB
 
     /**
      * 允许的文件类型白名单（扩展名）

@@ -72,8 +72,8 @@ public class TaskActionController {
     @PostMapping("/sprints")
     @PreAuthorize("hasAuthority('task:create')")
     @Operation(summary = "创建迭代（兼容路径）")
-    public Result<Map<String, Object>> createSprint(@Valid @RequestBody(required = false) SprintCreateRequest request) {
-        Map<String, Object> sprint = new LinkedHashMap<>();
+    public Result<Map<String, Object>> createSprint(@Valid @RequestBody(required = false) final SprintCreateRequest request) {
+        final Map<String, Object> sprint = new LinkedHashMap<>();
         sprint.put("id", 5201);
         sprint.put("name", (request == null || request.getName() == null || request.getName().isBlank()) ? "新建迭代" : request.getName());
         sprint.put("status", "planning");
@@ -85,9 +85,9 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update')")
     @Operation(summary = "更新迭代（兼容路径）")
     public Result<Map<String, Object>> updateSprint(
-            @PathVariable Long sprintId,
-            @Valid @RequestBody(required = false) SprintUpdateRequest request) {
-        Map<String, Object> sprint = new LinkedHashMap<>();
+            @PathVariable final Long sprintId,
+            @Valid @RequestBody(required = false) final SprintUpdateRequest request) {
+        final Map<String, Object> sprint = new LinkedHashMap<>();
         sprint.put("id", sprintId);
         sprint.put("status", (request == null || request.getStatus() == null || request.getStatus().isBlank()) ? "active" : request.getStatus());
         sprint.put("updatedAt", Instant.now().toString());
@@ -97,7 +97,7 @@ public class TaskActionController {
     @DeleteMapping("/sprints/{sprintId}")
     @PreAuthorize("hasAuthority('task:delete')")
     @Operation(summary = "删除迭代（兼容路径）")
-    public Result<Map<String, Object>> deleteSprint(@PathVariable Long sprintId) {
+    public Result<Map<String, Object>> deleteSprint(@PathVariable final Long sprintId) {
         return Result.success(Map.of("success", true, "id", sprintId));
     }
 
@@ -113,15 +113,15 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:create') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
     @Operation(summary = "创建任务", description = "在项目中创建新任务")
     public Result<TaskDetailResponse> createTask(
-            @PathVariable Long projectId,
-            @Valid @RequestBody CreateTaskRequest request) {
+            @PathVariable final Long projectId,
+            @Valid @RequestBody final CreateTaskRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("创建任务请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
-        Task task = new Task();
+        final Task task = new Task();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
         task.setStatus(request.getStatus() != null ? request.getStatus().getCode() : null);
@@ -138,10 +138,10 @@ public class TaskActionController {
         task.setCreatorId(userId);
         task.setUpdaterId(userId);
 
-        Long taskId = taskService.createTask(task);
+        final Long taskId = taskService.createTask(task);
 
-        Task createdTask = taskService.getTaskById(taskId);
-        TaskDetailResponse response = convertToTaskDetailResponse(createdTask);
+        final Task createdTask = taskService.getTaskById(taskId);
+        final TaskDetailResponse response = convertToTaskDetailResponse(createdTask);
 
         log.info("任务创建成功, taskId={}, title={}", taskId, request.getTitle());
         return Result.success(response);
@@ -158,15 +158,15 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务", description = "更新任务信息")
     public Result<TaskDetailResponse> updateTask(
-            @PathVariable Long taskId,
-            @Valid @RequestBody UpdateTaskRequest request) {
+            @PathVariable final Long taskId,
+            @Valid @RequestBody final UpdateTaskRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务请求, taskId={}, userId={}", taskId, userId);
 
-        Task task = taskService.getTaskById(taskId);
+        final Task task = taskService.getTaskById(taskId);
         if (task == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
@@ -211,8 +211,8 @@ public class TaskActionController {
 
         taskService.updateTask(task);
 
-        Task updatedTask = taskService.getTaskById(taskId);
-        TaskDetailResponse response = convertToTaskDetailResponse(updatedTask);
+        final Task updatedTask = taskService.getTaskById(taskId);
+        final TaskDetailResponse response = convertToTaskDetailResponse(updatedTask);
 
         log.info("任务更新成功, taskId={}", taskId);
         return Result.success(response);
@@ -227,8 +227,8 @@ public class TaskActionController {
     @DeleteMapping("/tasks/{taskId}")
     @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务", description = "软删除任务")
-    public Result<Void> deleteTask(@PathVariable Long taskId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> deleteTask(@PathVariable final Long taskId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除任务请求, taskId={}, userId={}", taskId, userId);
@@ -250,15 +250,15 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "添加任务评论", description = "为任务添加评论")
     public Result<TaskCommentResponse> addTaskComment(
-            @PathVariable Long taskId,
-            @Valid @RequestBody CreateTaskCommentRequest request) {
+            @PathVariable final Long taskId,
+            @Valid @RequestBody final CreateTaskCommentRequest request) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("添加任务评论请求, taskId={}, userId={}", taskId, userId);
 
-        TaskComment comment = new TaskComment();
+        final TaskComment comment = new TaskComment();
         comment.setTaskId(taskId);
         comment.setContent(request.getContent());
         comment.setAuthorId(userId);
@@ -266,10 +266,10 @@ public class TaskActionController {
         comment.setIsInternal(request.getIsInternal());
         comment.setStatus(0); // 正常状态
 
-        Long commentId = taskService.addTaskComment(comment);
+        final Long commentId = taskService.addTaskComment(comment);
 
-        TaskComment createdComment = taskService.getTaskCommentById(commentId);
-        TaskCommentResponse response = convertToTaskCommentResponse(createdComment);
+        final TaskComment createdComment = taskService.getTaskCommentById(commentId);
+        final TaskCommentResponse response = convertToTaskCommentResponse(createdComment);
 
         log.info("添加任务评论成功, taskId={}, commentId={}", taskId, commentId);
         return Result.success(response);
@@ -279,12 +279,12 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务评论（兼容路径）", description = "兼容前端历史路径，删除指定任务评论")
     public Result<Map<String, Object>> deleteTaskComment(
-            @PathVariable Long taskId,
-            @PathVariable Long commentId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long taskId,
+            @PathVariable final Long commentId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        TaskComment comment = taskService.getTaskCommentById(commentId);
+        final TaskComment comment = taskService.getTaskCommentById(commentId);
         if (comment == null || !Objects.equals(comment.getTaskId(), taskId)) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "评论不存在");
         }
@@ -297,22 +297,22 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "上传任务附件（兼容路径）")
     public Result<Map<String, Object>> addTaskAttachment(
-            @PathVariable Long taskId,
-            @Valid @RequestBody(required = false) TaskAttachmentCreateRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long taskId,
+            @Valid @RequestBody(required = false) final TaskAttachmentCreateRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Task task = taskService.getTaskById(taskId);
+        final Task task = taskService.getTaskById(taskId);
         if (task == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
-        String fileName = (request == null || request.getName() == null || request.getName().isBlank()) ? "attachment.txt" : request.getName();
-        String filePath = (request == null || request.getUrl() == null || request.getUrl().isBlank()) ? "/files/" + fileName : request.getUrl();
-        Long fileSize = (request == null || request.getSize() == null) ? 0L : request.getSize();
-        String mimeType = (request == null || request.getMimeType() == null || request.getMimeType().isBlank()) ? "application/octet-stream" : request.getMimeType();
+        final String fileName = (request == null || request.getName() == null || request.getName().isBlank()) ? "attachment.txt" : request.getName();
+        final String filePath = (request == null || request.getUrl() == null || request.getUrl().isBlank()) ? "/files/" + fileName : request.getUrl();
+        final Long fileSize = (request == null || request.getSize() == null) ? 0L : request.getSize();
+        final String mimeType = (request == null || request.getMimeType() == null || request.getMimeType().isBlank()) ? "application/octet-stream" : request.getMimeType();
 
-        TaskAttachment attachment = new TaskAttachment();
+        final TaskAttachment attachment = new TaskAttachment();
         attachment.setTaskId(taskId);
         attachment.setProjectId(task.getProjectId());
         attachment.setFileName(fileName);
@@ -324,7 +324,7 @@ public class TaskActionController {
         attachment.setCreatorId(userId);
         attachment.setUpdaterId(userId);
 
-        Long attachmentId = taskService.addTaskAttachment(attachment);
+        final Long attachmentId = taskService.addTaskAttachment(attachment);
         return Result.success(Map.of(
                 "id", attachmentId,
                 "taskId", taskId,
@@ -337,9 +337,9 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务附件（兼容路径）")
     public Result<Map<String, Object>> deleteTaskAttachment(
-            @PathVariable Long taskId,
-            @PathVariable Long attachmentId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long taskId,
+            @PathVariable final Long attachmentId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         taskService.deleteTaskAttachment(attachmentId, userId);
@@ -349,16 +349,16 @@ public class TaskActionController {
     @PostMapping("/tasks/{taskId}/copy")
     @PreAuthorize("hasAuthority('task:create') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "复制任务（兼容路径）")
-    public Result<Map<String, Object>> copyTask(@PathVariable Long taskId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Map<String, Object>> copyTask(@PathVariable final Long taskId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Task source = taskService.getTaskById(taskId);
+        final Task source = taskService.getTaskById(taskId);
         if (source == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
-        Task copy = new Task();
+        final Task copy = new Task();
         copy.setTitle(source.getTitle() + "-副本");
         copy.setDescription(source.getDescription());
         copy.setStatus(source.getStatus());
@@ -377,7 +377,7 @@ public class TaskActionController {
         copy.setCreatorId(userId);
         copy.setUpdaterId(userId);
 
-        Long copiedId = taskService.createTask(copy);
+        final Long copiedId = taskService.createTask(copy);
         return Result.success(Map.of("id", copiedId, "sourceId", taskId, "title", copy.getTitle()));
     }
 
@@ -385,14 +385,15 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "移动任务（兼容路径）")
     public Result<Map<String, Object>> moveTask(
-            @PathVariable Long taskId,
-            @Valid @RequestBody(required = false) MoveTaskRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long taskId,
+            @Valid @RequestBody(required = false) final MoveTaskRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        Long targetProjectId = request != null ? request.getTargetProjectId() : null;
-        if (targetProjectId == null) {
-            targetProjectId = request != null ? request.getProjectId() : null;
+        Long targetProjectId = null;
+        if (request != null) {
+            targetProjectId = request.getTargetProjectId() != null
+                    ? request.getTargetProjectId() : request.getProjectId();
         }
         if (targetProjectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "目标项目不能为空");
@@ -404,7 +405,7 @@ public class TaskActionController {
             throw new AccessDeniedException("无权移动任务到项目: " + targetProjectId);
         }
 
-        Task task = taskService.getTaskById(taskId);
+        final Task task = taskService.getTaskById(taskId);
         if (task == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
@@ -426,10 +427,10 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务状态", description = "更新任务状态")
     public Result<Void> updateTaskStatus(
-            @PathVariable Long taskId,
-            @RequestParam Integer status) {
+            @PathVariable final Long taskId,
+            @RequestParam final Integer status) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务状态请求, taskId={}, userId={}, status={}", taskId, userId, status);
@@ -451,10 +452,10 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "分配任务", description = "为任务分配执行人")
     public Result<Void> assignTask(
-            @PathVariable Long taskId,
-            @RequestParam Long assigneeId) {
+            @PathVariable final Long taskId,
+            @RequestParam final Long assigneeId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("分配任务请求, taskId={}, userId={}, assigneeId={}", taskId, userId, assigneeId);
@@ -476,10 +477,10 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:update') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "更新任务进度", description = "更新任务完成进度")
     public Result<Void> updateTaskProgress(
-            @PathVariable Long taskId,
-            @RequestParam Integer progress) {
+            @PathVariable final Long taskId,
+            @RequestParam final Integer progress) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("更新任务进度请求, taskId={}, userId={}, progress={}", taskId, userId, progress);
@@ -501,10 +502,10 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:create') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "添加任务依赖", description = "为任务添加前置任务依赖关系")
     public Result<Void> addTaskDependency(
-            @PathVariable Long taskId,
-            @RequestParam Long dependencyTaskId) {
+            @PathVariable final Long taskId,
+            @RequestParam final Long dependencyTaskId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("添加任务依赖请求, taskId={}, dependencyTaskId={}, userId={}", taskId, dependencyTaskId, userId);
@@ -526,10 +527,10 @@ public class TaskActionController {
     @PreAuthorize("hasAuthority('task:delete') and @permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "删除任务依赖", description = "删除任务的前置任务依赖关系")
     public Result<Void> removeTaskDependency(
-            @PathVariable Long taskId,
-            @PathVariable Long dependencyTaskId) {
+            @PathVariable final Long taskId,
+            @PathVariable final Long dependencyTaskId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("删除任务依赖请求, taskId={}, dependencyTaskId={}, userId={}", taskId, dependencyTaskId, userId);
@@ -550,13 +551,13 @@ public class TaskActionController {
     @Idempotent
     @PreAuthorize("hasAuthority('task:update') and isAuthenticated()")
     @Operation(summary = "批量更新任务", description = "批量更新任务的状态、优先级、指派人或标签")
-    public Result<Integer> batchUpdateTasks(@Valid @RequestBody BatchUpdateTasksRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Integer> batchUpdateTasks(@Valid @RequestBody final BatchUpdateTasksRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
-            for (Long tid : request.getTaskIds()) {
+            for (final Long tid : request.getTaskIds()) {
                 if (!permissionService.canAccessTask(userId, tid)) {
                     throw new AccessDeniedException("无权操作任务: " + tid);
                 }
@@ -565,7 +566,7 @@ public class TaskActionController {
 
         log.info("批量更新任务请求, taskIds={}, userId={}", request.getTaskIds(), userId);
 
-        int successCount = taskService.batchUpdateTasks(
+        final int successCount = taskService.batchUpdateTasks(
                 request.getTaskIds(),
                 request.getStatus() != null ? request.getStatus().getCode() : null,
                 request.getPriority() != null ? request.getPriority().getCode() : null,
@@ -588,13 +589,13 @@ public class TaskActionController {
     @Idempotent
     @PreAuthorize("hasAuthority('task:delete') and isAuthenticated()")
     @Operation(summary = "批量删除任务", description = "批量软删除任务")
-    public Result<Integer> batchDeleteTasks(@Valid @RequestBody BatchDeleteTasksRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Integer> batchDeleteTasks(@Valid @RequestBody final BatchDeleteTasksRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
-            for (Long tid : request.getTaskIds()) {
+            for (final Long tid : request.getTaskIds()) {
                 if (!permissionService.canAccessTask(userId, tid)) {
                     throw new AccessDeniedException("无权操作任务: " + tid);
                 }
@@ -603,7 +604,7 @@ public class TaskActionController {
 
         log.info("批量删除任务请求, taskIds={}, userId={}", request.getTaskIds(), userId);
 
-        int successCount = taskService.batchDeleteTasks(request.getTaskIds(), userId);
+        final int successCount = taskService.batchDeleteTasks(request.getTaskIds(), userId);
 
         log.info("批量删除任务完成, 总数={}, 成功={}", request.getTaskIds().size(), successCount);
         return Result.success(successCount);
@@ -619,13 +620,13 @@ public class TaskActionController {
     @Idempotent
     @PreAuthorize("hasAuthority('task:update') and isAuthenticated()")
     @Operation(summary = "批量分配任务", description = "批量为任务分配执行人")
-    public Result<Integer> batchAssignTasks(@Valid @RequestBody BatchAssignTasksRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Integer> batchAssignTasks(@Valid @RequestBody final BatchAssignTasksRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         // 逐任务权限校验（ADMIN 放行）
         if (!SecurityUtils.isAdmin()) {
-            for (Long tid : request.getTaskIds()) {
+            for (final Long tid : request.getTaskIds()) {
                 if (!permissionService.canAccessTask(userId, tid)) {
                     throw new AccessDeniedException("无权操作任务: " + tid);
                 }
@@ -635,7 +636,7 @@ public class TaskActionController {
         log.info("批量分配任务请求, taskIds={}, assigneeId={}, userId={}",
                 request.getTaskIds(), request.getAssigneeId(), userId);
 
-        int successCount = taskService.batchAssignTasks(
+        final int successCount = taskService.batchAssignTasks(
                 request.getTaskIds(),
                 request.getAssigneeId(),
                 userId
@@ -647,9 +648,9 @@ public class TaskActionController {
 
     // 辅助方法
 
-    private TaskResponse convertToTaskResponse(Task task) {
-        User assignee = task.getAssigneeId() != null ? userService.getById(task.getAssigneeId()) : null;
-        User reporter = task.getReporterId() != null ? userService.getById(task.getReporterId()) : null;
+    private TaskResponse convertToTaskResponse(final Task task) {
+        final User assignee = task.getAssigneeId() != null ? userService.getById(task.getAssigneeId()) : null;
+        final User reporter = task.getReporterId() != null ? userService.getById(task.getReporterId()) : null;
 
         return TaskResponse.builder()
                 .id(task.getId())
@@ -680,10 +681,10 @@ public class TaskActionController {
                 .build();
     }
 
-    private TaskDetailResponse convertToTaskDetailResponse(Task task) {
-        TaskResponse basicInfo = convertToTaskResponse(task);
+    private TaskDetailResponse convertToTaskDetailResponse(final Task task) {
+        final TaskResponse basicInfo = convertToTaskResponse(task);
 
-        TaskDetailResponse detailResponse = new TaskDetailResponse();
+        final TaskDetailResponse detailResponse = new TaskDetailResponse();
         // 复制基础信息
         detailResponse.setId(basicInfo.getId());
         detailResponse.setTitle(basicInfo.getTitle());
@@ -720,16 +721,16 @@ public class TaskActionController {
                 .collect(Collectors.toList()));
 
         // 获取最近的评论（最多5条）
-        PageResult<TaskComment> recentCommentsPage = taskService.listTaskComments(task.getId(), 1, 5);
+        final PageResult<TaskComment> recentCommentsPage = taskService.listTaskComments(task.getId(), 1, 5);
         detailResponse.setRecentComments(recentCommentsPage.getList().stream()
                 .map(this::convertToTaskCommentResponse)
                 .collect(Collectors.toList()));
 
         // 获取最近活动（最多10条）
-        PageResult<TaskActivity> recentActivitiesPage = taskService.listTaskActivities(task.getId(), 1, 10);
+        final PageResult<TaskActivity> recentActivitiesPage = taskService.listTaskActivities(task.getId(), 1, 10);
         detailResponse.setRecentActivities(recentActivitiesPage.getList().stream()
                 .map(activity -> {
-                    User activityUser = activity.getUserId() != null ? userService.getById(activity.getUserId()) : null;
+                    final User activityUser = activity.getUserId() != null ? userService.getById(activity.getUserId()) : null;
                     return TaskActivityResponse.builder()
                             .id(activity.getId())
                             .activityType(activity.getActivityType())
@@ -747,7 +748,7 @@ public class TaskActionController {
         detailResponse.setFullDescription(task.getDescription()); // 完整描述
 
         // 获取附件列表
-        List<TaskAttachment> attachments = taskService.listTaskAttachments(task.getId());
+        final List<TaskAttachment> attachments = taskService.listTaskAttachments(task.getId());
         detailResponse.setAttachments(attachments.stream()
                 .map(attachment -> TaskAttachmentResponse.builder()
                         .id(attachment.getId())
@@ -762,7 +763,7 @@ public class TaskActionController {
                 .collect(Collectors.toList()));
 
         // 获取检查项列表
-        List<TaskCheckItem> checkItems = taskService.listTaskCheckItems(task.getId());
+        final List<TaskCheckItem> checkItems = taskService.listTaskCheckItems(task.getId());
         detailResponse.setCheckItems(checkItems.stream()
                 .map(checkItem -> TaskCheckItemResponse.builder()
                         .id(checkItem.getId())
@@ -778,18 +779,18 @@ public class TaskActionController {
         return detailResponse;
     }
 
-    private TaskCommentResponse convertToTaskCommentResponse(TaskComment comment) {
-        User author = comment.getAuthorId() != null ? userService.getById(comment.getAuthorId()) : null;
+    private TaskCommentResponse convertToTaskCommentResponse(final TaskComment comment) {
+        final User author = comment.getAuthorId() != null ? userService.getById(comment.getAuthorId()) : null;
 
         // 计算回复数量
-        int replyCount = taskService.countCommentReplies(comment.getId());
+        final int replyCount = taskService.countCommentReplies(comment.getId());
 
         // 获取父评论信息（如果存在）
         TaskCommentResponse parentCommentResponse = null;
         if (comment.getParentCommentId() != null) {
-            TaskComment parentComment = taskService.getTaskCommentById(comment.getParentCommentId());
+            final TaskComment parentComment = taskService.getTaskCommentById(comment.getParentCommentId());
             if (parentComment != null) {
-                User parentAuthor = parentComment.getAuthorId() != null ?
+                final User parentAuthor = parentComment.getAuthorId() != null ?
                         userService.getById(parentComment.getAuthorId()) : null;
                 parentCommentResponse = TaskCommentResponse.builder()
                         .id(parentComment.getId())
@@ -818,26 +819,4 @@ public class TaskActionController {
                 .build();
     }
 
-    private String valueAsString(Map<String, Object> payload, String key, String fallback) {
-        if (payload == null || payload.get(key) == null) {
-            return fallback;
-        }
-        String value = String.valueOf(payload.get(key));
-        return value.isBlank() ? fallback : value;
-    }
-
-    private Long valueAsLong(Map<String, Object> payload, String key, Long fallback) {
-        if (payload == null || payload.get(key) == null) {
-            return fallback;
-        }
-        Object value = payload.get(key);
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ex) {
-            return fallback;
-        }
-    }
 }

@@ -44,9 +44,9 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
      */
     @Override
     public void commence(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            AuthenticationException authException) throws IOException {
+            final HttpServletRequest request,
+            final HttpServletResponse response,
+            final AuthenticationException authException) throws IOException {
 
         log.warn("Unauthenticated request rejected: message={}, ip={}",
                 authException.getMessage(),
@@ -54,7 +54,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
         // S6: 对齐 RFC 9457 —— 用 ProblemDetailFactory 生成标准 ProblemDetail，
         // Content-Type 为 application/problem+json（不再使用旧式 timestamp/status/error/message Map）
-        ProblemDetail problem = ProblemDetailFactory.of(ResultCode.UNAUTHORIZED,
+        final ProblemDetail problem = ProblemDetailFactory.of(ResultCode.UNAUTHORIZED,
                 "Authentication failed: " + authException.getMessage());
 
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -70,16 +70,16 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
      * @param request HTTP request
      * @return Client IP address
      */
-    private String getClientIpAddress(HttpServletRequest request) {
-        String[] headers = {
+    private String getClientIpAddress(final HttpServletRequest request) {
+        final String[] headers = {
                 "X-Forwarded-For",
                 "X-Real-IP",
                 "Proxy-Client-IP",
                 "WL-Proxy-Client-IP"
         };
 
-        for (String header : headers) {
-            String ip = request.getHeader(header);
+        for (final String header : headers) {
+            final String ip = request.getHeader(header);
             if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
                 return ip.split(",")[0].trim();
             }

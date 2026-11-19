@@ -28,11 +28,11 @@ public enum TestCaseStatus {
     private final String description;
 
     @JsonCreator
-    public static TestCaseStatus fromApiValue(String apiValue) {
+    public static TestCaseStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (TestCaseStatus status : values()) {
+        for (final TestCaseStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -40,11 +40,11 @@ public enum TestCaseStatus {
         return null;
     }
 
-    public static TestCaseStatus getByCode(Integer code) {
+    public static TestCaseStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (TestCaseStatus status : values()) {
+        for (final TestCaseStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }

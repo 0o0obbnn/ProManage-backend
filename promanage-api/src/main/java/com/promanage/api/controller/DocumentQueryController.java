@@ -66,12 +66,12 @@ public class DocumentQueryController {
     @GetMapping("/documents/{documentId}")
     @Operation(summary = "获取文档详情", description = "根据文档ID获取文档详细信息")
     @PreAuthorize("hasAuthority('document:view')")
-    public Result<DocumentDetailResponse> getDocument(@PathVariable Long documentId) {
+    public Result<DocumentDetailResponse> getDocument(@PathVariable final Long documentId) {
         log.info("获取文档详情请求, documentId={}", documentId);
 
-        Long currentUserId = currentUserId();
-        Document document = documentService.getById(documentId, currentUserId, true);
-        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(document);
+        final Long currentUserId = currentUserId();
+        final Document document = documentService.getById(documentId, currentUserId, true);
+        final DocumentDetailResponse response = DocumentDetailResponse.fromEntity(document);
         populateDetailResponse(response, document, currentUserId);
 
         log.info("获取文档详情成功, documentId={}", documentId);
@@ -81,19 +81,19 @@ public class DocumentQueryController {
     @GetMapping("/documents/stats")
     @Operation(summary = "获取文档统计信息", description = "获取系统或指定项目的文档统计数据")
     @PreAuthorize("hasAuthority('document:view')")
-    public Result<Map<String, Object>> getDocumentStats(@RequestParam(name = "projectId", required = false) Long projectId) {
+    public Result<Map<String, Object>> getDocumentStats(@RequestParam(name = "projectId", required = false) final Long projectId) {
         log.info("获取文档统计信息请求, projectId={}", projectId);
-        Map<String, Object> stats = analyticsService.getDocumentStats(projectId);
+        final Map<String, Object> stats = analyticsService.getDocumentStats(projectId);
         return Result.success(stats);
     }
 
     @GetMapping("/documents/tags")
     @Operation(summary = "获取文档标签列表", description = "获取系统或指定项目的文档标签名称列表")
     @PreAuthorize("hasAuthority('document:view')")
-    public Result<List<String>> getDocumentTags(@RequestParam(name = "projectId", required = false) Long projectId) {
+    public Result<List<String>> getDocumentTags(@RequestParam(name = "projectId", required = false) final Long projectId) {
         log.info("获取文档标签列表请求, projectId={}", projectId);
-        List<com.promanage.service.entity.Tag> tags = tagService.getTagsByProjectId(projectId);
-        List<String> tagNames = tags.stream()
+        final List<com.promanage.service.entity.Tag> tags = tagService.getTagsByProjectId(projectId);
+        final List<String> tagNames = tags.stream()
                 .map(com.promanage.service.entity.Tag::getName)
                 .distinct()
                 .collect(Collectors.toList());
@@ -103,17 +103,17 @@ public class DocumentQueryController {
     @GetMapping("/documents/{documentId}/download-info")
     @Operation(summary = "获取文档下载信息", description = "返回文档下载地址和元数据")
     @PreAuthorize("hasAuthority('document:view') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<DocumentDownloadInfoResponse> getDownloadInfo(@PathVariable Long documentId) {
-        Long currentUserId = currentUserId();
-        DocumentDownloadInfo info = documentService.getDownloadInfo(documentId, currentUserId);
+    public Result<DocumentDownloadInfoResponse> getDownloadInfo(@PathVariable final Long documentId) {
+        final Long currentUserId = currentUserId();
+        final DocumentDownloadInfo info = documentService.getDownloadInfo(documentId, currentUserId);
         return Result.success(DocumentDownloadInfoResponse.from(info));
     }
 
     @GetMapping("/documents/{documentId}/download")
     @Operation(summary = "下载文档", description = "下载或跳转到文档文件地址")
     @PreAuthorize("hasAuthority('document:view') and @permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public void downloadDocument(@PathVariable Long documentId, jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
-        Long currentUserId = currentUserId();
+    public void downloadDocument(@PathVariable final Long documentId, final jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        final Long currentUserId = currentUserId();
         documentService.downloadDocument(documentId, currentUserId, response);
     }
 
@@ -121,10 +121,10 @@ public class DocumentQueryController {
     @Operation(summary = "获取文档文件夹列表", description = "获取文档的文件夹列表")
     @PreAuthorize("hasAuthority('document:view')")
     public Result<PageResult<DocumentFolderResponse>> getDocumentFolders(
-            @RequestParam(required = false) Long projectId,
-            @RequestParam(required = false) Long parentId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
+            @RequestParam(required = false) final Long projectId,
+            @RequestParam(required = false) final Long parentId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size) {
 
         log.info("获取文档文件夹列表请求, projectId={}, parentId={}, page={}, size={}",
                 projectId, parentId, page, size);
@@ -135,8 +135,8 @@ public class DocumentQueryController {
 
         PageResult<DocumentFolderResponse> response;
         try {
-            PageResult<DocumentFolder> folders = documentFolderService.listFolders(page, size, projectId, parentId);
-            List<DocumentFolderResponse> responseList = folders.getList().stream()
+            final PageResult<DocumentFolder> folders = documentFolderService.listFolders(page, size, projectId, parentId);
+            final List<DocumentFolderResponse> responseList = folders.getList().stream()
                     .map(DocumentFolderResponse::fromEntity)
                     .collect(Collectors.toList());
 
@@ -159,7 +159,7 @@ public class DocumentQueryController {
     @Operation(summary = "获取文档文件夹树", description = "获取文档的文件夹组织结构树")
     @PreAuthorize("hasAuthority('document:view')")
     public Result<List<IDocumentFolderService.DocumentFolderTreeNode>> getDocumentFolderTree(
-            @RequestParam(required = false) Long projectId) {
+            @RequestParam(required = false) final Long projectId) {
 
         log.info("获取文档文件夹树请求, projectId={}", projectId);
 
@@ -167,7 +167,7 @@ public class DocumentQueryController {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权查看此项目的文件夹树");
         }
 
-        List<IDocumentFolderService.DocumentFolderTreeNode> folders = documentFolderService.getFolderTree(projectId);
+        final List<IDocumentFolderService.DocumentFolderTreeNode> folders = documentFolderService.getFolderTree(projectId);
 
         log.info("获取文档文件夹树成功, count={}", folders.size());
         return Result.success(folders);
@@ -176,30 +176,30 @@ public class DocumentQueryController {
     @GetMapping("/documents")
     @Operation(summary = "获取所有文档列表", description = "获取当前用户可访问的所有文档列表，支持过滤和搜索")
     @PreAuthorize("hasAuthority('document:view')")
-    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listAllDocuments(@RequestParam(defaultValue = "1") Integer page,
-                                                                                           @RequestParam(defaultValue = "20") Integer size,
-                                                                                           @RequestParam(required = false) Long projectId,
-                                                                                           @RequestParam(required = false) String status,
-                                                                                           @RequestParam(required = false) String keyword) {
+    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listAllDocuments(@RequestParam(defaultValue = "1") final Integer page,
+                                                                                           @RequestParam(defaultValue = "20") final Integer size,
+                                                                                           @RequestParam(required = false) final Long projectId,
+                                                                                           @RequestParam(required = false) final String status,
+                                                                                           @RequestParam(required = false) final String keyword) {
 
         log.info("获取所有文档列表请求, page={}, size={}, projectId={}, status={}, keyword={}",
                 page, size, projectId, status, keyword);
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
 
         if (projectId != null && !SecurityUtils.isAdmin() && !permissionService.isProjectMember(currentUserId, projectId)) {
              throw new BusinessException(ResultCode.FORBIDDEN, "无权查看此项目的文档");
         }
 
         try {
-            PageResult<Document> documents = documentService.listAllDocuments(page, size, projectId, status, keyword);
-            List<DocumentResponse> responseList = documents.getList().stream()
+            final PageResult<Document> documents = documentService.listAllDocuments(page, size, projectId, status, keyword);
+            final List<DocumentResponse> responseList = documents.getList().stream()
                     .map(DocumentResponse::fromEntity)
                     .collect(Collectors.toList());
 
             populateDocumentResponses(responseList, currentUserId);
 
-            PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
+            final PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
                     .data(responseList)
                     .total(documents.getTotal())
                     .page(documents.getPage())
@@ -213,7 +213,7 @@ public class DocumentQueryController {
             return ResponseEntity.ok(Result.success(response));
         } catch (Exception ex) {
             log.warn("获取所有文档列表降级返回空数据, err={}", ex.getMessage());
-            PaginatedDataResponse<DocumentResponse> empty = PaginatedDataResponse.<DocumentResponse>builder()
+            final PaginatedDataResponse<DocumentResponse> empty = PaginatedDataResponse.<DocumentResponse>builder()
                     .data(List.of())
                     .total(0L)
                     .page(page)
@@ -229,23 +229,23 @@ public class DocumentQueryController {
     @GetMapping("/projects/{projectId}/documents")
     @Operation(summary = "获取项目文档列表", description = "获取指定项目下的文档列表")
     @PreAuthorize("hasAuthority('document:view') and (@permissionService.isProjectMember(authentication.principal.id, #projectId) or hasRole('SUPER_ADMIN'))")
-    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listDocumentsByProject(@PathVariable Long projectId,
-                                                                                                 @RequestParam(defaultValue = "1") Integer page,
-                                                                                                 @RequestParam(defaultValue = "20") Integer size,
-                                                                                                 @RequestParam(name = "status", required = false) String status,
-                                                                                                 @RequestParam(name = "search", required = false) String search,
-                                                                                                 @RequestParam(name = "keyword", required = false) String keyword,
-                                                                                                 @RequestParam(name = "author_id", required = false) Long authorId,
-                                                                                                 @RequestParam(name = "creatorId", required = false) Long legacyCreatorId,
-                                                                                                 @RequestParam(name = "category_id", required = false) Long categoryId,
-                                                                                                 @RequestParam(name = "tags", required = false) String tags) {
-        Long creatorId = legacyCreatorId != null ? legacyCreatorId : authorId;
-        String resolvedKeyword = search != null ? search : keyword;
+    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> listDocumentsByProject(@PathVariable final Long projectId,
+                                                                                                 @RequestParam(defaultValue = "1") final Integer page,
+                                                                                                 @RequestParam(defaultValue = "20") final Integer size,
+                                                                                                 @RequestParam(name = "status", required = false) final String status,
+                                                                                                 @RequestParam(name = "search", required = false) final String search,
+                                                                                                 @RequestParam(name = "keyword", required = false) final String keyword,
+                                                                                                 @RequestParam(name = "author_id", required = false) final Long authorId,
+                                                                                                 @RequestParam(name = "creatorId", required = false) final Long legacyCreatorId,
+                                                                                                 @RequestParam(name = "category_id", required = false) final Long categoryId,
+                                                                                                 @RequestParam(name = "tags", required = false) final String tags) {
+        final Long creatorId = legacyCreatorId != null ? legacyCreatorId : authorId;
+        final String resolvedKeyword = search != null ? search : keyword;
         log.info("获取项目文档列表请求, projectId={}, page={}, size={}, status={}, keyword={}, creatorId={}, categoryId={}, tags={}",
                 projectId, page, size, status, resolvedKeyword, creatorId, categoryId, tags);
 
-        Long currentUserId = currentUserId();
-        DocumentSearchRequest request = new DocumentSearchRequest();
+        final Long currentUserId = currentUserId();
+        final DocumentSearchRequest request = new DocumentSearchRequest();
         request.setPage(page);
         request.setPageSize(size);
         request.setProjectId(projectId);
@@ -255,14 +255,14 @@ public class DocumentQueryController {
         request.setCategoryId(categoryId);
         request.setTags(tags);
 
-        PageResult<Document> documents = documentService.searchDocuments(request, currentUserId);
-        List<DocumentResponse> responseList = documents.getList().stream()
+        final PageResult<Document> documents = documentService.searchDocuments(request, currentUserId);
+        final List<DocumentResponse> responseList = documents.getList().stream()
                 .map(DocumentResponse::fromEntity)
                 .collect(Collectors.toList());
 
         populateDocumentResponses(responseList, currentUserId);
 
-        PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
+        final PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
                 .data(responseList)
                 .total(documents.getTotal())
                 .page(documents.getPage())
@@ -279,33 +279,33 @@ public class DocumentQueryController {
     @GetMapping("/documents/search")
     @Operation(summary = "高级搜索文档", description = "支持多种过滤条件的文档搜索")
     @PreAuthorize("hasAuthority('document:view')")
-    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> searchDocuments(@RequestParam(defaultValue = "1") Integer page,
-                                                                                          @RequestParam(defaultValue = "20") Integer size,
-                                                                                          @RequestParam(required = false) Long projectId,
-                                                                                          @RequestParam(name = "status", required = false) String status,
-                                                                                          @RequestParam(name = "search", required = false) String search,
-                                                                                          @RequestParam(name = "keyword", required = false) String keyword,
-                                                                                          @RequestParam(required = false) Long folderId,
-                                                                                          @RequestParam(name = "creatorId", required = false) Long legacyCreatorId,
-                                                                                          @RequestParam(name = "author_id", required = false) Long authorId,
-                                                                                          @RequestParam(required = false) String type,
-                                                                                          @RequestParam(name = "category_id", required = false) Long categoryId,
-                                                                                          @RequestParam(name = "tags", required = false) String tags,
-                                                                                          @RequestParam(required = false) LocalDateTime startTime,
-                                                                                          @RequestParam(required = false) LocalDateTime endTime) {
+    public ResponseEntity<Result<PaginatedDataResponse<DocumentResponse>>> searchDocuments(@RequestParam(defaultValue = "1") final Integer page,
+                                                                                          @RequestParam(defaultValue = "20") final Integer size,
+                                                                                          @RequestParam(required = false) final Long projectId,
+                                                                                          @RequestParam(name = "status", required = false) final String status,
+                                                                                          @RequestParam(name = "search", required = false) final String search,
+                                                                                          @RequestParam(name = "keyword", required = false) final String keyword,
+                                                                                          @RequestParam(required = false) final Long folderId,
+                                                                                          @RequestParam(name = "creatorId", required = false) final Long legacyCreatorId,
+                                                                                          @RequestParam(name = "author_id", required = false) final Long authorId,
+                                                                                          @RequestParam(required = false) final String type,
+                                                                                          @RequestParam(name = "category_id", required = false) final Long categoryId,
+                                                                                          @RequestParam(name = "tags", required = false) final String tags,
+                                                                                          @RequestParam(required = false) final LocalDateTime startTime,
+                                                                                          @RequestParam(required = false) final LocalDateTime endTime) {
 
-        Long creatorId = legacyCreatorId != null ? legacyCreatorId : authorId;
-        String resolvedKeyword = search != null ? search : keyword;
+        final Long creatorId = legacyCreatorId != null ? legacyCreatorId : authorId;
+        final String resolvedKeyword = search != null ? search : keyword;
         log.info("高级搜索文档请求, page={}, size={}, projectId={}, status={}, keyword={}, folderId={}, creatorId={}, type={}, categoryId={}, tags={}, startTime={}, endTime={}",
                 page, size, projectId, status, resolvedKeyword, folderId, creatorId, type, categoryId, tags, startTime, endTime);
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
 
         if (projectId != null && !SecurityUtils.isAdmin() && !permissionService.isProjectMember(currentUserId, projectId)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "无权搜索此项目的文档");
         }
 
-        DocumentSearchRequest request = new DocumentSearchRequest();
+        final DocumentSearchRequest request = new DocumentSearchRequest();
         request.setPage(page);
         request.setPageSize(size);
         request.setProjectId(projectId);
@@ -319,14 +319,14 @@ public class DocumentQueryController {
         request.setStartTime(startTime);
         request.setEndTime(endTime);
 
-        PageResult<Document> documents = documentService.searchDocuments(request, currentUserId);
-        List<DocumentResponse> responseList = documents.getList().stream()
+        final PageResult<Document> documents = documentService.searchDocuments(request, currentUserId);
+        final List<DocumentResponse> responseList = documents.getList().stream()
                 .map(DocumentResponse::fromEntity)
                 .collect(Collectors.toList());
 
         populateDocumentResponses(responseList, currentUserId);
 
-        PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
+        final PaginatedDataResponse<DocumentResponse> response = PaginatedDataResponse.<DocumentResponse>builder()
                 .data(responseList)
                 .total(documents.getTotal())
                 .page(documents.getPage())
@@ -345,31 +345,16 @@ public class DocumentQueryController {
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
     }
 
-    private Long readLong(Map<String, Object> payload, String key) {
-        if (payload == null || payload.get(key) == null) {
-            return null;
-        }
-        Object value = payload.get(key);
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    private void populateDocumentResponses(List<DocumentResponse> responses, Long currentUserId) {
+    private void populateDocumentResponses(final List<DocumentResponse> responses, final Long currentUserId) {
         if (responses == null || responses.isEmpty()) {
             return;
         }
 
-        Set<Long> userIds = new HashSet<>();
-        Set<Long> projectIds = new HashSet<>();
-        Set<Long> folderIds = new HashSet<>();
+        final Set<Long> userIds = new HashSet<>();
+        final Set<Long> projectIds = new HashSet<>();
+        final Set<Long> folderIds = new HashSet<>();
 
-        for (DocumentResponse response : responses) {
+        for (final DocumentResponse response : responses) {
             if (response.getCreatorId() != null) {
                 userIds.add(response.getCreatorId());
             }
@@ -387,62 +372,56 @@ public class DocumentQueryController {
             }
         }
 
-        Map<Long, User> userMap = userIds.isEmpty()
+        final Map<Long, User> userMap = userIds.isEmpty()
                 ? Collections.emptyMap()
                 : userService.getByIds(new ArrayList<>(userIds));
 
-        Map<Long, String> projectNameMap = projectIds.isEmpty()
+        final Map<Long, String> projectNameMap = projectIds.isEmpty()
                 ? Collections.emptyMap()
                 : documentService.getProjectNames(new ArrayList<>(projectIds), currentUserId);
 
-        Map<Long, String> folderNameMap = folderIds.isEmpty()
+        final Map<Long, String> folderNameMap = folderIds.isEmpty()
                 ? Collections.emptyMap()
                 : documentFolderService.getFolderNamesByIds(new ArrayList<>(folderIds));
 
-        for (DocumentResponse response : responses) {
-            if (response.getCreatorId() != null) {
-                User creator = userMap.get(response.getCreatorId());
-                if (creator != null) {
-                    String creatorDisplayName = creator.getRealName();
-                    if (creatorDisplayName == null || creatorDisplayName.isBlank()) {
-                        creatorDisplayName = creator.getUsername();
-                    }
-                    response.setCreatorName(creatorDisplayName);
-                    response.setCreatorAvatar(creator.getAvatar());
-                    response.setAuthor(DocumentUserSummary.builder()
-                            .id(creator.getId())
-                            .username(creator.getUsername())
-                            .displayName(creatorDisplayName)
-                            .avatar(creator.getAvatar())
-                            .build());
+        for (final DocumentResponse response : responses) {
+            if (response.getCreatorId() != null
+                    && userMap.get(response.getCreatorId()) instanceof User creator) {
+                String creatorDisplayName = creator.getRealName();
+                if (creatorDisplayName == null || creatorDisplayName.isBlank()) {
+                    creatorDisplayName = creator.getUsername();
                 }
+                response.setCreatorName(creatorDisplayName);
+                response.setCreatorAvatar(creator.getAvatar());
+                response.setAuthor(DocumentUserSummary.builder()
+                        .id(creator.getId())
+                        .username(creator.getUsername())
+                        .displayName(creatorDisplayName)
+                        .avatar(creator.getAvatar())
+                        .build());
             }
 
-            if (response.getReviewerId() != null) {
-                User reviewer = userMap.get(response.getReviewerId());
-                if (reviewer != null) {
-                    String reviewerDisplayName = reviewer.getRealName();
-                    if (reviewerDisplayName == null || reviewerDisplayName.isBlank()) {
-                        reviewerDisplayName = reviewer.getUsername();
-                    }
-                    response.setReviewer(DocumentUserSummary.builder()
-                            .id(reviewer.getId())
-                            .username(reviewer.getUsername())
-                            .displayName(reviewerDisplayName)
-                            .avatar(reviewer.getAvatar())
-                            .build());
+            if (response.getReviewerId() != null
+                    && userMap.get(response.getReviewerId()) instanceof User reviewer) {
+                String reviewerDisplayName = reviewer.getRealName();
+                if (reviewerDisplayName == null || reviewerDisplayName.isBlank()) {
+                    reviewerDisplayName = reviewer.getUsername();
                 }
+                response.setReviewer(DocumentUserSummary.builder()
+                        .id(reviewer.getId())
+                        .username(reviewer.getUsername())
+                        .displayName(reviewerDisplayName)
+                        .avatar(reviewer.getAvatar())
+                        .build());
             }
 
-            if (response.getUpdaterId() != null) {
-                User updater = userMap.get(response.getUpdaterId());
-                if (updater != null) {
-                    String updaterDisplayName = updater.getRealName();
-                    if (updaterDisplayName == null || updaterDisplayName.isBlank()) {
-                        updaterDisplayName = updater.getUsername();
-                    }
-                    response.setUpdaterName(updaterDisplayName);
+            if (response.getUpdaterId() != null
+                    && userMap.get(response.getUpdaterId()) instanceof User updater) {
+                String updaterDisplayName = updater.getRealName();
+                if (updaterDisplayName == null || updaterDisplayName.isBlank()) {
+                    updaterDisplayName = updater.getUsername();
                 }
+                response.setUpdaterName(updaterDisplayName);
             }
 
             if (response.getProjectId() != null) {
@@ -455,7 +434,7 @@ public class DocumentQueryController {
         }
     }
 
-    private void populateDetailResponse(DocumentDetailResponse response, Document document, Long currentUserId) {
+    private void populateDetailResponse(final DocumentDetailResponse response, final Document document, final Long currentUserId) {
         if (response == null || document == null) {
             return;
         }
@@ -463,20 +442,20 @@ public class DocumentQueryController {
         populateDocumentResponses(Collections.singletonList(response), currentUserId);
 
         try {
-            List<DocumentVersion> versions = documentVersionService.listVersions(document.getId(), currentUserId);
+            final List<DocumentVersion> versions = documentVersionService.listVersions(document.getId(), currentUserId);
             if (versions != null && !versions.isEmpty()) {
-                Set<Long> versionCreatorIds = versions.stream()
+                final Set<Long> versionCreatorIds = versions.stream()
                         .map(DocumentVersion::getCreatorId)
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
 
-                Map<Long, User> versionCreators = versionCreatorIds.isEmpty()
+                final Map<Long, User> versionCreators = versionCreatorIds.isEmpty()
                         ? Collections.emptyMap()
                         : userService.getByIds(new ArrayList<>(versionCreatorIds));
 
-                List<DocumentVersionResponse> versionResponses = versions.stream()
+                final List<DocumentVersionResponse> versionResponses = versions.stream()
                         .map(version -> {
-                            User creator = versionCreators.get(version.getCreatorId());
+                            final User creator = versionCreators.get(version.getCreatorId());
                             DocumentUserSummary author = null;
                             if (creator != null) {
                                 String displayName = creator.getRealName();
@@ -522,12 +501,12 @@ public class DocumentQueryController {
         }
 
         try {
-            int weeklyViews = documentService.getWeeklyViewCount(document.getId(), currentUserId);
-            int favoriteCount = documentService.getFavoriteCount(document.getId(), currentUserId);
-            int commentCount = documentCommentService.countByDocumentId(document.getId());
-            int totalViews = document.getViewCount() != null ? document.getViewCount() : 0;
+            final int weeklyViews = documentService.getWeeklyViewCount(document.getId(), currentUserId);
+            final int favoriteCount = documentService.getFavoriteCount(document.getId(), currentUserId);
+            final int commentCount = documentCommentService.countByDocumentId(document.getId());
+            final int totalViews = document.getViewCount() != null ? document.getViewCount() : 0;
 
-            DocumentStatistics statistics = DocumentStatistics.builder()
+            final DocumentStatistics statistics = DocumentStatistics.builder()
                     .totalVersions(response.getVersionsCount())
                     .totalViews(totalViews)
                     .weekViews(weeklyViews)
@@ -543,7 +522,7 @@ public class DocumentQueryController {
         }
 
         try {
-            List<String> tagNames = tagService.getTagsByDocumentId(document.getId()).stream()
+            final List<String> tagNames = tagService.getTagsByDocumentId(document.getId()).stream()
                     .map(com.promanage.service.entity.Tag::getName)
                     .filter(Objects::nonNull)
                     .map(String::trim)

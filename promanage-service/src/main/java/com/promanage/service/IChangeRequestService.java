@@ -279,21 +279,21 @@ public interface IChangeRequestService {
 
         // Getters and setters
         public int getTotalCount() { return totalCount; }
-        public void setTotalCount(int totalCount) { this.totalCount = totalCount; }
+        public void setTotalCount(final int totalCount) { this.totalCount = totalCount; }
         public int getDraftCount() { return draftCount; }
-        public void setDraftCount(int draftCount) { this.draftCount = draftCount; }
+        public void setDraftCount(final int draftCount) { this.draftCount = draftCount; }
         public int getSubmittedCount() { return submittedCount; }
-        public void setSubmittedCount(int submittedCount) { this.submittedCount = submittedCount; }
+        public void setSubmittedCount(final int submittedCount) { this.submittedCount = submittedCount; }
         public int getUnderReviewCount() { return underReviewCount; }
-        public void setUnderReviewCount(int underReviewCount) { this.underReviewCount = underReviewCount; }
+        public void setUnderReviewCount(final int underReviewCount) { this.underReviewCount = underReviewCount; }
         public int getApprovedCount() { return approvedCount; }
-        public void setApprovedCount(int approvedCount) { this.approvedCount = approvedCount; }
+        public void setApprovedCount(final int approvedCount) { this.approvedCount = approvedCount; }
         public int getRejectedCount() { return rejectedCount; }
-        public void setRejectedCount(int rejectedCount) { this.rejectedCount = rejectedCount; }
+        public void setRejectedCount(final int rejectedCount) { this.rejectedCount = rejectedCount; }
         public int getImplementedCount() { return implementedCount; }
-        public void setImplementedCount(int implementedCount) { this.implementedCount = implementedCount; }
+        public void setImplementedCount(final int implementedCount) { this.implementedCount = implementedCount; }
         public int getClosedCount() { return closedCount; }
-        public void setClosedCount(int closedCount) { this.closedCount = closedCount; }
+        public void setClosedCount(final int closedCount) { this.closedCount = closedCount; }
     }
 
 }

@@ -38,7 +38,7 @@ public class UserEventServiceImpl implements IUserEventService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public long ingestBatch(UserEventBatchRequest request, Long userId) {
+    public long ingestBatch(final UserEventBatchRequest request, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
@@ -49,15 +49,15 @@ public class UserEventServiceImpl implements IUserEventService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "events数量不能超过1000");
         }
 
-        User currentUser = userService.getById(userId);
+        final User currentUser = userService.getById(userId);
         if (currentUser == null || currentUser.getOrganizationId() == null) {
             throw new BusinessException(ResultCode.OPERATION_FAILED, "无法识别当前用户组织");
         }
 
-        String source = normalizeSource(request.getSource());
+        final String source = normalizeSource(request.getSource());
         long accepted = 0;
-        for (UserEventPayloadRequest payload : request.getEvents()) {
-            UserEvent event = new UserEvent();
+        for (final UserEventPayloadRequest payload : request.getEvents()) {
+            final UserEvent event = new UserEvent();
             event.setOrganizationId(currentUser.getOrganizationId());
             event.setTeamId(payload.getTeamId());
             event.setUserId(userId);
@@ -72,23 +72,23 @@ public class UserEventServiceImpl implements IUserEventService {
         return accepted;
     }
 
-    private String normalizeSource(String source) {
+    private String normalizeSource(final String source) {
         if (StringUtils.isBlank(source)) {
             return "api";
         }
-        String normalized = source.trim().toLowerCase(Locale.ROOT);
+        final String normalized = source.trim().toLowerCase(Locale.ROOT);
         if (!ALLOWED_SOURCES.contains(normalized)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "source仅支持 api/web/mobile");
         }
         return normalized;
     }
 
-    private String toJson(Map<String, Object> properties) {
-        Map<String, Object> safeProperties = properties == null ? Collections.emptyMap() : properties;
+    private String toJson(final Map<String, Object> properties) {
+        final Map<String, Object> safeProperties = properties == null ? Collections.emptyMap() : properties;
         try {
             return objectMapper.writeValueAsString(safeProperties);
         } catch (JsonProcessingException e) {
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "事件属性序列化失败");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "事件属性序列化失败", e);
         }
     }
 }

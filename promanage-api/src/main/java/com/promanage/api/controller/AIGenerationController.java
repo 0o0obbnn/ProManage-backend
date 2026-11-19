@@ -43,9 +43,9 @@ public class AIGenerationController {
     @Operation(summary = "Trigger AI Generation")
     public Result<AIGenerationResponse> triggerGeneration(
             @PathVariable Long projectId,
-            @Valid @RequestBody AIGenerationRequest request) {
+            @Valid @RequestBody final AIGenerationRequest request) {
         // We can pass projectId if the request DTO doesn't have it, or just use organizationId.
-        Long orgId = getCurrentOrganizationId();
+        final Long orgId = getCurrentOrganizationId();
         return Result.success(aiAgentService.triggerGeneration(request, orgId));
     }
 
@@ -54,8 +54,8 @@ public class AIGenerationController {
     @Operation(summary = "Get Task Status")
     public Result<AIGenerationTaskResponse> getTaskStatus(
             @PathVariable Long projectId,
-            @PathVariable String jobId) {
-        Long orgId = getCurrentOrganizationId();
+            @PathVariable final String jobId) {
+        final Long orgId = getCurrentOrganizationId();
         return Result.success(aiAgentService.getTaskStatus(jobId, orgId));
     }
 
@@ -64,8 +64,8 @@ public class AIGenerationController {
     @Operation(summary = "Cancel Task")
     public Result<Void> cancelTask(
             @PathVariable Long projectId,
-            @PathVariable String jobId) {
-        Long orgId = getCurrentOrganizationId();
+            @PathVariable final String jobId) {
+        final Long orgId = getCurrentOrganizationId();
         aiAgentService.cancelTask(jobId, orgId);
         return Result.success();
     }
@@ -74,10 +74,10 @@ public class AIGenerationController {
     @PreAuthorize("hasAuthority('ai:review')")
     @Operation(summary = "Get Review Queue")
     public Result<PageResult<ReviewQueueResponse>> getReviewQueue(
-            @PathVariable Long projectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
-        Long orgId = getCurrentOrganizationId();
+            @PathVariable final Long projectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size) {
+        final Long orgId = getCurrentOrganizationId();
         return Result.success(aiAgentService.getReviewQueue(projectId, page, size, orgId));
     }
 
@@ -86,9 +86,9 @@ public class AIGenerationController {
     @Operation(summary = "Submit Review Decision")
     public Result<ReviewDecisionResponse> submitReviewDecision(
             @PathVariable Long projectId,
-            @PathVariable String threadId,
-            @Valid @RequestBody ReviewDecisionRequest request) {
-        Long orgId = getCurrentOrganizationId();
+            @PathVariable final String threadId,
+            @Valid @RequestBody final ReviewDecisionRequest request) {
+        final Long orgId = getCurrentOrganizationId();
         return Result.success(aiAgentService.submitReviewDecision(threadId, request, orgId));
     }
 }

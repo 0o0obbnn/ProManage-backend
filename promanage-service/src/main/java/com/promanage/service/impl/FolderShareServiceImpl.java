@@ -30,13 +30,13 @@ public class FolderShareServiceImpl implements IFolderShareService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public FolderShare createShare(Long folderId, Long sharedBy, Long sharedWithUserId,
-                                   String permissionLevel, String expiresAt) {
+    public FolderShare createShare(final Long folderId, final Long sharedBy, final Long sharedWithUserId,
+                                   final String permissionLevel, final String expiresAt) {
         log.info("创建文件夹分享, folderId={}, sharedBy={}, sharedWithUserId={}", folderId, sharedBy, sharedWithUserId);
 
         validatePermissionLevel(permissionLevel);
 
-        FolderShare share = new FolderShare();
+        final FolderShare share = new FolderShare();
         share.setFolderId(folderId);
         share.setSharedBy(sharedBy);
         share.setSharedWithUserId(sharedWithUserId);
@@ -50,13 +50,13 @@ public class FolderShareServiceImpl implements IFolderShareService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public FolderShare createExternalShare(Long folderId, Long sharedBy,
-                                           String permissionLevel, String expiresAt) {
+    public FolderShare createExternalShare(final Long folderId, final Long sharedBy,
+                                           final String permissionLevel, final String expiresAt) {
         log.info("创建外部分享链接, folderId={}, sharedBy={}", folderId, sharedBy);
 
         validatePermissionLevel(permissionLevel);
 
-        FolderShare share = new FolderShare();
+        final FolderShare share = new FolderShare();
         share.setFolderId(folderId);
         share.setSharedBy(sharedBy);
         share.setShareToken(UUID.randomUUID().toString().replace("-", ""));
@@ -69,20 +69,20 @@ public class FolderShareServiceImpl implements IFolderShareService {
     }
 
     @Override
-    public List<FolderShare> getSharesByFolder(Long folderId) {
+    public List<FolderShare> getSharesByFolder(final Long folderId) {
         return folderShareMapper.findByFolderId(folderId);
     }
 
     @Override
-    public List<FolderShare> getSharesByUser(Long userId) {
+    public List<FolderShare> getSharesByUser(final Long userId) {
         return folderShareMapper.findBySharedWithUserId(userId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void revokeShare(Long folderId, Long shareId) {
+    public void revokeShare(final Long folderId, final Long shareId) {
         log.info("撤销文件夹分享, folderId={}, shareId={}", folderId, shareId);
-        FolderShare share = folderShareMapper.selectById(shareId);
+        final FolderShare share = folderShareMapper.selectById(shareId);
         if (share == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "分享记录不存在");
         }
@@ -93,8 +93,8 @@ public class FolderShareServiceImpl implements IFolderShareService {
     }
 
     @Override
-    public FolderShare validateShareAccess(String shareToken) {
-        FolderShare share = folderShareMapper.findByShareToken(shareToken);
+    public FolderShare validateShareAccess(final String shareToken) {
+        final FolderShare share = folderShareMapper.findByShareToken(shareToken);
         if (share == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "分享链接无效");
         }
@@ -105,9 +105,9 @@ public class FolderShareServiceImpl implements IFolderShareService {
     }
 
     @Override
-    public boolean hasFolderPermission(Long userId, Long folderId, String requiredLevel) {
-        List<FolderShare> shares = folderShareMapper.findByFolderId(folderId);
-        for (FolderShare share : shares) {
+    public boolean hasFolderPermission(final Long userId, final Long folderId, final String requiredLevel) {
+        final List<FolderShare> shares = folderShareMapper.findByFolderId(folderId);
+        for (final FolderShare share : shares) {
             if (userId != null && userId.equals(share.getSharedWithUserId())) {
                 if (share.getExpiresAt() != null && share.getExpiresAt().isBefore(LocalDateTime.now())) {
                     continue;
@@ -120,24 +120,24 @@ public class FolderShareServiceImpl implements IFolderShareService {
         return false;
     }
 
-    private void validatePermissionLevel(String level) {
+    private void validatePermissionLevel(final String level) {
         if (!"READ".equals(level) && !"WRITE".equals(level) && !"ADMIN".equals(level)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "权限级别必须为 READ, WRITE 或 ADMIN");
         }
     }
 
-    private LocalDateTime parseExpiresAt(String expiresAt) {
+    private LocalDateTime parseExpiresAt(final String expiresAt) {
         if (expiresAt == null || expiresAt.isBlank()) {
             return null;
         }
         return LocalDateTime.parse(expiresAt, FMT);
     }
 
-    private int comparePermission(String actual, String required) {
+    private int comparePermission(final String actual, final String required) {
         return Integer.compare(permissionRank(actual), permissionRank(required));
     }
 
-    private int permissionRank(String level) {
+    private int permissionRank(final String level) {
         return switch (level) {
             case "ADMIN" -> 3;
             case "WRITE" -> 2;

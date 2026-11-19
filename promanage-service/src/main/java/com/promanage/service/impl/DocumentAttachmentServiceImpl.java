@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
@@ -46,25 +47,25 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
     private boolean minioEnabled;
 
     @Override
-    public List<DocumentAttachment> listAttachments(Long documentId) {
-        LambdaQueryWrapper<DocumentAttachment> wrapper = new LambdaQueryWrapper<>();
+    public List<DocumentAttachment> listAttachments(final Long documentId) {
+        final LambdaQueryWrapper<DocumentAttachment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DocumentAttachment::getDocumentId, documentId)
                .orderByDesc(DocumentAttachment::getCreateTime);
         return documentAttachmentMapper.selectList(wrapper);
     }
 
     @Override
-    public DocumentAttachment uploadAttachment(Long documentId, MultipartFile file, Long uploaderId) {
+    public DocumentAttachment uploadAttachment(final Long documentId, final MultipartFile file, final Long uploaderId) {
         validateFile(file);
 
-        String originalName = file.getOriginalFilename();
-        String safeName = sanitizeFileName(originalName);
-        String ext = getFileExtension(originalName);
+        final String originalName = file.getOriginalFilename();
+        final String safeName = sanitizeFileName(originalName);
+        final String ext = getFileExtension(originalName);
         // OWASP: 应用生成 UUID 文件名（不信任用户原名）
-        String storedFileName = java.util.UUID.randomUUID().toString() + "." + ext;
-        String filePath = resolveAttachmentPath(documentId, file, storedFileName);
+        final String storedFileName = java.util.UUID.randomUUID().toString() + "." + ext;
+        final String filePath = resolveAttachmentPath(documentId, file, storedFileName);
 
-        DocumentAttachment attachment = new DocumentAttachment();
+        final DocumentAttachment attachment = new DocumentAttachment();
         attachment.setDocumentId(documentId);
         attachment.setFileName(safeName);        // 显示用原名（已净化）
         attachment.setFilePath(filePath);         // 存储路径用 UUID
@@ -83,7 +84,7 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
     /**
      * 校验上传文件：非空 + 大小限制 + 扩展名白名单 + Magic Number
      */
-    private void validateFile(MultipartFile file) {
+    private void validateFile(final MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "上传文件不能为空");
         }
@@ -91,12 +92,12 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
             throw new BusinessException(ResultCode.PARAM_ERROR,
                     "附件大小超出限制（最大 " + (MAX_ATTACHMENT_SIZE / 1024 / 1024) + "MB）");
         }
-        String originalName = file.getOriginalFilename();
+        final String originalName = file.getOriginalFilename();
         if (originalName == null || originalName.isBlank()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件名不能为空");
         }
         // OWASP: 扩展名白名单校验
-        String ext = getFileExtension(originalName).toLowerCase();
+        final String ext = getFileExtension(originalName).toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "不支持的文件类型: " + ext);
         }
@@ -106,12 +107,12 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
                 throw new BusinessException(ResultCode.PARAM_ERROR, "文件内容与扩展名不匹配（Magic Number 校验失败）");
             }
         } catch (IOException e) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "文件读取失败");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文件读取失败", e);
         }
     }
 
-    private String getFileExtension(String filename) {
-        int dotIdx = filename.lastIndexOf('.');
+    private String getFileExtension(final String filename) {
+        final int dotIdx = filename.lastIndexOf('.');
         return dotIdx >= 0 ? filename.substring(dotIdx + 1) : "";
     }
 
@@ -121,7 +122,7 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
      * Paths.get(name).getFileName() 会剥离目录前缀（如 "../../etc/passwd" → "passwd"）。
      * </p>
      */
-    private String sanitizeFileName(String originalName) {
+    private String sanitizeFileName(final String originalName) {
         if (originalName == null || originalName.isBlank()) {
             return "unnamed";
         }
@@ -131,7 +132,7 @@ public class DocumentAttachmentServiceImpl implements IDocumentAttachmentService
     /**
      * Resolve attachment file path: use MinIO when enabled, fall back to local path otherwise.
      */
-    private String resolveAttachmentPath(Long documentId, MultipartFile file, String safeName) {
+    private String resolveAttachmentPath(final Long documentId, final MultipartFile file, final String safeName) {
         if (minioEnabled && minioService != null) {
             try {
                 return minioService.upload(

@@ -44,8 +44,8 @@ public class ChangeApprovedEvent extends DomainEvent {
      */
     private Long projectId;
 
-    public ChangeApprovedEvent(Long changeRequestId, Long approverId, Long requesterId,
-                               String changeRequestTitle, Long projectId) {
+    public ChangeApprovedEvent(final Long changeRequestId, final Long approverId, final Long requesterId,
+                               final String changeRequestTitle, final Long projectId) {
         super("ChangeRequest", changeRequestId, "change.approved");
         this.changeRequestId = changeRequestId;
         this.approverId = approverId;

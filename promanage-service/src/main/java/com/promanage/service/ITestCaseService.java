@@ -279,27 +279,27 @@ public interface ITestCaseService {
 
         // Getters and Setters
         public Long getId() { return id; }
-        public void setId(Long id) { this.id = id; }
+        public void setId(final Long id) { this.id = id; }
         public Long getTestCaseId() { return testCaseId; }
-        public void setTestCaseId(Long testCaseId) { this.testCaseId = testCaseId; }
+        public void setTestCaseId(final Long testCaseId) { this.testCaseId = testCaseId; }
         public String getResult() { return result; }
-        public void setResult(String result) { this.result = result; }
+        public void setResult(final String result) { this.result = result; }
         public String getActualResult() { return actualResult; }
-        public void setActualResult(String actualResult) { this.actualResult = actualResult; }
+        public void setActualResult(final String actualResult) { this.actualResult = actualResult; }
         public String getFailureReason() { return failureReason; }
-        public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
+        public void setFailureReason(final String failureReason) { this.failureReason = failureReason; }
         public Integer getActualTime() { return actualTime; }
-        public void setActualTime(Integer actualTime) { this.actualTime = actualTime; }
+        public void setActualTime(final Integer actualTime) { this.actualTime = actualTime; }
         public String getExecutionEnvironment() { return executionEnvironment; }
-        public void setExecutionEnvironment(String executionEnvironment) { this.executionEnvironment = executionEnvironment; }
+        public void setExecutionEnvironment(final String executionEnvironment) { this.executionEnvironment = executionEnvironment; }
         public String getNotes() { return notes; }
-        public void setNotes(String notes) { this.notes = notes; }
+        public void setNotes(final String notes) { this.notes = notes; }
         public Long getExecutorId() { return executorId; }
-        public void setExecutorId(Long executorId) { this.executorId = executorId; }
+        public void setExecutorId(final Long executorId) { this.executorId = executorId; }
         public java.time.LocalDateTime getExecutedAt() { return executedAt; }
-        public void setExecutedAt(java.time.LocalDateTime executedAt) { this.executedAt = executedAt; }
+        public void setExecutedAt(final java.time.LocalDateTime executedAt) { this.executedAt = executedAt; }
         public String getAttachments() { return attachments; }
-        public void setAttachments(String attachments) { this.attachments = attachments; }
+        public void setAttachments(final String attachments) { this.attachments = attachments; }
     }
 
     /**
@@ -320,27 +320,27 @@ public interface ITestCaseService {
 
         // Getters and Setters
         public Integer getTotalCount() { return totalCount; }
-        public void setTotalCount(Integer totalCount) { this.totalCount = totalCount; }
+        public void setTotalCount(final Integer totalCount) { this.totalCount = totalCount; }
         public Integer getDraftCount() { return draftCount; }
-        public void setDraftCount(Integer draftCount) { this.draftCount = draftCount; }
+        public void setDraftCount(final Integer draftCount) { this.draftCount = draftCount; }
         public Integer getPendingCount() { return pendingCount; }
-        public void setPendingCount(Integer pendingCount) { this.pendingCount = pendingCount; }
+        public void setPendingCount(final Integer pendingCount) { this.pendingCount = pendingCount; }
         public Integer getInProgressCount() { return inProgressCount; }
-        public void setInProgressCount(Integer inProgressCount) { this.inProgressCount = inProgressCount; }
+        public void setInProgressCount(final Integer inProgressCount) { this.inProgressCount = inProgressCount; }
         public Integer getPassedCount() { return passedCount; }
-        public void setPassedCount(Integer passedCount) { this.passedCount = passedCount; }
+        public void setPassedCount(final Integer passedCount) { this.passedCount = passedCount; }
         public Integer getFailedCount() { return failedCount; }
-        public void setFailedCount(Integer failedCount) { this.failedCount = failedCount; }
+        public void setFailedCount(final Integer failedCount) { this.failedCount = failedCount; }
         public Integer getBlockedCount() { return blockedCount; }
-        public void setBlockedCount(Integer blockedCount) { this.blockedCount = blockedCount; }
+        public void setBlockedCount(final Integer blockedCount) { this.blockedCount = blockedCount; }
         public Integer getSkippedCount() { return skippedCount; }
-        public void setSkippedCount(Integer skippedCount) { this.skippedCount = skippedCount; }
+        public void setSkippedCount(final Integer skippedCount) { this.skippedCount = skippedCount; }
         public Double getPassRate() { return passRate; }
-        public void setPassRate(Double passRate) { this.passRate = passRate; }
+        public void setPassRate(final Double passRate) { this.passRate = passRate; }
         public Integer getTotalExecutions() { return totalExecutions; }
-        public void setTotalExecutions(Integer totalExecutions) { this.totalExecutions = totalExecutions; }
+        public void setTotalExecutions(final Integer totalExecutions) { this.totalExecutions = totalExecutions; }
         public java.time.LocalDateTime getLastExecutionTime() { return lastExecutionTime; }
-        public void setLastExecutionTime(java.time.LocalDateTime lastExecutionTime) { this.lastExecutionTime = lastExecutionTime; }
+        public void setLastExecutionTime(final java.time.LocalDateTime lastExecutionTime) { this.lastExecutionTime = lastExecutionTime; }
     }
 
     /**
@@ -359,23 +359,23 @@ public interface ITestCaseService {
 
         // Getters and Setters
         public Integer getTotalExecutions() { return totalExecutions; }
-        public void setTotalExecutions(Integer totalExecutions) { this.totalExecutions = totalExecutions; }
+        public void setTotalExecutions(final Integer totalExecutions) { this.totalExecutions = totalExecutions; }
         public Integer getPassCount() { return passCount; }
-        public void setPassCount(Integer passCount) { this.passCount = passCount; }
+        public void setPassCount(final Integer passCount) { this.passCount = passCount; }
         public Integer getFailCount() { return failCount; }
-        public void setFailCount(Integer failCount) { this.failCount = failCount; }
+        public void setFailCount(final Integer failCount) { this.failCount = failCount; }
         public Integer getBlockCount() { return blockCount; }
-        public void setBlockCount(Integer blockCount) { this.blockCount = blockCount; }
+        public void setBlockCount(final Integer blockCount) { this.blockCount = blockCount; }
         public Integer getSkipCount() { return skipCount; }
-        public void setSkipCount(Integer skipCount) { this.skipCount = skipCount; }
+        public void setSkipCount(final Integer skipCount) { this.skipCount = skipCount; }
         public Double getPassRate() { return passRate; }
-        public void setPassRate(Double passRate) { this.passRate = passRate; }
+        public void setPassRate(final Double passRate) { this.passRate = passRate; }
         public Double getAverageExecutionTime() { return averageExecutionTime; }
-        public void setAverageExecutionTime(Double averageExecutionTime) { this.averageExecutionTime = averageExecutionTime; }
+        public void setAverageExecutionTime(final Double averageExecutionTime) { this.averageExecutionTime = averageExecutionTime; }
         public java.time.LocalDateTime getLastExecutionTime() { return lastExecutionTime; }
-        public void setLastExecutionTime(java.time.LocalDateTime lastExecutionTime) { this.lastExecutionTime = lastExecutionTime; }
+        public void setLastExecutionTime(final java.time.LocalDateTime lastExecutionTime) { this.lastExecutionTime = lastExecutionTime; }
         public String getLastExecutionResult() { return lastExecutionResult; }
-        public void setLastExecutionResult(String lastExecutionResult) { this.lastExecutionResult = lastExecutionResult; }
+        public void setLastExecutionResult(final String lastExecutionResult) { this.lastExecutionResult = lastExecutionResult; }
     }
 
     /**
@@ -402,23 +402,23 @@ public interface ITestCaseService {
         private List<String> matchedSignals;
 
         public Long getId() { return id; }
-        public void setId(Long id) { this.id = id; }
+        public void setId(final Long id) { this.id = id; }
         public String getTitle() { return title; }
-        public void setTitle(String title) { this.title = title; }
+        public void setTitle(final String title) { this.title = title; }
         public String getType() { return type; }
-        public void setType(String type) { this.type = type; }
+        public void setType(final String type) { this.type = type; }
         public Integer getStatus() { return status; }
-        public void setStatus(Integer status) { this.status = status; }
+        public void setStatus(final Integer status) { this.status = status; }
         public Integer getPriority() { return priority; }
-        public void setPriority(Integer priority) { this.priority = priority; }
+        public void setPriority(final Integer priority) { this.priority = priority; }
         public String getModule() { return module; }
-        public void setModule(String module) { this.module = module; }
+        public void setModule(final String module) { this.module = module; }
         public String getTags() { return tags; }
-        public void setTags(String tags) { this.tags = tags; }
+        public void setTags(final String tags) { this.tags = tags; }
         public Double getSimilarityScore() { return similarityScore; }
-        public void setSimilarityScore(Double similarityScore) { this.similarityScore = similarityScore; }
+        public void setSimilarityScore(final Double similarityScore) { this.similarityScore = similarityScore; }
         public List<String> getMatchedSignals() { return matchedSignals; }
-        public void setMatchedSignals(List<String> matchedSignals) { this.matchedSignals = matchedSignals; }
+        public void setMatchedSignals(final List<String> matchedSignals) { this.matchedSignals = matchedSignals; }
     }
 
     /**
@@ -432,12 +432,12 @@ public interface ITestCaseService {
 
         // Getters and Setters
         public Integer getTotalCount() { return totalCount; }
-        public void setTotalCount(Integer totalCount) { this.totalCount = totalCount; }
+        public void setTotalCount(final Integer totalCount) { this.totalCount = totalCount; }
         public Integer getSuccessCount() { return successCount; }
-        public void setSuccessCount(Integer successCount) { this.successCount = successCount; }
+        public void setSuccessCount(final Integer successCount) { this.successCount = successCount; }
         public Integer getFailureCount() { return failureCount; }
-        public void setFailureCount(Integer failureCount) { this.failureCount = failureCount; }
+        public void setFailureCount(final Integer failureCount) { this.failureCount = failureCount; }
         public List<String> getErrorMessages() { return errorMessages; }
-        public void setErrorMessages(List<String> errorMessages) { this.errorMessages = errorMessages; }
+        public void setErrorMessages(final List<String> errorMessages) { this.errorMessages = errorMessages; }
     }
 }

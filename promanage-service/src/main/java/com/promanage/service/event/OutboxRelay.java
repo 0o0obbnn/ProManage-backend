@@ -64,8 +64,8 @@ public class OutboxRelay {
      */
     @Scheduled(fixedDelayString = "${promanage.outbox.relay-interval-ms:5000}")
     public void relay() {
-        List<EventOutbox> pending = findPending();
-        for (EventOutbox outbox : pending) {
+        final List<EventOutbox> pending = findPending();
+        for (final EventOutbox outbox : pending) {
             try {
                 self.deliver(outbox);  // SP-3 R8: 经 self 代理触发 @Transactional(rollbackFor = Exception.class)
             } catch (Exception e) {
@@ -80,7 +80,7 @@ public class OutboxRelay {
      * 查询待投递事件（status=0，且未到下次重试时间）。
      */
     List<EventOutbox> findPending() {
-        LambdaQueryWrapper<EventOutbox> wrapper = new LambdaQueryWrapper<EventOutbox>()
+        final LambdaQueryWrapper<EventOutbox> wrapper = new LambdaQueryWrapper<EventOutbox>()
                 .eq(EventOutbox::getStatus, STATUS_PENDING)
                 .and(w -> w.isNull(EventOutbox::getNextRetryAt)
                         .or().le(EventOutbox::getNextRetryAt, LocalDateTime.now()))
@@ -95,11 +95,11 @@ public class OutboxRelay {
      * @throws Exception 反序列化或任一消费者失败时抛出
      */
     @Transactional(rollbackFor = Exception.class)
-    void deliver(EventOutbox outbox) throws Exception {
-        DomainEvent event = deserialize(outbox);
-        List<EventConsumer> subscribers = consumersFor(outbox.getEventType());
+    void deliver(final EventOutbox outbox) throws Exception {
+        final DomainEvent event = deserialize(outbox);
+        final List<EventConsumer> subscribers = consumersFor(outbox.getEventType());
 
-        for (EventConsumer consumer : subscribers) {
+        for (final EventConsumer consumer : subscribers) {
             consumeIdempotently(outbox.getEventId(), consumer, event);
         }
         markDelivered(outbox);
@@ -108,7 +108,7 @@ public class OutboxRelay {
     /**
      * 幂等消费：已消费则跳过，否则执行 + 记录。
      */
-    void consumeIdempotently(String eventId, EventConsumer consumer, DomainEvent event) throws Exception {
+    void consumeIdempotently(final String eventId, final EventConsumer consumer, final DomainEvent event) throws Exception {
         if (alreadyConsumed(eventId, consumer.consumerName())) {
             log.debug("事件已被消费，幂等跳过: eventId={}, consumer={}", eventId, consumer.consumerName());
             return;
@@ -124,8 +124,8 @@ public class OutboxRelay {
      * 具体 class 映射由 {@link EventTypeRegistry} 提供。
      * </p>
      */
-    DomainEvent deserialize(EventOutbox outbox) throws Exception {
-        Class<? extends DomainEvent> type = EventTypeRegistry.classOf(outbox.getEventType());
+    DomainEvent deserialize(final EventOutbox outbox) throws Exception {
+        final Class<? extends DomainEvent> type = EventTypeRegistry.classOf(outbox.getEventType());
         if (type != null) {
             return objectMapper.readValue(outbox.getPayload(), type);
         }
@@ -133,29 +133,29 @@ public class OutboxRelay {
         return objectMapper.readValue(outbox.getPayload(), GenericDomainEvent.class);
     }
 
-    private List<EventConsumer> consumersFor(String eventType) {
+    private List<EventConsumer> consumersFor(final String eventType) {
         return consumers.stream()
                 .filter(c -> c.supports(eventType))
                 .collect(Collectors.toList());
     }
 
-    private boolean alreadyConsumed(String eventId, String consumerName) {
-        Long count = eventConsumedMapper.selectCount(
+    private boolean alreadyConsumed(final String eventId, final String consumerName) {
+        final Long count = eventConsumedMapper.selectCount(
                 new LambdaQueryWrapper<EventConsumed>()
                         .eq(EventConsumed::getEventId, eventId)
                         .eq(EventConsumed::getConsumer, consumerName));
         return count != null && count > 0;
     }
 
-    private void markConsumed(String eventId, String consumerName) {
-        EventConsumed record = new EventConsumed()
+    private void markConsumed(final String eventId, final String consumerName) {
+        final EventConsumed record = new EventConsumed()
                 .setEventId(eventId)
                 .setConsumer(consumerName)
                 .setConsumedAt(LocalDateTime.now());
         eventConsumedMapper.insert(record);
     }
 
-    private void markDelivered(EventOutbox outbox) {
+    private void markDelivered(final EventOutbox outbox) {
         outbox.setStatus(STATUS_DELIVERED);
         outbox.setUpdatedAt(LocalDateTime.now());
         eventOutboxMapper.updateById(outbox);
@@ -167,8 +167,8 @@ public class OutboxRelay {
      * 注：outbox 表无 error 列（DDL 规格 V2.0.7），失败原因通过日志记录，不持久化到表。
      * </p>
      */
-    void markFailedOrRetry(EventOutbox outbox, Exception e) {
-        int newRetry = outbox.getRetryCount() + 1;
+    void markFailedOrRetry(final EventOutbox outbox, final Exception e) {
+        final int newRetry = outbox.getRetryCount() + 1;
         if (newRetry >= MAX_RETRY) {
             outbox.setStatus(STATUS_FAILED);
             log.error("事件投递达最大重试次数，标记 FAILED: eventId={}, error={}",
@@ -187,8 +187,8 @@ public class OutboxRelay {
     /**
      * 指数退避：2^retry 秒（1, 2, 4, 8, 16...）。
      */
-    Duration backoff(int retry) {
-        long seconds = (long) Math.pow(2, retry);
+    Duration backoff(final int retry) {
+        final long seconds = (long) Math.pow(2, retry);
         return Duration.ofSeconds(Math.min(seconds, 300));
     }
 }

@@ -30,12 +30,12 @@ public class FolderShareController {
     @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "创建文件夹分享", description = "为指定文件夹创建内部用户分享")
     public Result<FolderShare> createShare(
-            @PathVariable Long folderId,
-            @Valid @RequestBody CreateFolderShareRequest body) {
-        Long currentUserId = currentUserId();
-        String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
+            @PathVariable final Long folderId,
+            @Valid @RequestBody final CreateFolderShareRequest body) {
+        final Long currentUserId = currentUserId();
+        final String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
 
-        FolderShare share = folderShareService.createShare(
+        final FolderShare share = folderShareService.createShare(
                 folderId, currentUserId, body.getSharedWithUserId(), permissionLevel, body.getExpiresAt());
         return Result.success(share);
     }
@@ -44,13 +44,13 @@ public class FolderShareController {
     @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "创建外部分享链接", description = "生成外部可访问的分享链接")
     public Result<Map<String, String>> createExternalShare(
-            @PathVariable Long folderId,
-            @Valid @RequestBody CreateExternalShareRequest body) {
-        Long currentUserId = currentUserId();
-        String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
-        String expiresAt = body.getExpiresAt();
+            @PathVariable final Long folderId,
+            @Valid @RequestBody final CreateExternalShareRequest body) {
+        final Long currentUserId = currentUserId();
+        final String permissionLevel = body.getPermissionLevel() != null ? body.getPermissionLevel() : "READ";
+        final String expiresAt = body.getExpiresAt();
 
-        FolderShare share = folderShareService.createExternalShare(
+        final FolderShare share = folderShareService.createExternalShare(
                 folderId, currentUserId, permissionLevel, expiresAt);
         return Result.success(Map.of("shareToken", share.getShareToken()));
     }
@@ -58,14 +58,14 @@ public class FolderShareController {
     @GetMapping("/folders/{folderId}/shares")
     @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "查询文件夹分享列表")
-    public Result<List<FolderShare>> getShares(@PathVariable Long folderId) {
+    public Result<List<FolderShare>> getShares(@PathVariable final Long folderId) {
         return Result.success(folderShareService.getSharesByFolder(folderId));
     }
 
     @DeleteMapping("/folders/{folderId}/shares/{shareId}")
     @PreAuthorize("@documentPermissionService.canManageFolderShare(authentication.principal.id, #folderId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "撤销分享")
-    public Result<Void> revokeShare(@PathVariable Long folderId, @PathVariable Long shareId) {
+    public Result<Void> revokeShare(@PathVariable final Long folderId, @PathVariable final Long shareId) {
         folderShareService.revokeShare(folderId, shareId);
         return Result.success(null);
     }
@@ -73,7 +73,7 @@ public class FolderShareController {
     @GetMapping("/shares/{token}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "通过令牌访问", description = "外部用户通过分享令牌验证访问权限")
-    public Result<FolderShare> accessByToken(@PathVariable String token) {
+    public Result<FolderShare> accessByToken(@PathVariable final String token) {
         return Result.success(folderShareService.validateShareAccess(token));
     }
 
@@ -81,7 +81,7 @@ public class FolderShareController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "查询我收到的分享")
     public Result<List<FolderShare>> myShares() {
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         return Result.success(folderShareService.getSharesByUser(userId));
     }
 

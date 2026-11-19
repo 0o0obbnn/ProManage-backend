@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 public class CustomUserDetails implements UserDetails, SecurityUtils.UserDetailsWithId {
+    private static final long serialVersionUID = 1L;
 
     private final Long id;
     private final String username;
@@ -21,7 +22,7 @@ public class CustomUserDetails implements UserDetails, SecurityUtils.UserDetails
     private final boolean locked;
     private final Collection<? extends GrantedAuthority> authorities;
 
-    public CustomUserDetails(Long id, String username, String password, Long organizationId, boolean isActive, boolean locked, Collection<? extends GrantedAuthority> authorities) {
+    public CustomUserDetails(final Long id, final String username, final String password, final Long organizationId, final boolean isActive, final boolean locked, final Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.username = username;
         this.password = password;
@@ -35,7 +36,7 @@ public class CustomUserDetails implements UserDetails, SecurityUtils.UserDetails
      * Create a CustomUserDetails with explicit authorities (roles + permissions).
      * This is the preferred factory method - call it with authorities loaded from the database.
      */
-    public static CustomUserDetails create(User user, Collection<? extends GrantedAuthority> authorities) {
+    public static CustomUserDetails create(final User user, final Collection<? extends GrantedAuthority> authorities) {
         return new CustomUserDetails(
                 user.getId(),
                 user.getUsername(),
@@ -52,8 +53,8 @@ public class CustomUserDetails implements UserDetails, SecurityUtils.UserDetails
      *             This fallback always grants ROLE_USER which is incorrect for admin/manager users.
      */
     @Deprecated
-    public static CustomUserDetails create(User user) {
-        List<GrantedAuthority> authorities = Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
+    public static CustomUserDetails create(final User user) {
+        final List<GrantedAuthority> authorities = Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
 
         return new CustomUserDetails(
                 user.getId(),

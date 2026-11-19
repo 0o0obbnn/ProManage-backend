@@ -47,36 +47,36 @@ public class SearchServiceImpl implements ISearchService {
 
   @Override
   @Transactional(readOnly = true)
-  public PageResult<SearchResult> globalSearch(String keyword, String types, String projectIds,
-                                               Integer page, Integer pageSize) {
+  public PageResult<SearchResult> globalSearch(final String keyword, final String types, final String projectIds,
+                                               final Integer page, final Integer pageSize) {
     // SP-2 S1 fail-closed：无租户上下文禁止搜索
-    Long organizationId = TenantContext.requireTenantId();
-    List<Long> selectedProjectIds = parseProjectIds(projectIds);
+    final Long organizationId = TenantContext.requireTenantId();
+    final List<Long> selectedProjectIds = parseProjectIds(projectIds);
     return activeBackend().globalSearch(keyword, types, selectedProjectIds, page, pageSize, organizationId);
   }
 
   @Override
-  public PageResult<SearchResult> searchDocuments(String keyword, Long projectId,
-                                                  Integer page, Integer pageSize) {
+  public PageResult<SearchResult> searchDocuments(final String keyword, final Long projectId,
+                                                  final Integer page, final Integer pageSize) {
     // SP-2 S1 fail-closed：无租户上下文禁止搜索
-    Long organizationId = TenantContext.requireTenantId();
+    final Long organizationId = TenantContext.requireTenantId();
     return activeBackend().searchDocuments(keyword, projectId, page, pageSize, organizationId);
   }
 
   @Override
-  public PageResult<SearchResult> searchProjects(String keyword, Integer page, Integer pageSize) {
+  public PageResult<SearchResult> searchProjects(final String keyword, final Integer page, final Integer pageSize) {
     // SP-2 S1 fail-closed：无租户上下文禁止搜索
-    Long organizationId = TenantContext.requireTenantId();
+    final Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(List.of(), 0L, page, pageSize);
     }
 
-    List<SearchResultDTO> projects = projectMapper.searchProjects(
+    final List<SearchResultDTO> projects = projectMapper.searchProjects(
         keyword, (page - 1) * pageSize, pageSize, organizationId);
-    Long total = projectMapper.countSearchProjects(keyword, organizationId);
+    final Long total = projectMapper.countSearchProjects(keyword, organizationId);
 
-    List<SearchResult> results = projects.stream().map(proj -> {
-      String highlightedContent = highlightContent(proj.getContent(), keyword);
+    final List<SearchResult> results = projects.stream().map(proj -> {
+      final String highlightedContent = highlightContent(proj.getContent(), keyword);
       return new SearchResult(
           "project",
           proj.getId(),
@@ -95,20 +95,20 @@ public class SearchServiceImpl implements ISearchService {
   }
 
   @Override
-  public PageResult<SearchResult> searchTasks(String keyword, Long projectId,
-                                              Integer page, Integer pageSize) {
+  public PageResult<SearchResult> searchTasks(final String keyword, final Long projectId,
+                                              final Integer page, final Integer pageSize) {
     // SP-2 S1 fail-closed：无租户上下文禁止搜索
-    Long organizationId = TenantContext.requireTenantId();
+    final Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword)) {
       return PageResult.of(List.of(), 0L, page, pageSize);
     }
 
-    List<SearchResultDTO> tasks = taskMapper.searchTasks(
+    final List<SearchResultDTO> tasks = taskMapper.searchTasks(
         keyword, projectId, (page - 1) * pageSize, pageSize, organizationId);
-    Long total = taskMapper.countSearchTasks(keyword, projectId, organizationId);
+    final Long total = taskMapper.countSearchTasks(keyword, projectId, organizationId);
 
-    List<SearchResult> results = tasks.stream().map(task -> {
-      String highlightedContent = highlightContent(task.getContent(), keyword);
+    final List<SearchResult> results = tasks.stream().map(task -> {
+      final String highlightedContent = highlightContent(task.getContent(), keyword);
       return new SearchResult(
           "task",
           task.getId(),
@@ -127,17 +127,17 @@ public class SearchServiceImpl implements ISearchService {
   }
 
   @Override
-  public List<SearchSuggestionResponse> getSearchSuggestions(String keyword, String types,
-                                                               Long projectId, Integer limit) {
+  public List<SearchSuggestionResponse> getSearchSuggestions(final String keyword, final String types,
+                                                               final Long projectId, final Integer limit) {
     // SP-2 S1 fail-closed：搜索建议同样按租户隔离,无租户上下文禁止
-    Long organizationId = TenantContext.requireTenantId();
+    final Long organizationId = TenantContext.requireTenantId();
     if (!StringUtils.hasText(keyword) || keyword.length() < 2) {
       return new ArrayList<>();
     }
 
-    int maxSize = limit == null || limit < 1 ? 10 : limit;
-    Set<String> selectedTypes = parseTypes(types);
-    List<SearchSuggestionResponse> suggestions = new ArrayList<>();
+    final int maxSize = limit == null || limit < 1 ? 10 : limit;
+    final Set<String> selectedTypes = parseTypes(types);
+    final List<SearchSuggestionResponse> suggestions = new ArrayList<>();
 
     if (selectedTypes.contains("document")) {
       suggestions.addAll(documentMapper.getDistinctTitlesByKeyword(keyword, organizationId).stream()
@@ -172,7 +172,7 @@ public class SearchServiceImpl implements ISearchService {
         .collect(Collectors.toList());
   }
 
-  private Set<String> parseTypes(String types) {
+  private Set<String> parseTypes(final String types) {
     if (!StringUtils.hasText(types) || "all".equalsIgnoreCase(types.trim())) {
       return new LinkedHashSet<>(List.of("document", "project", "task"));
     }
@@ -183,7 +183,7 @@ public class SearchServiceImpl implements ISearchService {
         .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
-  private List<Long> parseProjectIds(String projectIds) {
+  private List<Long> parseProjectIds(final String projectIds) {
     if (!StringUtils.hasText(projectIds)) {
       return List.of();
     }
@@ -195,15 +195,15 @@ public class SearchServiceImpl implements ISearchService {
   }
 
   @Override
-  public String highlightContent(String content, String keyword) {
+  public String highlightContent(final String content, final String keyword) {
     if (!StringUtils.hasText(content) || !StringUtils.hasText(keyword)) {
       return content;
     }
 
-    String[] words = keyword.split("\\s+");
+    final String[] words = keyword.split("\\s+");
     String highlighted = content;
 
-    for (String word : words) {
+    for (final String word : words) {
       if (StringUtils.hasText(word)) {
         highlighted = highlighted.replaceAll(
             "(?i)" + java.util.regex.Pattern.quote(word),

@@ -6,6 +6,7 @@ import com.promanage.api.dto.response.DocumentVersionResponse;
 import com.promanage.api.dto.response.PaginatedDataResponse;
 import com.promanage.api.dto.response.VersionDiffResponse;
 import com.promanage.common.domain.Result;
+import com.promanage.service.dto.VersionDiffResult;
 import com.promanage.common.entity.User;
 import com.promanage.infrastructure.security.RequirePermission;
 import com.promanage.infrastructure.security.SecurityUtils;
@@ -51,11 +52,11 @@ public class DocumentVersionController {
     @RequirePermission("document:view")
     @PreAuthorize("hasAuthority('document:view')")
     public ResponseEntity<Result<PaginatedDataResponse<DocumentVersionResponse>>> getDocumentVersions(
-            @PathVariable Long documentId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
+            @PathVariable final Long documentId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size) {
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
         List<DocumentVersion> versions;
         try {
             versions = documentVersionService.listVersions(documentId, currentUserId);
@@ -63,9 +64,9 @@ public class DocumentVersionController {
             log.warn("获取文档版本降级为空列表, documentId={}, userId={}, err={}", documentId, currentUserId, ex.getMessage());
             versions = Collections.emptyList();
         }
-        int total = versions != null ? versions.size() : 0;
+        final int total = versions != null ? versions.size() : 0;
         if (total == 0) {
-            PaginatedDataResponse<DocumentVersionResponse> empty = PaginatedDataResponse.<DocumentVersionResponse>builder()
+            final PaginatedDataResponse<DocumentVersionResponse> empty = PaginatedDataResponse.<DocumentVersionResponse>builder()
                     .data(Collections.emptyList())
                     .total(0L)
                     .page(1)
@@ -77,24 +78,24 @@ public class DocumentVersionController {
             return ResponseEntity.ok(Result.success(empty));
         }
 
-        int pageNumber = (page == null || page < 1) ? 1 : page;
-        int pageSize = (size == null || size < 1) ? 20 : size;
-        int fromIndex = Math.min((pageNumber - 1) * pageSize, total);
-        int toIndex = Math.min(fromIndex + pageSize, total);
-        List<DocumentVersion> pageItems = versions.subList(fromIndex, toIndex);
+        final int pageNumber = (page == null || page < 1) ? 1 : page;
+        final int pageSize = (size == null || size < 1) ? 20 : size;
+        final int fromIndex = Math.min((pageNumber - 1) * pageSize, total);
+        final int toIndex = Math.min(fromIndex + pageSize, total);
+        final List<DocumentVersion> pageItems = versions.subList(fromIndex, toIndex);
 
-        Set<Long> creatorIds = pageItems.stream()
+        final Set<Long> creatorIds = pageItems.stream()
                 .map(DocumentVersion::getCreatorId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        Map<Long, User> userMap = creatorIds.isEmpty()
+        final Map<Long, User> userMap = creatorIds.isEmpty()
                 ? Collections.emptyMap()
                 : userService.getByIds(new ArrayList<>(creatorIds));
 
-        List<DocumentVersionResponse> responseList = pageItems.stream()
+        final List<DocumentVersionResponse> responseList = pageItems.stream()
                 .map(version -> {
-                    User creator = userMap.get(version.getCreatorId());
+                    final User creator = userMap.get(version.getCreatorId());
                     DocumentUserSummary author = null;
                     if (creator != null) {
                         String displayName = creator.getRealName();
@@ -127,9 +128,9 @@ public class DocumentVersionController {
                 })
                 .collect(Collectors.toList());
 
-        int totalPages = pageSize == 0 ? 0 : (int) Math.ceil((double) total / pageSize);
+        final int totalPages = pageSize == 0 ? 0 : (int) Math.ceil((double) total / pageSize);
 
-        PaginatedDataResponse<DocumentVersionResponse> pageResult = PaginatedDataResponse.<DocumentVersionResponse>builder()
+        final PaginatedDataResponse<DocumentVersionResponse> pageResult = PaginatedDataResponse.<DocumentVersionResponse>builder()
                 .data(responseList)
                 .total((long) total)
                 .page(pageNumber)
@@ -145,11 +146,11 @@ public class DocumentVersionController {
     @PostMapping("/documents/{documentId}/versions/{version}/restore")
     @Operation(summary = "恢复文档版本", description = "将文档恢复到指定版本")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public ResponseEntity<Result<DocumentDetailResponse>> restoreDocumentVersion(@PathVariable Long documentId,
-                                                                                @PathVariable String version) {
-        Long currentUserId = currentUserId();
-        Document restored = documentVersionService.rollbackToVersion(documentId, version, currentUserId);
-        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
+    public ResponseEntity<Result<DocumentDetailResponse>> restoreDocumentVersion(@PathVariable final Long documentId,
+                                                                                @PathVariable final String version) {
+        final Long currentUserId = currentUserId();
+        final Document restored = documentVersionService.rollbackToVersion(documentId, version, currentUserId);
+        final DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
         return ResponseEntity.ok(Result.success(response));
     }
 
@@ -157,14 +158,14 @@ public class DocumentVersionController {
     @Operation(summary = "回滚文档版本 (兼容接口)", description = "回滚文档到指定版本，支持数据库 ID 或版本号")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentDetailResponse>> rollbackDocumentVersion(
-            @PathVariable Long documentId,
-            @PathVariable String versionId) {
-        Long currentUserId = currentUserId();
+            @PathVariable final Long documentId,
+            @PathVariable final String versionId) {
+        final Long currentUserId = currentUserId();
         
         String targetVersion = versionId;
         try {
-            Long vId = Long.parseLong(versionId);
-            DocumentVersion docVersion = documentVersionService.listVersions(documentId, currentUserId).stream()
+            final Long vId = Long.parseLong(versionId);
+            final DocumentVersion docVersion = documentVersionService.listVersions(documentId, currentUserId).stream()
                     .filter(v -> v.getId().equals(vId))
                     .findFirst()
                     .orElse(null);
@@ -172,11 +173,11 @@ public class DocumentVersionController {
                 targetVersion = docVersion.getVersionNumber();
             }
         } catch (NumberFormatException e) {
-            // Treat as version number directly
+            log.debug("版本ID非数字，按原始版本号处理: {}", versionId);
         }
 
-        Document restored = documentVersionService.rollbackToVersion(documentId, targetVersion, currentUserId);
-        DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
+        final Document restored = documentVersionService.rollbackToVersion(documentId, targetVersion, currentUserId);
+        final DocumentDetailResponse response = DocumentDetailResponse.fromEntity(restored);
         return ResponseEntity.ok(Result.success(response));
     }
 
@@ -185,15 +186,15 @@ public class DocumentVersionController {
     @Operation(summary = "比较文档版本差异", description = "比较两个文档版本的内容差异，返回逐行变更明细和汇总统计")
     @RequirePermission("document:view")
     @PreAuthorize("hasAuthority('document:view')")
-    public Result<VersionDiffResponse> diffVersions(@PathVariable Long documentId,
-                                                     @RequestParam("from") String fromVersion,
-                                                     @RequestParam("to") String toVersion) {
+    public Result<VersionDiffResponse> diffVersions(@PathVariable final Long documentId,
+                                                     @RequestParam("from") final String fromVersion,
+                                                     @RequestParam("to") final String toVersion) {
         log.info("比较文档版本差异请求, documentId={}, from={}, to={}", documentId, fromVersion, toVersion);
 
-        Long currentUserId = currentUserId();
-        var diffResult = documentVersionService.compareVersions(documentId, fromVersion, toVersion, currentUserId);
+        final Long currentUserId = currentUserId();
+        final VersionDiffResult diffResult = documentVersionService.compareVersions(documentId, fromVersion, toVersion, currentUserId);
 
-        List<VersionDiffResponse.DiffChange> changes = diffResult.getChanges().stream()
+        final List<VersionDiffResponse.DiffChange> changes = diffResult.getChanges().stream()
                 .map(c -> VersionDiffResponse.DiffChange.builder()
                         .type(c.getType())
                         .lineNumber(c.getLineNumber())
@@ -201,7 +202,7 @@ public class DocumentVersionController {
                         .build())
                 .collect(Collectors.toList());
 
-        VersionDiffResponse response = VersionDiffResponse.builder()
+        final VersionDiffResponse response = VersionDiffResponse.builder()
                 .fromVersion(diffResult.getFromVersion())
                 .toVersion(diffResult.getToVersion())
                 .fromContent(diffResult.getFromContent())

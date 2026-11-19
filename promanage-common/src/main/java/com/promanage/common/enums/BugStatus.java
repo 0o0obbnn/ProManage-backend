@@ -1,5 +1,6 @@
 package com.promanage.common.enums;
 
+import java.util.Locale;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.promanage.common.exception.BusinessException;
@@ -50,22 +51,22 @@ public enum BugStatus {
     private static final Set<BugStatus> TERMINAL = EnumSet.of(CLOSED);
 
     @JsonCreator
-    public static BugStatus fromApiValue(String apiValue) {
-        BugStatus s = API_MAP.get(apiValue != null ? apiValue.toUpperCase() : null);
+    public static BugStatus fromApiValue(final String apiValue) {
+        final BugStatus s = API_MAP.get(apiValue != null ? apiValue.toUpperCase(Locale.ROOT) : null);
         if (s == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST, "未知缺陷状态: " + apiValue);
         }
         return s;
     }
 
-    public static BugStatus fromCode(Integer code) {
+    public static BugStatus fromCode(final Integer code) {
         return CODE_MAP.get(code);
     }
 
     /**
      * 状态转移校验。非法转移抛 BusinessException。
      */
-    public BugStatus requireTransitionTo(BugStatus target) {
+    public BugStatus requireTransitionTo(final BugStatus target) {
         if (!canTransitionTo(target)) {
             throw new BusinessException(ResultCode.OPERATION_FAILED,
                     String.format("非法缺陷状态转移: %s → %s", this.apiValue, target.apiValue));
@@ -73,7 +74,7 @@ public enum BugStatus {
         return target;
     }
 
-    public boolean canTransitionTo(BugStatus target) {
+    public boolean canTransitionTo(final BugStatus target) {
         if (this == target) {
             return true;
         }

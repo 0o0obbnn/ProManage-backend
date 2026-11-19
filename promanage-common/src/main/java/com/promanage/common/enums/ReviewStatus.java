@@ -20,11 +20,11 @@ public enum ReviewStatus {
     private final String description;
 
     @JsonCreator
-    public static ReviewStatus fromApiValue(String apiValue) {
+    public static ReviewStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (ReviewStatus e : values()) {
+        for (final ReviewStatus e : values()) {
             if (e.getApiValue().equalsIgnoreCase(apiValue)) {
                 return e;
             }

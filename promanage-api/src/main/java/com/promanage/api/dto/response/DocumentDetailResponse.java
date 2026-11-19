@@ -62,12 +62,12 @@ public class DocumentDetailResponse extends DocumentResponse {
      * @param document Document实体
      * @return DocumentDetailResponse对象
      */
-    public static DocumentDetailResponse fromEntity(Document document) {
+    public static DocumentDetailResponse fromEntity(final Document document) {
         if (document == null) {
             return null;
         }
 
-        DocumentResponse baseResponse = DocumentResponse.fromEntity(document);
+        final DocumentResponse baseResponse = DocumentResponse.fromEntity(document);
 
         return DocumentDetailResponse.builder()
                 .id(baseResponse.getId())

@@ -30,12 +30,12 @@ public class NotificationEventConsumer implements EventConsumer {
     }
 
     @Override
-    public boolean supports(String eventType) {
+    public boolean supports(final String eventType) {
         return "change.approved".equals(eventType);
     }
 
     @Override
-    public void consume(DomainEvent event) {
+    public void consume(final DomainEvent event) {
         if (!(event instanceof ChangeApprovedEvent e)) {
             return;
         }

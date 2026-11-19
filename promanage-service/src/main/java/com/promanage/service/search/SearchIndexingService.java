@@ -1,5 +1,6 @@
 package com.promanage.service.search;
 
+import com.promanage.service.entity.Project;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Task;
 import com.promanage.service.mapper.ProjectMapper;
@@ -25,11 +26,11 @@ public class SearchIndexingService {
   /**
    * Index a document after creation or update.
    */
-  public void indexDocument(Document document) {
+  public void indexDocument(final Document document) {
     esBackend.ifPresent(
         backend -> {
           try {
-            SearchIndexDocument indexDoc = mapDocumentToIndex(document);
+            final SearchIndexDocument indexDoc = mapDocumentToIndex(document);
             backend.indexDocument(indexDoc);
           } catch (Exception e) {
             log.warn("Search index update skipped for document id={}, error={}", document.getId(), e.getMessage());
@@ -41,7 +42,7 @@ public class SearchIndexingService {
   /**
    * Remove a document from the search index after deletion.
    */
-  public void deleteDocument(Long documentId) {
+  public void deleteDocument(final Long documentId) {
     esBackend.ifPresent(
         backend -> {
           try {
@@ -56,11 +57,11 @@ public class SearchIndexingService {
   /**
    * Index a task after creation or update.
    */
-  public void indexTask(Task task) {
+  public void indexTask(final Task task) {
     esBackend.ifPresent(
         backend -> {
           try {
-            SearchIndexDocument indexDoc = mapTaskToIndex(task);
+            final SearchIndexDocument indexDoc = mapTaskToIndex(task);
             backend.indexDocument(indexDoc);
           } catch (Exception e) {
             log.warn("Search index update skipped for task id={}, error={}", task.getId(), e.getMessage());
@@ -72,7 +73,7 @@ public class SearchIndexingService {
   /**
    * Remove a task from the search index after deletion.
    */
-  public void deleteTask(Long taskId) {
+  public void deleteTask(final Long taskId) {
     esBackend.ifPresent(
         backend -> {
           try {
@@ -84,11 +85,11 @@ public class SearchIndexingService {
         });
   }
 
-  private SearchIndexDocument mapDocumentToIndex(Document document) {
+  private SearchIndexDocument mapDocumentToIndex(final Document document) {
     String projectName = null;
     if (document.getProjectId() != null) {
       try {
-        var project = projectMapper.selectById(document.getProjectId());
+        final Project project = projectMapper.selectById(document.getProjectId());
         if (project != null) {
           projectName = project.getName();
         }
@@ -111,11 +112,11 @@ public class SearchIndexingService {
         .build();
   }
 
-  private SearchIndexDocument mapTaskToIndex(Task task) {
+  private SearchIndexDocument mapTaskToIndex(final Task task) {
     String projectName = null;
     if (task.getProjectId() != null) {
       try {
-        var project = projectMapper.selectById(task.getProjectId());
+        final Project project = projectMapper.selectById(task.getProjectId());
         if (project != null) {
           projectName = project.getName();
         }

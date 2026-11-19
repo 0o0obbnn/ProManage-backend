@@ -32,7 +32,7 @@ public class JobProgressNotifier {
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public JobProgressNotifier(IWebSocketMessageService webSocketMessageService, ObjectMapper objectMapper) {
+    public JobProgressNotifier(final IWebSocketMessageService webSocketMessageService, final ObjectMapper objectMapper) {
         this.webSocketMessageService = webSocketMessageService;
         this.objectMapper = objectMapper;
     }
@@ -42,7 +42,7 @@ public class JobProgressNotifier {
      *
      * @param job 作业
      */
-    public void notifyProgress(Job job) {
+    public void notifyProgress(final Job job) {
         if (job == null || job.getSubmitterId() == null) {
             return;
         }
@@ -60,10 +60,10 @@ public class JobProgressNotifier {
         }
     }
 
-    private String buildContent(Job job) throws JsonProcessingException {
-        Map<String, Object> content = new LinkedHashMap<>();
+    private String buildContent(final Job job) throws JsonProcessingException {
+        final Map<String, Object> content = new LinkedHashMap<>();
         content.put("jobId", job.getJobId());
-        JobStatus status = JobStatus.getByCode(job.getStatus());
+        final JobStatus status = JobStatus.getByCode(job.getStatus());
         content.put("status", status != null ? status.getApiValue() : null);
         content.put("progress", job.getProgress());
         content.put("resultRef", job.getResultRef());

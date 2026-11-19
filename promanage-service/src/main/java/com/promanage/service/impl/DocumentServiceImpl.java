@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.promanage.common.config.UploadProperties;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.enums.DocumentStatus;
@@ -96,15 +97,15 @@ public class DocumentServiceImpl implements IDocumentService {
     private String localUploadDir;
 
     @Override
-    public Document getById(Long id, Long userId, boolean incrementView) {
+    public Document getById(final Long id, final Long userId, final boolean incrementView) {
         log.info("查询文档详情, id={}, userId={}, incrementView={}", id, userId, incrementView);
 
         documentPermissionService.validateDocumentAccess(id, userId);
 
-        Document document = getByIdWithoutView(id);
+        final Document document = getByIdWithoutView(id);
 
         if (incrementView) {
-            Integer latestViewCount = documentStatisticsService.incrementViewCount(id);
+            final Integer latestViewCount = documentStatisticsService.incrementViewCount(id);
             if (latestViewCount != null) {
                 document.setViewCount(latestViewCount);
             }
@@ -117,12 +118,12 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public Document createDocument(Long projectId, CreateDocumentRequest request, Long creatorId) {
+    public Document createDocument(final Long projectId, final CreateDocumentRequest request, final Long creatorId) {
         log.info("创建文档, projectId={}, creatorId={}", projectId, creatorId);
 
         documentPermissionService.validateProjectCreateAccess(projectId, creatorId);
 
-        Document document = new Document();
+        final Document document = new Document();
         document.setTitle(request.getTitle());
         document.setContent(request.getContent());
         document.setContentType(request.getContentType());
@@ -134,15 +135,16 @@ public class DocumentServiceImpl implements IDocumentService {
         document.setIsTemplate(request.getIsTemplate());
         document.setPriority(request.getPriority());
         document.setCreatorId(creatorId);
-        Long documentId = create(document);
+        final Long documentId = create(document);
 
         documentTagManagementService.syncDocumentTags(documentId, request.getTags(), projectId, creatorId);
 
         return getByIdWithoutView(documentId);
     }
 
+    @Override
     @CacheEvict(value = "documents", key = "#id")
-    public void publish(Long id, Long updaterId) {
+    public void publish(final Long id, final Long updaterId) {
         log.info("发布文档, id={}, updaterId={}", id, updaterId);
 
         documentPermissionService.validateDocumentUpdateAccess(id, updaterId);
@@ -155,7 +157,7 @@ public class DocumentServiceImpl implements IDocumentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "documents", key = "#id")
-    public void archive(Long id, Long updaterId) {
+    public void archive(final Long id, final Long updaterId) {
         log.info("归档文档, id={}, updaterId={}", id, updaterId);
 
         documentPermissionService.validateDocumentUpdateAccess(id, updaterId);
@@ -165,9 +167,10 @@ public class DocumentServiceImpl implements IDocumentService {
         log.info("归档文档成功, id={}", id);
     }
 
+    @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "documents", key = "#id")
-    public void updateStatus(Long id, DocumentStatus status, Long updaterId) {
+    public void updateStatus(final Long id, final DocumentStatus status, final Long updaterId) {
         log.info("更新文档状态, id={}, status={}, updaterId={}", id, status, updaterId);
 
         if (status == null) {
@@ -176,7 +179,7 @@ public class DocumentServiceImpl implements IDocumentService {
 
         documentPermissionService.validateDocumentUpdateAccess(id, updaterId);
 
-        Document document = getByIdWithoutView(id);
+        final Document document = getByIdWithoutView(id);
 
         document.setStatus(status.getCode());
         documentMapper.updateById(document);
@@ -184,14 +187,14 @@ public class DocumentServiceImpl implements IDocumentService {
         log.info("更新文档状态成功, id={}, status={}", id, status);
     }
 
-    public void delete(Long id, Long deleterId) {
+    public void delete(final Long id, final Long deleterId) {
         log.info("删除文档, id={}, deleterId={}", id, deleterId);
 
         documentPermissionService.validateDocumentDeleteAccess(id, deleterId);
 
         getByIdWithoutView(id);
 
-        Document update = new Document();
+        final Document update = new Document();
         update.setId(id);
         update.setDeletedBy(deleterId);
         documentMapper.updateById(update);
@@ -204,18 +207,18 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public void delete(Long id) {
+    public void delete(final Long id) {
         delete(id, SecurityUtils.getCurrentUserId().orElse(null));
     }
 
-    public Document getByIdWithoutView(Long id) {
+    public Document getByIdWithoutView(final Long id) {
         log.info("查询文档详情(不增加浏览次数), id={}", id);
 
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
 
-        Document document = documentMapper.selectById(id);
+        final Document document = documentMapper.selectById(id);
         if (document == null) {
             log.warn("文档不存在, id={}", id);
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档不存在");
@@ -224,21 +227,21 @@ public class DocumentServiceImpl implements IDocumentService {
         return document;
     }
 
-    public PageResult<Document> listDocuments(Long projectId, Integer page, Integer size) {
+    public PageResult<Document> listDocuments(final Long projectId, final Integer page, final Integer size) {
         return listDocuments(page, size, null, projectId, null, null);
     }
 
-    public PageResult<Document> listDocuments(Integer page, Integer pageSize, String keyword,
-                                               Long projectId, String type, Integer status) {
+    public PageResult<Document> listDocuments(final Integer page, final Integer pageSize, final String keyword,
+                                               final Long projectId, final String type, final Integer status) {
         return documentSearchService.listDocuments(page, pageSize, keyword, projectId, type, status);
     }
 
-    public List<Document> searchByKeyword(String keyword) {
+    public List<Document> searchByKeyword(final String keyword) {
         return documentSearchService.searchByKeyword(keyword);
     }
 
     @Override
-    public PageResult<Document> listByProject(Long projectId, Integer page, Integer pageSize, Long userId) {
+    public PageResult<Document> listByProject(final Long projectId, final Integer page, final Integer pageSize, final Long userId) {
         log.info("查询项目文档列表, projectId={}, page={}, pageSize={}, userId={}", projectId, page, pageSize, userId);
 
         documentPermissionService.validateProjectAccess(projectId, userId);
@@ -251,7 +254,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public List<Document> listByProject(Long projectId, Long userId) {
+    public List<Document> listByProject(final Long projectId, final Long userId) {
         log.info("查询项目的所有文档, projectId={}, userId={}", projectId, userId);
 
         documentPermissionService.validateProjectAccess(projectId, userId);
@@ -264,13 +267,13 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public List<Document> listByCreator(Long creatorId, Long userId) {
+    public List<Document> listByCreator(final Long creatorId, final Long userId) {
         log.info("查询用户创建的文档, creatorId={}, userId={}", creatorId, userId);
         return documentSearchService.listByCreator(creatorId);
     }
 
     @Override
-    public int countByProject(Long projectId, Long userId) {
+    public int countByProject(final Long projectId, final Long userId) {
         log.info("统计项目文档数量, projectId={}, userId={}", projectId, userId);
 
         documentPermissionService.validateProjectAccess(projectId, userId);
@@ -279,7 +282,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public int countByCreator(Long creatorId, Long userId) {
+    public int countByCreator(final Long creatorId, final Long userId) {
         log.info("统计用户创建的文档数量, creatorId={}, userId={}", creatorId, userId);
 
         documentPermissionService.validateCreatorAccess(creatorId, userId);
@@ -289,13 +292,13 @@ public class DocumentServiceImpl implements IDocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<Document> listAllDocuments(Integer page, Integer pageSize,
-                                                 Long projectId, String status, String keyword) {
+    public PageResult<Document> listAllDocuments(final Integer page, final Integer pageSize,
+                                                 final Long projectId, final String status, final String keyword) {
         return documentSearchService.listAllDocuments(page, pageSize, projectId, status, keyword);
     }
 
     @Override
-    public PageResult<Document> searchDocuments(DocumentSearchRequest request, Long userId) {
+    public PageResult<Document> searchDocuments(final DocumentSearchRequest request, final Long userId) {
         log.info("搜索文档, userId={}", userId);
 
         if (userId == null) {
@@ -306,7 +309,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public int getWeeklyViewCount(Long documentId, Long userId) {
+    public int getWeeklyViewCount(final Long documentId, final Long userId) {
         log.info("获取文档周浏览量, documentId={}, userId={}", documentId, userId);
 
         documentPermissionService.validateDocumentAccess(documentId, userId);
@@ -316,7 +319,7 @@ public class DocumentServiceImpl implements IDocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<Long, String> getProjectNames(List<Long> projectIds, Long userId) {
+    public Map<Long, String> getProjectNames(final List<Long> projectIds, final Long userId) {
         log.info("批量获取项目名称, projectIds={}, userId={}", projectIds, userId);
 
         if (projectIds == null || projectIds.isEmpty()) {
@@ -324,9 +327,9 @@ public class DocumentServiceImpl implements IDocumentService {
         }
 
         try {
-            List<Project> projects = projectService.listByIds(projectIds);
+            final List<Project> projects = projectService.listByIds(projectIds);
 
-            for (Project project : projects) {
+            for (final Project project : projects) {
                 documentPermissionService.validateProjectAccess(project.getId(), userId);
             }
 
@@ -343,7 +346,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public Document upload(DocumentUploadRequest request, Long uploaderId) throws IOException {
+    public Document upload(final DocumentUploadRequest request, final Long uploaderId) throws IOException {
         log.info("上传文档, uploaderId={}", uploaderId);
 
         if (uploaderId == null) {
@@ -352,7 +355,7 @@ public class DocumentServiceImpl implements IDocumentService {
         if (request == null || request.getProjectId() == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
-        MultipartFile file = request.getFile();
+        final MultipartFile file = request.getFile();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "上传文件不能为空");
         }
@@ -362,7 +365,7 @@ public class DocumentServiceImpl implements IDocumentService {
 
         documentPermissionService.validateProjectCreateAccess(request.getProjectId(), uploaderId);
 
-        Document document = new Document();
+        final Document document = new Document();
         document.setProjectId(request.getProjectId());
         document.setFolderId(request.getFolderId() != null ? request.getFolderId() : 0L);
         document.setCreatorId(uploaderId);
@@ -380,7 +383,7 @@ public class DocumentServiceImpl implements IDocumentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"documents", "documentVersions"}, allEntries = true)
-    public DocumentVersion uploadVersion(Long documentId, MultipartFile file, String changes, Long updaterId) throws IOException {
+    public DocumentVersion uploadVersion(final Long documentId, final MultipartFile file, final String changes, final Long updaterId) throws IOException {
         log.info("上传文档新版本, documentId={}, updaterId={}", documentId, updaterId);
 
         if (updaterId == null) {
@@ -396,7 +399,7 @@ public class DocumentServiceImpl implements IDocumentService {
         // 验证文档更新权限
         documentPermissionService.validateDocumentUpdateAccess(documentId, updaterId);
 
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -405,14 +408,14 @@ public class DocumentServiceImpl implements IDocumentService {
         validateUploadFile(file);
 
         // 保存文件
-        String fileUrl = resolveFileUrl(file);
+        final String fileUrl = resolveFileUrl(file);
 
         // 计算新版本号
-        String currentVersion = document.getCurrentVersion();
-        String newVersion = generateNextVersion(currentVersion);
+        final String currentVersion = document.getCurrentVersion();
+        final String newVersion = generateNextVersion(currentVersion);
 
         // 插入 DocumentVersion 记录
-        DocumentVersion versionRecord = new DocumentVersion();
+        final DocumentVersion versionRecord = new DocumentVersion();
         versionRecord.setDocumentId(documentId);
         versionRecord.setVersionNumber(newVersion);
         versionRecord.setTitle(document.getTitle());
@@ -439,17 +442,17 @@ public class DocumentServiceImpl implements IDocumentService {
         return versionRecord;
     }
 
-    private String generateNextVersion(String currentVersion) {
+    private String generateNextVersion(final String currentVersion) {
         if (StringUtils.isBlank(currentVersion)) {
             return "1.0";
         }
         try {
-            String[] parts = currentVersion.split("\\.");
+            final String[] parts = currentVersion.split("\\.");
             if (parts.length >= 2) {
-                int minor = Integer.parseInt(parts[parts.length - 1]);
-                StringBuilder sb = new StringBuilder();
+                final int minor = Integer.parseInt(parts[parts.length - 1]);
+                final StringBuilder sb = new StringBuilder();
                 for (int i = 0; i < parts.length - 1; i++) {
-                    sb.append(parts[i]).append(".");
+                    sb.append(parts[i]).append('.');
                 }
                 sb.append(minor + 1);
                 return sb.toString();
@@ -463,7 +466,7 @@ public class DocumentServiceImpl implements IDocumentService {
 
 
     @Override
-    public DocumentDownloadInfo getDownloadInfo(Long id, Long userId) {
+    public DocumentDownloadInfo getDownloadInfo(final Long id, final Long userId) {
         log.info("获取文档下载信息, id={}, userId={}", id, userId);
 
         if (userId == null) {
@@ -471,8 +474,8 @@ public class DocumentServiceImpl implements IDocumentService {
         }
 
         documentPermissionService.validateDocumentAccess(id, userId);
-        Document document = getByIdWithoutView(id);
-        DocumentDownloadInfo info = new DocumentDownloadInfo();
+        final Document document = getByIdWithoutView(id);
+        final DocumentDownloadInfo info = new DocumentDownloadInfo();
         info.setFileUrl(resolveDownloadUrl(document.getFileUrl()));
         info.setFileName(document.getTitle());
         info.setFileSize(document.getFileSize());
@@ -481,23 +484,23 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public void downloadDocument(Long id, Long userId, HttpServletResponse response) throws IOException {
+    public void downloadDocument(final Long id, final Long userId, final HttpServletResponse response) throws IOException {
         log.info("下载文档, id={}, userId={}", id, userId);
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         documentPermissionService.validateDocumentAccess(id, userId);
-        Document document = getByIdWithoutView(id);
+        final Document document = getByIdWithoutView(id);
         if (StringUtils.isBlank(document.getFileUrl())) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档文件不存在");
         }
 
-        String encodedFilename = URLEncoder.encode(
+        final String encodedFilename = URLEncoder.encode(
                 StringUtils.defaultIfBlank(document.getTitle(), "document"),
                 StandardCharsets.UTF_8
         );
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename);
-        String downloadUrl = resolveDownloadUrl(document.getFileUrl());
+        final String downloadUrl = resolveDownloadUrl(document.getFileUrl());
         response.sendRedirect(downloadUrl);
 
         // Record download access for recent-documents tracking
@@ -505,18 +508,18 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public boolean isFavorited(Long documentId, Long userId) {
+    public boolean isFavorited(final Long documentId, final Long userId) {
         log.info("检查文档收藏状态, documentId={}, userId={}", documentId, userId);
         return documentFavoriteService.isFavorited(documentId, userId);
     }
 
     @Override
-    public int getFavoriteCount(Long documentId, Long userId) {
+    public int getFavoriteCount(final Long documentId, final Long userId) {
         log.info("获取文档收藏数量, documentId={}, userId={}", documentId, userId);
         return documentFavoriteService.getFavoriteCount(documentId);
     }
 
-    private void validateDocument(Document document, boolean isCreate) {
+    private void validateDocument(final Document document, final boolean isCreate) {
         if (document == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档信息不能为空");
         }
@@ -541,7 +544,7 @@ public class DocumentServiceImpl implements IDocumentService {
         }
     }
 
-    private void setDefaultDocumentValues(Document document) {
+    private void setDefaultDocumentValues(final Document document) {
         if (document.getStatus() == null) {
             document.setStatus(0);
         }
@@ -563,7 +566,7 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public Long create(Document document) {
+    public Long create(final Document document) {
         validateDocument(document, true);
         setDefaultDocumentValues(document);
         documentMapper.insert(document);
@@ -574,24 +577,22 @@ public class DocumentServiceImpl implements IDocumentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "documents", key = "#documentId")
-    public Document updateDocument(Long documentId, UpdateDocumentRequest request, Long updaterId) {
+    public Document updateDocument(final Long documentId, final UpdateDocumentRequest request, final Long updaterId) {
         log.info("更新文档, documentId={}, updaterId={}", documentId, updaterId);
 
         documentPermissionService.validateDocumentUpdateAccess(documentId, updaterId);
 
-        Document existing = getByIdWithoutView(documentId);
+        final Document existing = getByIdWithoutView(documentId);
 
-        boolean contentChanged = request.getContent() != null
+        final boolean contentChanged = request.getContent() != null
                 && !request.getContent().equals(existing.getContent());
 
         // Enforce mandatory changelog when content changes
-        if (contentChanged) {
-            if (StringUtils.isBlank(request.getChangelog())) {
-                throw new BusinessException(ResultCode.PARAM_ERROR, "文档内容发生变更时，必须提供变更说明（changelog）");
-            }
+        if (contentChanged && StringUtils.isBlank(request.getChangelog())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档内容发生变更时，必须提供变更说明（changelog）");
         }
 
-        Document update = new Document();
+        final Document update = new Document();
         update.setId(documentId);
         update.setTitle(request.getTitle());
         update.setContent(request.getContent());
@@ -629,18 +630,18 @@ public class DocumentServiceImpl implements IDocumentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "documents", key = "#documentId")
-    public Document autosave(Long documentId, AutosaveRequest request, Long userId) {
+    public Document autosave(final Long documentId, final AutosaveRequest request, final Long userId) {
         log.info("自动保存文档, documentId={}, userId={}", documentId, userId);
 
         // Reuse the same permission check as formal update
         documentPermissionService.validateDocumentUpdateAccess(documentId, userId);
 
-        Document existing = getByIdWithoutView(documentId);
+        final Document existing = getByIdWithoutView(documentId);
 
         // Debounce: skip if both title and content are unchanged
-        boolean titleChanged = request.getTitle() != null
+        final boolean titleChanged = request.getTitle() != null
                 && !request.getTitle().equals(existing.getTitle());
-        boolean contentChanged = request.getContent() != null
+        final boolean contentChanged = request.getContent() != null
                 && !request.getContent().equals(existing.getContent());
 
         if (!titleChanged && !contentChanged) {
@@ -648,7 +649,7 @@ public class DocumentServiceImpl implements IDocumentService {
             return existing;
         }
 
-        Document update = new Document();
+        final Document update = new Document();
         update.setId(documentId);
         update.setTitle(request.getTitle());
         update.setContent(request.getContent());
@@ -666,27 +667,27 @@ public class DocumentServiceImpl implements IDocumentService {
     }
 
     @Override
-    public void update(Long id, Document document, String changeLog) {
+    public void update(final Long id, final Document document, String changeLog) {
         document.setId(id);
         documentMapper.updateById(document);
         triggerIndexDocument(document);
     }
 
     @Override
-    public void deleteDocument(Long documentId, Long deleterId) {
+    public void deleteDocument(final Long documentId, final Long deleterId) {
         delete(documentId, deleterId);
     }
 
     @Override
-    public int batchDelete(List<Long> ids, Long deleterId) {
-        for (Long id : ids) {
+    public int batchDelete(final List<Long> ids, final Long deleterId) {
+        for (final Long id : ids) {
             delete(id, deleterId);
         }
         return ids.size();
     }
 
     @Override
-    public void toggleFavorite(Long documentId, Long userId, boolean favorite) {
+    public void toggleFavorite(final Long documentId, final Long userId, final boolean favorite) {
         log.info("切换文档收藏状态, documentId={}, userId={}, favorite={}", documentId, userId, favorite);
         documentFavoriteService.toggleFavorite(documentId, userId, favorite);
     }
@@ -694,7 +695,7 @@ public class DocumentServiceImpl implements IDocumentService {
     /**
      * Resolve file URL for upload: use MinIO when enabled, fall back to local disk storage.
      */
-    private String resolveFileUrl(MultipartFile file) {
+    private String resolveFileUrl(final MultipartFile file) {
         if (minioEnabled && minioService != null) {
             try {
                 return minioService.upload(
@@ -711,13 +712,13 @@ public class DocumentServiceImpl implements IDocumentService {
         try {
             // #2 防御纵深: 原始文件名客户端可控（Servlet 容器不保证剥离路径分隔符）——
             // 存储主名改用 UUID，仅保留白名单化的扩展名，并做 normalize + startsWith 目录边界校验（与读端防护对齐）
-            String filename = System.currentTimeMillis() + "-"
+            final String filename = System.currentTimeMillis() + "-"
                     + UUID.randomUUID().toString().replace("-", "")
                     + extractSafeExtension(file.getOriginalFilename());
-            Path uploadPath = Paths.get(localUploadDir);
+            final Path uploadPath = Paths.get(localUploadDir);
             Files.createDirectories(uploadPath);
-            Path targetPath = uploadPath.resolve(filename).normalize();
-            Path uploadRoot = uploadPath.normalize().toAbsolutePath();
+            final Path targetPath = uploadPath.resolve(filename).normalize();
+            final Path uploadRoot = uploadPath.normalize().toAbsolutePath();
             if (!targetPath.toAbsolutePath().startsWith(uploadRoot)) {
                 log.warn("上传文件名路径越界已拒绝, originalName={}", file.getOriginalFilename());
                 throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "非法的文件名");
@@ -727,7 +728,7 @@ public class DocumentServiceImpl implements IDocumentService {
             return "/api/v1/documents/files/" + filename;
         } catch (IOException e) {
             log.error("文件保存到本地磁盘失败: {}", e.getMessage(), e);
-            throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "文件保存失败: " + e.getMessage());
+            throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED, "文件保存失败: " + e.getMessage(), e);
         }
     }
 
@@ -735,24 +736,24 @@ public class DocumentServiceImpl implements IDocumentService {
      * #2: 从原始文件名提取白名单化的扩展名（含"."），剥离一切路径成分。
      * 仅用于保留下载时 Content-Type 推断；文件主名已改用 UUID，用户输入不再参与存储路径。
      */
-    private String extractSafeExtension(String originalFilename) {
+    private String extractSafeExtension(final String originalFilename) {
         if (originalFilename == null || originalFilename.isBlank()) {
             return "";
         }
-        String fileName = Paths.get(originalFilename).getFileName().toString();
-        int dotIndex = fileName.lastIndexOf('.');
+        final String fileName = Paths.get(originalFilename).getFileName().toString();
+        final int dotIndex = fileName.lastIndexOf('.');
         // 无扩展名或以点开头（隐藏文件形态）一律视为无扩展名
         if (dotIndex <= 0) {
             return "";
         }
-        String ext = fileName.substring(dotIndex);
+        final String ext = fileName.substring(dotIndex);
         return ext.matches("\\.[A-Za-z0-9]{1,10}") ? ext : "";
     }
 
     /**
      * Resolve download URL: generate presigned URL when MinIO is enabled, return stored URL otherwise.
      */
-    private String resolveDownloadUrl(String fileUrl) {
+    private String resolveDownloadUrl(final String fileUrl) {
         if (minioEnabled && minioService != null && !fileUrl.startsWith("/api/v1/")) {
             try {
                 return minioService.generatePresignedGetUrl(fileUrl);
@@ -770,34 +771,34 @@ public class DocumentServiceImpl implements IDocumentService {
      * @param file 上传的文件
      * @throws BusinessException 当文件大小超过限制或类型不在白名单中时抛出
      */
-    private void validateUploadFile(MultipartFile file) {
+    private void validateUploadFile(final MultipartFile file) {
         // 使用默认值或配置值
-        long maxSize = uploadProperties != null ? uploadProperties.getMaxFileSize() : 524288000L; // 默认 500MB
+        final long maxSize = uploadProperties != null ? uploadProperties.getMaxFileSize() : 524_288_000L; // 默认 500MB
 
         // 验证文件大小
         if (file.getSize() > maxSize) {
-            String maxSizeMB = String.format("%.2f", maxSize / (1024.0 * 1024.0));
+            final String maxSizeMB = String.format("%.2f", maxSize / (1024.0 * 1024.0));
             throw new BusinessException(ResultCode.PARAM_ERROR,
                 String.format("文件大小超过限制，最大允许 %sMB", maxSizeMB));
         }
 
         // 验证文件类型
-        String originalFilename = file.getOriginalFilename();
+        final String originalFilename = file.getOriginalFilename();
         if (StringUtils.isBlank(originalFilename)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文件名不能为空");
         }
 
-        String fileExtension = getFileExtension(originalFilename);
+        final String fileExtension = getFileExtension(originalFilename);
         if (StringUtils.isBlank(fileExtension)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "无法识别文件类型，请确保文件有扩展名");
         }
 
         // 使用默认白名单或配置白名单
-        List<String> allowedTypes = uploadProperties != null && uploadProperties.getAllowedTypes() != null
+        final List<String> allowedTypes = uploadProperties != null && uploadProperties.getAllowedTypes() != null
             ? uploadProperties.getAllowedTypes()
             : getDefaultAllowedTypes();
 
-        if (!allowedTypes.contains(fileExtension.toLowerCase())) {
+        if (!allowedTypes.contains(fileExtension.toLowerCase(Locale.ROOT))) {
             throw new BusinessException(ResultCode.PARAM_ERROR,
                 String.format("不支持的文件类型：%s。支持的类型：%s",
                     fileExtension,
@@ -824,12 +825,12 @@ public class DocumentServiceImpl implements IDocumentService {
      * @param filename 文件名
      * @return 扩展名（不包含点号），如果无扩展名返回空字符串
      */
-    private String getFileExtension(String filename) {
+    private String getFileExtension(final String filename) {
         if (StringUtils.isBlank(filename)) {
             return "";
         }
 
-        int lastDotIndex = filename.lastIndexOf('.');
+        final int lastDotIndex = filename.lastIndexOf('.');
         if (lastDotIndex == -1 || lastDotIndex == filename.length() - 1) {
             return "";
         }
@@ -837,7 +838,7 @@ public class DocumentServiceImpl implements IDocumentService {
         return filename.substring(lastDotIndex + 1);
     }
 
-    private void triggerIndexDocument(Document document) {
+    private void triggerIndexDocument(final Document document) {
         if (document == null || document.getId() == null) {
             return;
         }
@@ -849,7 +850,7 @@ public class DocumentServiceImpl implements IDocumentService {
         }
     }
 
-    private void triggerDeleteDocument(Long documentId) {
+    private void triggerDeleteDocument(final Long documentId) {
         if (documentId == null) {
             return;
         }

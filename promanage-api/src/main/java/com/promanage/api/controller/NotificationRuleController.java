@@ -32,17 +32,17 @@ public class NotificationRuleController {
     @PreAuthorize("hasAuthority('notification:view')")
     @GetMapping
     public Result<List<NotificationRule>> getUserRules() {
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-        List<NotificationRule> rules = notificationRuleService.getUserRules(currentUserId);
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        final List<NotificationRule> rules = notificationRuleService.getUserRules(currentUserId);
         return Result.success(rules);
     }
 
     @Operation(summary = "Create a notification rule")
     @PreAuthorize("hasAuthority('notification:update')")
     @PostMapping
-    public Result<NotificationRule> createRule(@RequestBody NotificationRuleRequest request) {
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-        NotificationRule rule = notificationRuleService.createRule(
+    public Result<NotificationRule> createRule(@RequestBody final NotificationRuleRequest request) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        final NotificationRule rule = notificationRuleService.createRule(
                 currentUserId,
                 request.getEventType(),
                 request.getChannel(),
@@ -55,10 +55,10 @@ public class NotificationRuleController {
     @PreAuthorize("hasAuthority('notification:update')")
     @PutMapping("/{id}")
     public Result<NotificationRule> updateRule(
-            @Parameter(description = "Rule ID") @PathVariable Long id,
-            @RequestBody NotificationRuleRequest request) {
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
-        NotificationRule rule = notificationRuleService.updateRule(
+            @Parameter(description = "Rule ID") @PathVariable final Long id,
+            @RequestBody final NotificationRuleRequest request) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+        final NotificationRule rule = notificationRuleService.updateRule(
                 id,
                 currentUserId,
                 request.getEnabled(),
@@ -72,8 +72,8 @@ public class NotificationRuleController {
     @PreAuthorize("hasAuthority('notification:delete')")
     @DeleteMapping("/{id}")
     public Result<Boolean> deleteRule(
-            @Parameter(description = "Rule ID") @PathVariable Long id) {
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
+            @Parameter(description = "Rule ID") @PathVariable final Long id) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(null);
         notificationRuleService.deleteRule(id, currentUserId);
         return Result.success(true);
     }

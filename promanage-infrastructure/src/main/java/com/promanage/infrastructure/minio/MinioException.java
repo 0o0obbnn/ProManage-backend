@@ -5,8 +5,9 @@ package com.promanage.infrastructure.minio;
  * Wraps the underlying SDK exception with a descriptive message.
  */
 public class MinioException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
 
-    public MinioException(String message, Throwable cause) {
+    public MinioException(final String message, final Throwable cause) {
         super(message, cause);
     }
 }

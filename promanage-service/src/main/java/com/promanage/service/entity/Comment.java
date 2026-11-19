@@ -21,6 +21,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tb_comment")
 @Schema(description = "评论信息")
 public class Comment extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 实体类型：DOCUMENT-文档, TASK-任务, CHANGE_REQUEST-变更请求, TEST_CASE-测试用例

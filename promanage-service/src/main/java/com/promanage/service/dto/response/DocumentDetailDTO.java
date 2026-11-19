@@ -79,7 +79,7 @@ public class DocumentDetailDTO {
      * @param document Document实体
      * @return DocumentDetailDTO对象
      */
-    public static DocumentDetailDTO fromEntity(Document document) {
+    public static DocumentDetailDTO fromEntity(final Document document) {
         if (document == null) {
             return null;
         }

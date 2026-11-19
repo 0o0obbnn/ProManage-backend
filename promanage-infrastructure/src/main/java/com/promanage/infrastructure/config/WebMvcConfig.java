@@ -26,7 +26,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private final TenantInterceptor tenantInterceptor;
 
     @Override
-    public void addInterceptors(InterceptorRegistry registry) {
+    public void addInterceptors(final InterceptorRegistry registry) {
         // 租户拦截器 - 必须在所有API请求之前执行
         registry.addInterceptor(tenantInterceptor)
                 .addPathPatterns("/api/**")

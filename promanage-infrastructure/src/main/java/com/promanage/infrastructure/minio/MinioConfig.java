@@ -21,7 +21,7 @@ import org.springframework.util.StringUtils;
 public class MinioConfig {
 
     @Bean
-    public MinioClient minioClient(MinioProperties properties) {
+    public MinioClient minioClient(final MinioProperties properties) {
         log.info("Configuring MinIO client, endpoint={}, bucket={}",
                 properties.getEndpoint(), properties.getBucket());
 
@@ -38,8 +38,8 @@ public class MinioConfig {
     }
 
     @Bean
-    public MinioService minioService(MinioClient minioClient, MinioProperties properties) {
-        MinioService service = new MinioService(
+    public MinioService minioService(final MinioClient minioClient, final MinioProperties properties) {
+        final MinioService service = new MinioService(
                 minioClient,
                 properties.getBucket(),
                 properties.getPresignedUrlExpiryMinutes()

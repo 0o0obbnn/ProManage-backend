@@ -52,21 +52,21 @@ public class AdminController {
     @PreAuthorize("hasAuthority('permission:view')")
     @Operation(summary = "角色列表")
     public Result<List<Map<String, Object>>> getRoleList() {
-        List<Role> roles = roleService.listAll();
-        List<Map<String, Object>> result = roles.stream().map(this::toRoleItem).toList();
+        final List<Role> roles = roleService.listAll();
+        final List<Map<String, Object>> result = roles.stream().map(this::toRoleItem).toList();
         return Result.success(result);
     }
 
     @GetMapping("/roles/{roleId}/permissions")
     @PreAuthorize("hasAuthority('permission:view')")
     @Operation(summary = "角色权限树")
-    public Result<List<Map<String, Object>>> getRolePermissions(@PathVariable Long roleId) {
-        Set<String> selectedCodes = roleService.getRolePermissions(roleId).stream()
+    public Result<List<Map<String, Object>>> getRolePermissions(@PathVariable final Long roleId) {
+        final Set<String> selectedCodes = roleService.getRolePermissions(roleId).stream()
                 .map(Permission::getPermissionCode)
                 .filter(Objects::nonNull)
                 .collect(LinkedHashSet::new, Set::add, Set::addAll);
-        List<PermissionTreeResponse> tree = permissionService.getPermissionTree();
-        List<Map<String, Object>> payload = tree.stream()
+        final List<PermissionTreeResponse> tree = permissionService.getPermissionTree();
+        final List<Map<String, Object>> payload = tree.stream()
                 .map(node -> toPermissionNode(node, selectedCodes))
                 .toList();
         return Result.success(payload);
@@ -75,8 +75,8 @@ public class AdminController {
     @PutMapping("/roles/{roleId}/permissions")
     @PreAuthorize("hasAuthority('permission:assign')")
     @Operation(summary = "更新角色权限")
-    public Result<Map<String, Object>> updateRolePermissions(@PathVariable Long roleId,
-                                                             @RequestBody(required = false) UpdateRolePermissionsRequest payload) {
+    public Result<Map<String, Object>> updateRolePermissions(@PathVariable final Long roleId,
+                                                             @RequestBody(required = false) final UpdateRolePermissionsRequest payload) {
         List<Long> permissionIds = payload == null || payload.getPermissionIds() == null
                 ? List.of() : payload.getPermissionIds();
         if (permissionIds.isEmpty()) {
@@ -90,17 +90,17 @@ public class AdminController {
     @PreAuthorize("hasAuthority('audit:view')")
     @Operation(summary = "审计日志分页")
     public Result<Map<String, Object>> getAuditLogs(
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(defaultValue = "1") final int page,
+            @RequestParam(defaultValue = "20") final int pageSize,
             @RequestParam(required = false) String actorName,
-            @RequestParam(required = false) String action,
-            @RequestParam(required = false) String resourceType,
-            @RequestParam(required = false) String startAt,
-            @RequestParam(required = false) String endAt) {
-        int safePage = Math.max(1, page);
-        int safePageSize = Math.max(1, pageSize);
-        Page<AuditLog> pageParam = new Page<>(safePage, safePageSize);
-        LambdaQueryWrapper<AuditLog> wrapper = new LambdaQueryWrapper<AuditLog>()
+            @RequestParam(required = false) final String action,
+            @RequestParam(required = false) final String resourceType,
+            @RequestParam(required = false) final String startAt,
+            @RequestParam(required = false) final String endAt) {
+        final int safePage = Math.max(1, page);
+        final int safePageSize = Math.max(1, pageSize);
+        final Page<AuditLog> pageParam = new Page<>(safePage, safePageSize);
+        final LambdaQueryWrapper<AuditLog> wrapper = new LambdaQueryWrapper<AuditLog>()
                 .orderByDesc(AuditLog::getOccurredAt)
                 .orderByDesc(AuditLog::getAuditId);
 
@@ -119,27 +119,27 @@ public class AdminController {
             wrapper.le(AuditLog::getOccurredAt, LocalDateTime.parse(endAt));
         }
 
-        Page<AuditLog> pageResult = auditLogService.queryAuditLogs(pageParam, wrapper);
-        List<Map<String, Object>> list = pageResult.getRecords().stream().map(this::toAuditItem).toList();
+        final Page<AuditLog> pageResult = auditLogService.queryAuditLogs(pageParam, wrapper);
+        final List<Map<String, Object>> list = pageResult.getRecords().stream().map(this::toAuditItem).toList();
         return Result.success(toPageResult(list, safePage, safePageSize, pageResult.getTotal()));
     }
 
     @GetMapping("/audit-logs/{logId}")
     @PreAuthorize("hasAuthority('audit:view')")
     @Operation(summary = "审计日志详情")
-    public Result<Map<String, Object>> getAuditLogDetail(@PathVariable Long logId) {
-        AuditLog auditLog = auditLogService.getAuditLogById(logId);
+    public Result<Map<String, Object>> getAuditLogDetail(@PathVariable final Long logId) {
+        final AuditLog auditLog = auditLogService.getAuditLogById(logId);
         if (auditLog == null) {
             return Result.error(404, "审计日志不存在");
         }
-        Map<String, Object> detail = new LinkedHashMap<>(toAuditItem(auditLog));
+        final Map<String, Object> detail = new LinkedHashMap<>(toAuditItem(auditLog));
         detail.put("beforeJson", parsePayload(auditLog.getBeforePayload()));
         detail.put("afterJson", parsePayload(auditLog.getAfterPayload()));
         return Result.success(detail);
     }
 
-    private Map<String, Object> toRoleItem(Role role) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toRoleItem(final Role role) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", role.getId());
         item.put("roleCode", role.getRoleCode());
         item.put("roleName", role.getRoleName());
@@ -147,12 +147,12 @@ public class AdminController {
         return item;
     }
 
-    private Map<String, Object> toPermissionNode(PermissionTreeResponse node, Set<String> selectedCodes) {
-        Map<String, Object> result = new LinkedHashMap<>();
+    private Map<String, Object> toPermissionNode(final PermissionTreeResponse node, final Set<String> selectedCodes) {
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("code", node.getPermissionCode());
         result.put("name", node.getPermissionName());
         result.put("checked", selectedCodes.contains(node.getPermissionCode()));
-        List<PermissionTreeResponse> children = node.getChildren() == null ? List.of() : node.getChildren();
+        final List<PermissionTreeResponse> children = node.getChildren() == null ? List.of() : node.getChildren();
         if (!children.isEmpty()) {
             result.put("children", children.stream()
                     .map(child -> toPermissionNode(child, selectedCodes))
@@ -161,12 +161,12 @@ public class AdminController {
         return result;
     }
 
-    private List<Long> resolvePermissionIdsByCode(UpdateRolePermissionsRequest payload) {
+    private List<Long> resolvePermissionIdsByCode(final UpdateRolePermissionsRequest payload) {
         if (payload == null || payload.getPermissionCodes() == null) {
             return List.of();
         }
-        Set<String> codeSet = new LinkedHashSet<>();
-        for (String code : payload.getPermissionCodes()) {
+        final Set<String> codeSet = new LinkedHashSet<>();
+        for (final String code : payload.getPermissionCodes()) {
             if (code != null && !code.isBlank()) {
                 codeSet.add(code);
             }
@@ -174,9 +174,9 @@ public class AdminController {
         if (codeSet.isEmpty()) {
             return List.of();
         }
-        List<PermissionResponse> allPermissions = permissionService.listAllPermissions();
-        List<Long> ids = new ArrayList<>();
-        for (PermissionResponse permission : allPermissions) {
+        final List<PermissionResponse> allPermissions = permissionService.listAllPermissions();
+        final List<Long> ids = new ArrayList<>();
+        for (final PermissionResponse permission : allPermissions) {
             if (permission != null && codeSet.contains(permission.getPermissionCode())) {
                 ids.add(permission.getId());
             }
@@ -184,16 +184,16 @@ public class AdminController {
         return ids;
     }
 
-    private Map<String, Object> toAuditItem(AuditLog log) {
+    private Map<String, Object> toAuditItem(final AuditLog log) {
         String actorName = "system";
         if (log.getActorId() != null) {
-            User actor = userService.findById(log.getActorId());
+            final User actor = userService.findById(log.getActorId());
             if (actor != null && actor.getUsername() != null && !actor.getUsername().isBlank()) {
                 actorName = actor.getUsername();
             }
         }
 
-        Map<String, Object> item = new LinkedHashMap<>();
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", log.getAuditId());
         item.put("actorName", actorName);
         item.put("action", log.getAction());
@@ -205,13 +205,13 @@ public class AdminController {
         return item;
     }
 
-    private String formatDateTime(LocalDateTime value) {
+    private String formatDateTime(final LocalDateTime value) {
         return value == null ? null : value.toString();
     }
 
-    private Map<String, Object> toPageResult(List<Map<String, Object>> list, int page, int pageSize, long total) {
-        int totalPages = (int) Math.ceil(total / (double) Math.max(1, pageSize));
-        Map<String, Object> data = new LinkedHashMap<>();
+    private Map<String, Object> toPageResult(final List<Map<String, Object>> list, final int page, final int pageSize, final long total) {
+        final int totalPages = (int) Math.ceil(total / (double) Math.max(1, pageSize));
+        final Map<String, Object> data = new LinkedHashMap<>();
         data.put("list", list);
         data.put("total", total);
         data.put("page", page);
@@ -220,7 +220,7 @@ public class AdminController {
         return data;
     }
 
-    private Object parsePayload(String payload) {
+    private Object parsePayload(final String payload) {
         if (payload == null || payload.isBlank()) {
             return null;
         }

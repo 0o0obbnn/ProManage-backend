@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 @TableName("tb_ai_thread_metadata")
 @Schema(description = "Metadata for AI threads")
 public class AiThreadMetadata implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     @TableId
     private String threadId;

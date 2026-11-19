@@ -42,9 +42,9 @@ public class JobController {
     @PostMapping
     @Idempotent
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Result<JobResponse>> submitJob(@RequestBody JobSubmitRequest request) {
-        Long userId = SecurityUtils.getCurrentUserIdOrThrow();
-        Job job = jobService.submit(request.getType(), request.getPayload(), userId, resolveOrgId(userId));
+    public ResponseEntity<Result<JobResponse>> submitJob(@RequestBody final JobSubmitRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserIdOrThrow();
+        final Job job = jobService.submit(request.getType(), request.getPayload(), userId, resolveOrgId());
         return ResponseEntity.accepted()
                 .location(URI.create("/api/v1/jobs/" + job.getJobId()))
                 .body(Result.success(JobResponse.of(job)));
@@ -53,21 +53,21 @@ public class JobController {
     @Operation(summary = "查询作业状态")
     @GetMapping("/{jobId}")
     @PreAuthorize("isAuthenticated()")
-    public Result<JobResponse> getJob(@PathVariable String jobId) {
-        Job job = jobService.getJob(jobId);
+    public Result<JobResponse> getJob(@PathVariable final String jobId) {
+        final Job job = jobService.getJob(jobId);
         return Result.success(JobResponse.of(job));
     }
 
     @Operation(summary = "取消作业")
     @PostMapping("/{jobId}/cancel")
     @PreAuthorize("isAuthenticated()")
-    public Result<JobResponse> cancel(@PathVariable String jobId) {
-        Job job = jobService.cancel(jobId);
+    public Result<JobResponse> cancel(@PathVariable final String jobId) {
+        final Job job = jobService.cancel(jobId);
         return Result.success(JobResponse.of(job));
     }
 
     /** 从用户上下文解析组织 ID（默认 1L，测试环境兼容） */
-    private Long resolveOrgId(Long userId) {
+    private Long resolveOrgId() {
         try {
             return 1L; // 治理版默认租户；转型期接 TenantContext
         } catch (Exception e) {
@@ -94,12 +94,14 @@ public class JobController {
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
 
-        static JobResponse of(Job job) {
-            JobResponse r = new JobResponse();
+        static JobResponse of(final Job job) {
+            final JobResponse r = new JobResponse();
             r.jobId = job.getJobId();
             r.type = job.getType();
-            JobStatus status = JobStatus.getByCode(job.getStatus());
-            r.status = status != null ? status.getApiValue() : null;
+            final JobStatus status = JobStatus.getByCode(job.getStatus());
+            if (status != null) {
+                r.status = status.getApiValue();
+            }
             r.progress = job.getProgress();
             r.resultRef = job.getResultRef();
             r.error = job.getError();

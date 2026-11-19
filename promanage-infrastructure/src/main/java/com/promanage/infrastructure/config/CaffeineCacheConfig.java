@@ -52,7 +52,7 @@ public class CaffeineCacheConfig {
     public CacheManager cacheManager() {
         log.info("Initializing Caffeine local cache manager (dev mode)");
 
-        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+        final CaffeineCacheManager cacheManager = new CaffeineCacheManager();
         cacheManager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(10, TimeUnit.MINUTES)
                 .maximumSize(1000)

@@ -1,5 +1,6 @@
 package com.promanage.common.enums;
 
+import java.util.Locale;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
@@ -29,12 +30,12 @@ public enum RoleStatus {
     private final String description;
 
     @JsonCreator
-    public static RoleStatus fromApiValue(String apiValue) {
+    public static RoleStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        String upper = apiValue.toUpperCase();
-        for (RoleStatus status : values()) {
+        final String upper = apiValue.toUpperCase(Locale.ROOT);
+        for (final RoleStatus status : values()) {
             if (status.apiValue.equals(upper)) {
                 return status;
             }
@@ -42,11 +43,11 @@ public enum RoleStatus {
         return null;
     }
 
-    public static RoleStatus getByCode(Integer code) {
+    public static RoleStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (RoleStatus status : values()) {
+        for (final RoleStatus status : values()) {
             if (status.code.equals(code)) {
                 return status;
             }

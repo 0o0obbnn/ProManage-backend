@@ -30,11 +30,11 @@ public enum Severity {
     private final String description;
 
     @JsonCreator
-    public static Severity fromApiValue(String apiValue) {
+    public static Severity fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (Severity severity : values()) {
+        for (final Severity severity : values()) {
             if (severity.getApiValue().equalsIgnoreCase(apiValue)) {
                 return severity;
             }
@@ -42,11 +42,11 @@ public enum Severity {
         return null;
     }
 
-    public static Severity getByCode(Integer code) {
+    public static Severity getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (Severity severity : values()) {
+        for (final Severity severity : values()) {
             if (severity.getCode().equals(code)) {
                 return severity;
             }

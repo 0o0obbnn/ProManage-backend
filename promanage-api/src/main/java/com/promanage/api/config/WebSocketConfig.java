@@ -32,7 +32,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private String[] allowedOrigins;
 
     @Override
-    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+    public void registerWebSocketHandlers(final WebSocketHandlerRegistry registry) {
         registry.addHandler(notificationWebSocketHandler, "/ws/notifications")
                 // 限制允许的源（不再使用 "*"）
                 .setAllowedOrigins(allowedOrigins);

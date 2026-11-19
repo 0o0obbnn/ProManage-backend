@@ -31,9 +31,9 @@ public class DocumentPreviewServiceImpl implements IDocumentPreviewService {
     }
 
     @Override
-    public PreviewResult preview(Document document) {
-        for (DocumentPreviewRenderer renderer : rendererChain) {
-            PreviewResult result = renderer.render(document);
+    public PreviewResult preview(final Document document) {
+        for (final DocumentPreviewRenderer renderer : rendererChain) {
+            final PreviewResult result = renderer.render(document);
             if (result != null) {
                 return result;
             }

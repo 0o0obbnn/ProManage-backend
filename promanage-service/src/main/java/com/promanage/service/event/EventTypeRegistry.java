@@ -27,21 +27,21 @@ public final class EventTypeRegistry {
     /**
      * 注册事件类型 → class 映射。
      */
-    public static void register(String eventType, Class<? extends DomainEvent> type) {
+    public static void register(final String eventType, final Class<? extends DomainEvent> type) {
         REGISTRY.put(eventType, type);
     }
 
     /**
      * 查询事件类型对应的 class；未注册返回 null（由调用方回退到 GenericDomainEvent）。
      */
-    public static Class<? extends DomainEvent> classOf(String eventType) {
+    public static Class<? extends DomainEvent> classOf(final String eventType) {
         return REGISTRY.get(eventType);
     }
 
     /**
      * 是否已注册。
      */
-    public static boolean isRegistered(String eventType) {
+    public static boolean isRegistered(final String eventType) {
         return REGISTRY.containsKey(eventType);
     }
 

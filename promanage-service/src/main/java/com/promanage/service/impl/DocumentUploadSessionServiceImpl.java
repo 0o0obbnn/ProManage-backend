@@ -26,8 +26,8 @@ public class DocumentUploadSessionServiceImpl implements IDocumentUploadSessionS
     private final DocumentUploadSessionMapper sessionMapper;
 
     @Override
-    public UploadSessionResponse startSession(StartUploadSessionRequest request, Long uploaderId) {
-        DocumentUploadSession session = new DocumentUploadSession();
+    public UploadSessionResponse startSession(final StartUploadSessionRequest request, final Long uploaderId) {
+        final DocumentUploadSession session = new DocumentUploadSession();
         session.setUploadId(java.util.UUID.randomUUID().toString());
         session.setProjectId(request.getProjectId());
         session.setFileName(request.getFileName());
@@ -42,35 +42,35 @@ public class DocumentUploadSessionServiceImpl implements IDocumentUploadSessionS
     }
 
     @Override
-    public UploadSessionResponse appendChunk(String uploadId, byte[] chunkData, int chunkIndex, Long uploaderId) {
+    public UploadSessionResponse appendChunk(final String uploadId, byte[] chunkData, int chunkIndex, Long uploaderId) {
         // TODO M3: 分片写入对象存储 + 更新 uploaded_chunks JSON
-        DocumentUploadSession session = findByUploadId(uploadId);
+        final DocumentUploadSession session = findByUploadId(uploadId);
         return toResponse(session);
     }
 
     @Override
-    public UploadSessionResponse completeSession(String uploadId, Long uploaderId) {
-        DocumentUploadSession session = findByUploadId(uploadId);
+    public UploadSessionResponse completeSession(final String uploadId, Long uploaderId) {
+        final DocumentUploadSession session = findByUploadId(uploadId);
         session.setStatus(1);
         sessionMapper.updateById(session);
         return toResponse(session);
     }
 
     @Override
-    public UploadSessionResponse getProgress(String uploadId, Long uploaderId) {
+    public UploadSessionResponse getProgress(final String uploadId, Long uploaderId) {
         return toResponse(findByUploadId(uploadId));
     }
 
-    private DocumentUploadSession findByUploadId(String uploadId) {
-        DocumentUploadSession session = sessionMapper.findByUploadId(uploadId);
+    private DocumentUploadSession findByUploadId(final String uploadId) {
+        final DocumentUploadSession session = sessionMapper.findByUploadId(uploadId);
         if (session == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "上传会话不存在: " + uploadId);
         }
         return session;
     }
 
-    private UploadSessionResponse toResponse(DocumentUploadSession session) {
-        UploadSessionResponse resp = new UploadSessionResponse();
+    private UploadSessionResponse toResponse(final DocumentUploadSession session) {
+        final UploadSessionResponse resp = new UploadSessionResponse();
         resp.setSessionId(session.getUploadId());
         resp.setStatus(session.getStatus() == null ? "IN_PROGRESS"
                 : switch (session.getStatus()) {

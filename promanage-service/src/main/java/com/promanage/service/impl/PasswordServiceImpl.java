@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.dto.PasswordStrengthResponse;
@@ -33,7 +34,7 @@ public class PasswordServiceImpl implements IPasswordService {
     private static final int RECOMMENDED_LENGTH = 15; // NIST SP 800-63B Rev4 单因素推荐
 
     @Override
-    public PasswordStrengthResponse checkPasswordStrength(String password) {
+    public PasswordStrengthResponse checkPasswordStrength(final String password) {
         log.debug("检查密码强度, length={}", password != null ? password.length() : 0);
 
         if (password == null || password.isEmpty()) {
@@ -47,7 +48,7 @@ public class PasswordServiceImpl implements IPasswordService {
         }
 
         int score = 0;
-        List<String> suggestions = new ArrayList<>();
+        final List<String> suggestions = new ArrayList<>();
 
         // 检查长度 (20分)
         if (password.length() >= RECOMMENDED_LENGTH) {
@@ -102,10 +103,10 @@ public class PasswordServiceImpl implements IPasswordService {
         }
 
         // 是否满足最低要求 (至少6个字符)
-        boolean meetsRequirements = password.length() >= MIN_LENGTH;
+        final boolean meetsRequirements = password.length() >= MIN_LENGTH;
 
         // 构建建议文本
-        String suggestion = suggestions.isEmpty() ? "密码强度良好" : String.join("；", suggestions);
+        final String suggestion = suggestions.isEmpty() ? "密码强度良好" : String.join("；", suggestions);
 
         log.debug("密码强度检查完成, level={}, score={}", level, score);
 
@@ -119,7 +120,7 @@ public class PasswordServiceImpl implements IPasswordService {
     }
 
     @Override
-    public void validatePasswordStrength(String password, int minLength, int maxLength) {
+    public void validatePasswordStrength(final String password, final int minLength, final int maxLength) {
         log.debug("验证密码强度, minLength={}, maxLength={}", minLength, maxLength);
 
         // 检查密码长度
@@ -133,34 +134,11 @@ public class PasswordServiceImpl implements IPasswordService {
                 "密码长度不能超过" + maxLength + "位");
         }
 
-        // 检查密码复杂度
-        int complexity = 0;
-
-        // 包含小写字母
-        if (LOWERCASE_PATTERN.matcher(password).find()) {
-            complexity++;
-        }
-
-        // 包含大写字母
-        if (UPPERCASE_PATTERN.matcher(password).find()) {
-            complexity++;
-        }
-
-        // 包含数字
-        if (NUMBER_PATTERN.matcher(password).find()) {
-            complexity++;
-        }
-
-        // 包含特殊字符
-        if (SPECIAL_CHAR_PATTERN.matcher(password).find()) {
-            complexity++;
-        }
-
         // NIST SP 800-63B Rev4: 不再强制复杂度（complexity 仅用于强度评分，见 checkPasswordStrength）
         // 移除 "密码必须包含至少3种字符类型" 的强制要求
 
         // 检查常见弱密码
-        String[] weakPasswords = {
+        final String[] weakPasswords = {
             "password", "12345678", "qwerty123", "admin123", "Password123",
             "abc123456", "11111111", "00000000", "password1", "123456789",
             "iloveyou", "sunshine", "princess", "football", "charlie",
@@ -170,9 +148,10 @@ public class PasswordServiceImpl implements IPasswordService {
             "starwars", "trustno1", "batman", "test"
         };
 
-        String lowerPassword = password.toLowerCase();
-        for (String weakPwd : weakPasswords) {
-            if (lowerPassword.equals(weakPwd.toLowerCase())) {
+        final String lowerPassword = password.toLowerCase(Locale.ROOT);
+        // 列表中唯一含大写的 "Password123" 已有小写副本 "password123"，故无需再对元素做 toLowerCase
+        for (final String weakPwd : weakPasswords) {
+            if (lowerPassword.equals(weakPwd)) {
                 throw new BusinessException(ResultCode.PARAM_ERROR,
                     "密码过于常见，请使用更强的密码");
             }
@@ -208,18 +187,18 @@ public class PasswordServiceImpl implements IPasswordService {
      * @param password 密码
      * @return true 如果密码已泄露
      */
-    protected boolean isBreachedPassword(String password) {
+    protected boolean isBreachedPassword(final String password) {
         try {
-            String sha1 = sha1Hex(password);
-            String prefix = sha1.substring(0, 5);
-            String suffix = sha1.substring(5);
+            final String sha1 = sha1Hex(password);
+            final String prefix = sha1.substring(0, 5);
+            final String suffix = sha1.substring(5);
             // k-anonymity: 只发送前5位，服务端返回所有匹配的 suffix
-            java.net.URL url = new java.net.URL("https://api.pwnedpasswords.com/range/" + prefix);
-            java.net.URLConnection conn = url.openConnection();
+            final java.net.URL url = new java.net.URL("https://api.pwnedpasswords.com/range/" + prefix);
+            final java.net.URLConnection conn = url.openConnection();
             conn.setConnectTimeout(3000);
             conn.setReadTimeout(5000);
             try (java.io.InputStream is = conn.getInputStream()) {
-                String response = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                final String response = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 return response.contains(suffix);
             }
         } catch (Exception e) {
@@ -235,12 +214,13 @@ public class PasswordServiceImpl implements IPasswordService {
      * @param input 输入字符串
      * @return 40 位大写十六进制 SHA-1
      */
-    private String sha1Hex(String input) {
+    @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes") // PMD: 原始 RuntimeException 是有意透传给全局处理器的 500 兜底（换 BusinessException 会改变响应语义），附 cause 保留堆栈
+    private String sha1Hex(final String input) {
         try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
-            byte[] hash = md.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : hash) {
+            final java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+            final byte[] hash = md.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            final StringBuilder sb = new StringBuilder();
+            for (final byte b : hash) {
                 sb.append(String.format("%02X", b));
             }
             return sb.toString();
@@ -255,11 +235,11 @@ public class PasswordServiceImpl implements IPasswordService {
      * @param password 密码
      * @return true if has sequential chars
      */
-    private boolean hasSequentialChars(String password) {
+    private boolean hasSequentialChars(final String password) {
         int sequentialCount = 0;
         for (int i = 0; i < password.length() - 1; i++) {
-            char current = password.charAt(i);
-            char next = password.charAt(i + 1);
+            final char current = password.charAt(i);
+            final char next = password.charAt(i + 1);
 
             if (next == current + 1) {
                 sequentialCount++;
@@ -279,7 +259,7 @@ public class PasswordServiceImpl implements IPasswordService {
      * @param password 密码
      * @return true if has repeating chars
      */
-    private boolean hasRepeatingChars(String password) {
+    private boolean hasRepeatingChars(final String password) {
         int repeatCount = 1;
         for (int i = 0; i < password.length() - 1; i++) {
             if (password.charAt(i) == password.charAt(i + 1)) {

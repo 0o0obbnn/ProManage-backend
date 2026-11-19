@@ -54,13 +54,13 @@ public class ProjectController {
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "分页查询项目", description = "根据权限返回可访问的项目列表")
     public Result<PageResult<ProjectDTO>> listProjects(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") Integer pageSize,
-            @Parameter(description = "搜索关键词") @RequestParam(required = false) String keyword,
-            @Parameter(description = "项目状态") @RequestParam(required = false) Integer status,
-            @Parameter(description = "组织ID，仅超级管理员可指定") @RequestParam(required = false) Long organizationId) {
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") final Integer pageSize,
+            @Parameter(description = "搜索关键词") @RequestParam(required = false) final String keyword,
+            @Parameter(description = "项目状态") @RequestParam(required = false) final Integer status,
+            @Parameter(description = "组织ID，仅超级管理员可指定") @RequestParam(required = false) final Long organizationId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         
         // 如果指定了组织ID且不是超级管理员，则抛出异常
@@ -74,27 +74,27 @@ public class ProjectController {
             effectiveOrganizationId = 0L;
         }
 
-        PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
+        final PageResult<ProjectDTO> result = projectService.listProjects(userId, page, pageSize, keyword, status, effectiveOrganizationId);
         return Result.success(result);
     }
 
     @GetMapping("/check-code")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "检查项目编码是否存在", description = "检查指定的项目编码是否已被占用")
-    public Result<Boolean> checkProjectCode(@RequestParam String code) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Boolean> checkProjectCode(@RequestParam final String code) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        boolean exists = projectService.checkCodeExists(code, userId);
+        final boolean exists = projectService.checkCodeExists(code, userId);
         return Result.success(exists);
     }
 
     @GetMapping("/{projectId}")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "获取项目详情", description = "返回指定项目的详细信息")
-    public Result<ProjectDTO> getProject(@PathVariable Long projectId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<ProjectDTO> getProject(@PathVariable final Long projectId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        ProjectDTO dto = projectService.getProjectDTOById(projectId, userId);
+        final ProjectDTO dto = projectService.getProjectDTOById(projectId, userId);
         return Result.success(dto);
     }
 
@@ -102,11 +102,11 @@ public class ProjectController {
     @PostMapping
     @PreAuthorize("hasAuthority('project:create')")
     @Operation(summary = "创建项目", description = "创建新的项目")
-    public Result<ProjectDTO> createProject(@Valid @RequestBody CreateProjectRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<ProjectDTO> createProject(@Valid @RequestBody final CreateProjectRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        CreateProjectRequestDTO dto = CreateProjectRequestDTO.builder()
+        final CreateProjectRequestDTO dto = CreateProjectRequestDTO.builder()
                 .name(request.getName())
                 .code(request.getCode())
                 .description(request.getDescription())
@@ -121,8 +121,8 @@ public class ProjectController {
                 .status(ProjectStatus.ACTIVE)
                 .build();
 
-        Project project = projectService.createProject(dto, userId);
-        ProjectDTO response = projectService.getProjectDTOById(project.getId(), userId);
+        final Project project = projectService.createProject(dto, userId);
+        final ProjectDTO response = projectService.getProjectDTOById(project.getId(), userId);
         return Result.success(response);
     }
 
@@ -130,12 +130,12 @@ public class ProjectController {
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "更新项目", description = "更新项目基础信息")
     public Result<ProjectDTO> updateProject(
-            @PathVariable Long projectId,
-            @Valid @RequestBody UpdateProjectRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @Valid @RequestBody final UpdateProjectRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
-        UpdateProjectRequestDTO dto = UpdateProjectRequestDTO.builder()
+        final UpdateProjectRequestDTO dto = UpdateProjectRequestDTO.builder()
                 .name(request.getName())
                 .description(request.getDescription())
                 .status(request.getStatus())
@@ -150,15 +150,15 @@ public class ProjectController {
                 .build();
 
         projectService.updateProject(projectId, dto, userId);
-        ProjectDTO response = projectService.getProjectDTOById(projectId, userId);
+        final ProjectDTO response = projectService.getProjectDTOById(projectId, userId);
         return Result.success(response);
     }
 
     @DeleteMapping("/{projectId}")
     @PreAuthorize("hasAuthority('project:delete')")
     @Operation(summary = "删除项目", description = "逻辑删除项目")
-    public Result<Void> deleteProject(@PathVariable Long projectId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> deleteProject(@PathVariable final Long projectId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         projectService.deleteProject(projectId, userId);
         return Result.success();
@@ -168,13 +168,13 @@ public class ProjectController {
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "分页获取项目成员", description = "根据角色筛选项目成员")
     public Result<PageResult<ProjectMemberDTO>> listProjectMembers(
-            @PathVariable Long projectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) Long roleId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize,
+            @RequestParam(required = false) final Long roleId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        PageResult<ProjectMemberDTO> members = projectService.listProjectMembers(projectId, userId, page, pageSize, roleId);
+        final PageResult<ProjectMemberDTO> members = projectService.listProjectMembers(projectId, userId, page, pageSize, roleId);
         return Result.success(members);
     }
 
@@ -182,10 +182,10 @@ public class ProjectController {
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "分页获取项目动态", description = "返回指定项目的活动时间线")
     public Result<PageResult<ProjectActivity>> listProjectActivities(
-            @PathVariable Long projectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         projectService.getProjectDTOById(projectId, userId);
         return Result.success(projectActivityService.getProjectActivities(projectId, page, pageSize));
@@ -195,11 +195,11 @@ public class ProjectController {
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "添加项目成员", description = "邀请用户加入项目")
     public Result<ProjectMemberDTO> addProjectMember(
-            @PathVariable Long projectId,
-            @Valid @RequestBody AddProjectMemberRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @Valid @RequestBody final AddProjectMemberRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        ProjectMemberDTO member = projectService.addProjectMember(projectId, request.getUserId(), request.getRoleId(), userId);
+        final ProjectMemberDTO member = projectService.addProjectMember(projectId, request.getUserId(), request.getRoleId(), userId);
         return Result.success(member);
     }
 
@@ -207,12 +207,12 @@ public class ProjectController {
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "更新项目成员角色", description = "修改指定项目成员的角色")
     public Result<ProjectMemberDTO> updateProjectMemberRole(
-            @PathVariable Long projectId,
-            @PathVariable Long memberUserId,
-            @Valid @RequestBody UpdateProjectMemberRoleRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @PathVariable final Long memberUserId,
+            @Valid @RequestBody final UpdateProjectMemberRoleRequest request) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        ProjectMemberDTO member = projectService.updateProjectMemberRole(projectId, memberUserId, request.getRoleId(), userId);
+        final ProjectMemberDTO member = projectService.updateProjectMemberRole(projectId, memberUserId, request.getRoleId(), userId);
         return Result.success(member);
     }
 
@@ -220,9 +220,9 @@ public class ProjectController {
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "移除项目成员", description = "将指定用户从项目中移除")
     public Result<Void> removeProjectMember(
-            @PathVariable Long projectId,
-            @PathVariable Long memberUserId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @PathVariable final Long projectId,
+            @PathVariable final Long memberUserId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         projectService.removeProjectMember(projectId, memberUserId, userId);
         return Result.success();
@@ -231,8 +231,8 @@ public class ProjectController {
     @GetMapping("/{projectId}/stats")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "获取项目统计数据", description = "返回任务、文档、成员等统计信息")
-    public Result<ProjectStatsDTO> getProjectStats(@PathVariable Long projectId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<ProjectStatsDTO> getProjectStats(@PathVariable final Long projectId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         return Result.success(projectService.getProjectStats(projectId, userId));
     }
@@ -240,15 +240,15 @@ public class ProjectController {
     @GetMapping("/{projectId}/statistics")
     @PreAuthorize("hasAnyAuthority('project:read','project:view')")
     @Operation(summary = "获取项目统计数据（兼容别名）", description = "兼容前端历史路径，转发到 /stats")
-    public Result<ProjectStatsDTO> getProjectStatisticsAlias(@PathVariable Long projectId) {
+    public Result<ProjectStatsDTO> getProjectStatisticsAlias(@PathVariable final Long projectId) {
         return getProjectStats(projectId);
     }
 
     @PostMapping("/{projectId}/archive")
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "归档项目", description = "将项目状态变更为归档")
-    public Result<Void> archiveProject(@PathVariable Long projectId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> archiveProject(@PathVariable final Long projectId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         projectService.archive(projectId, userId);
         return Result.success();
@@ -257,8 +257,8 @@ public class ProjectController {
     @PostMapping("/{projectId}/restore")
     @PreAuthorize("hasAuthority('project:update')")
     @Operation(summary = "恢复项目", description = "将归档项目恢复为活跃状态")
-    public Result<Void> restoreProject(@PathVariable Long projectId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<Void> restoreProject(@PathVariable final Long projectId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
         projectService.unarchive(projectId, userId);
         return Result.success();

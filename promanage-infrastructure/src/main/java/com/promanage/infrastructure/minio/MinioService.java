@@ -30,9 +30,9 @@ public class MinioService {
     private final String bucketName;
     private final int presignedUrlExpiryMinutes;
 
-    public MinioService(MinioClient minioClient,
-                        String bucketName,
-                        int presignedUrlExpiryMinutes) {
+    public MinioService(final MinioClient minioClient,
+                        final String bucketName,
+                        final int presignedUrlExpiryMinutes) {
         this.minioClient = minioClient;
         this.bucketName = bucketName;
         this.presignedUrlExpiryMinutes = presignedUrlExpiryMinutes;
@@ -46,8 +46,8 @@ public class MinioService {
      * @param contentType MIME type of the content
      * @return the object key under which the file was stored
      */
-    public String upload(InputStream inputStream, long size, String contentType) {
-        String objectKey = generateObjectKey();
+    public String upload(final InputStream inputStream, final long size, final String contentType) {
+        final String objectKey = generateObjectKey();
         try {
             minioClient.putObject(
                     PutObjectArgs.builder()
@@ -71,7 +71,7 @@ public class MinioService {
      * @param objectKey the stored object key
      * @return a presigned URL string with limited-time access
      */
-    public String generatePresignedGetUrl(String objectKey) {
+    public String generatePresignedGetUrl(final String objectKey) {
         try {
             return minioClient.getPresignedObjectUrl(
                     GetPresignedObjectUrlArgs.builder()
@@ -92,7 +92,7 @@ public class MinioService {
      *
      * @param objectKey the stored object key
      */
-    public void delete(String objectKey) {
+    public void delete(final String objectKey) {
         try {
             minioClient.removeObject(
                     RemoveObjectArgs.builder()
@@ -112,7 +112,7 @@ public class MinioService {
      */
     public void ensureBucketExists() {
         try {
-            boolean found = minioClient.bucketExists(
+            final boolean found = minioClient.bucketExists(
                     io.minio.BucketExistsArgs.builder()
                             .bucket(bucketName)
                             .build()

@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.dto.response.RelatedDocumentDTO;
 import com.promanage.service.entity.Document;
@@ -31,18 +32,18 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
     private final DocumentRelationMapper documentRelationMapper;
 
     @Override
-    public List<RelatedDocumentDTO> findRelatedByTags(Long documentId, int limit) {
+    public List<RelatedDocumentDTO> findRelatedByTags(final Long documentId, final int limit) {
         try {
-            List<Long> tagIds = documentTagMapper.findTagIdsByDocumentId(documentId);
+            final List<Long> tagIds = documentTagMapper.findTagIdsByDocumentId(documentId);
             if (tagIds == null || tagIds.isEmpty()) {
                 return List.of();
             }
 
-            Map<Long, Integer> docTagOverlapCount = new HashMap<>();
-            for (Long tagId : tagIds) {
-                List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tagId);
+            final Map<Long, Integer> docTagOverlapCount = new HashMap<>();
+            for (final Long tagId : tagIds) {
+                final List<Long> docIds = documentTagMapper.findDocumentIdsByTagId(tagId);
                 if (docIds != null) {
-                    for (Long docId : docIds) {
+                    for (final Long docId : docIds) {
                         if (!documentId.equals(docId)) {
                             docTagOverlapCount.merge(docId, 1, Integer::sum);
                         }
@@ -53,30 +54,30 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
                 return List.of();
             }
 
-            Set<Long> relatedDocIds = docTagOverlapCount.keySet();
+            final Set<Long> relatedDocIds = docTagOverlapCount.keySet();
 
-            LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+            final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
             wrapper.in(Document::getId, relatedDocIds)
                    .eq(Document::getDeleted, false)
                    .orderByDesc(Document::getUpdateTime)
                    .last("LIMIT " + Math.max(1, limit));
-            List<Document> documents = documentMapper.selectList(wrapper);
+            final List<Document> documents = documentMapper.selectList(wrapper);
 
-            int totalTags = tagIds.size();
-            List<RelatedDocumentDTO> result = new ArrayList<>();
-            for (Document doc : documents) {
-                int overlap = docTagOverlapCount.getOrDefault(doc.getId(), 0);
-                double confidence = totalTags > 0 ? (double) overlap / totalTags : 0.0;
+            final int totalTags = tagIds.size();
+            final List<RelatedDocumentDTO> result = new ArrayList<>();
+            for (final Document doc : documents) {
+                final int overlap = docTagOverlapCount.getOrDefault(doc.getId(), 0);
+                final double confidence = totalTags > 0 ? (double) overlap / totalTags : 0.0;
 
-                List<String> matchedSignals = new ArrayList<>();
-                for (Long tagId : tagIds) {
-                    List<Long> docsForTag = documentTagMapper.findDocumentIdsByTagId(tagId);
+                final List<String> matchedSignals = new ArrayList<>();
+                for (final Long tagId : tagIds) {
+                    final List<Long> docsForTag = documentTagMapper.findDocumentIdsByTagId(tagId);
                     if (docsForTag != null && docsForTag.contains(doc.getId())) {
                         matchedSignals.add("tag:" + tagId);
                     }
                 }
 
-                RelatedDocumentDTO.RecommendationReason reason = RelatedDocumentDTO.RecommendationReason.builder()
+                final RelatedDocumentDTO.RecommendationReason reason = RelatedDocumentDTO.RecommendationReason.builder()
                         .algorithm("tag_overlap")
                         .matchedSignals(matchedSignals)
                         .confidenceScore(Math.round(confidence * 100.0) / 100.0)
@@ -95,8 +96,8 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
     }
 
     @Override
-    public DocumentRelation createRelation(Long sourceDocumentId, Long targetDocumentId,
-                                           String relationType, String description, Long creatorId) {
+    public DocumentRelation createRelation(final Long sourceDocumentId, final Long targetDocumentId,
+                                           final String relationType, String description, final Long creatorId) {
         Objects.requireNonNull(sourceDocumentId, "源文档ID不能为空");
         Objects.requireNonNull(targetDocumentId, "目标文档ID不能为空");
         Objects.requireNonNull(relationType, "关联类型不能为空");
@@ -106,7 +107,7 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
             throw new IllegalArgumentException("不能创建文档与自身的关联关系");
         }
 
-        String normalizedType = relationType.trim().toUpperCase();
+        final String normalizedType = relationType.trim().toUpperCase(Locale.ROOT);
         if (!VALID_RELATION_TYPES.contains(normalizedType)) {
             throw new IllegalArgumentException("无效的关联类型: " + relationType +
                     ", 有效类型为: REFERENCES, DEPENDS_ON, RELATED_TO");
@@ -118,7 +119,7 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
                     " 之间已存在 " + normalizedType + " 类型的关联关系");
         }
 
-        DocumentRelation relation = new DocumentRelation();
+        final DocumentRelation relation = new DocumentRelation();
         relation.setSourceDocId(sourceDocumentId);
         relation.setTargetType("DOCUMENT"); // V2: target_type 区分 DOCUMENT/TASK/CHANGE/TEST_CASE
         relation.setTargetId(targetDocumentId);
@@ -133,20 +134,20 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
     }
 
     @Override
-    public List<DocumentRelation> findRelationsByDocumentId(Long documentId) {
+    public List<DocumentRelation> findRelationsByDocumentId(final Long documentId) {
         Objects.requireNonNull(documentId, "文档ID不能为空");
         return documentRelationMapper.findByDocumentId(documentId);
     }
 
     @Override
-    public boolean deleteRelation(Long sourceDocumentId, Long targetDocumentId,
-                                  String relationType, Long deletedBy) {
+    public boolean deleteRelation(final Long sourceDocumentId, final Long targetDocumentId,
+                                  final String relationType, final Long deletedBy) {
         Objects.requireNonNull(sourceDocumentId, "源文档ID不能为空");
         Objects.requireNonNull(targetDocumentId, "目标文档ID不能为空");
         Objects.requireNonNull(relationType, "关联类型不能为空");
 
-        String normalizedType = relationType.trim().toUpperCase();
-        int rows = documentRelationMapper.softDeleteRelation(
+        final String normalizedType = relationType.trim().toUpperCase(Locale.ROOT);
+        final int rows = documentRelationMapper.softDeleteRelation(
                 sourceDocumentId, targetDocumentId, normalizedType, deletedBy);
         if (rows > 0) {
             log.info("删除文档关联关系成功, source={}, target={}, type={}",

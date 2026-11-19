@@ -24,7 +24,7 @@ public class GenericDomainEvent extends DomainEvent {
 
     private static final long serialVersionUID = 1L;
 
-    public GenericDomainEvent(String aggregateType, Long aggregateId, String eventType) {
+    public GenericDomainEvent(final String aggregateType, final Long aggregateId, final String eventType) {
         super(aggregateType, aggregateId, eventType);
     }
 }

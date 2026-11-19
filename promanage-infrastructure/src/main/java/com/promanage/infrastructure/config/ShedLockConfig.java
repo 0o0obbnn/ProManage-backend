@@ -22,7 +22,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 public class ShedLockConfig {
 
     @Bean
-    public RedisLockProvider lockProvider(RedisConnectionFactory connectionFactory) {
+    public RedisLockProvider lockProvider(final RedisConnectionFactory connectionFactory) {
         return new RedisLockProvider(connectionFactory, "promanage");
     }
 }

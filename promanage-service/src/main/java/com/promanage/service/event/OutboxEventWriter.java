@@ -39,8 +39,8 @@ public class OutboxEventWriter {
      * </p>
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
-    public void onDomainEvent(DomainEvent event) {
-        EventOutbox outbox = new EventOutbox()
+    public void onDomainEvent(final DomainEvent event) {
+        final EventOutbox outbox = new EventOutbox()
                 .setEventId(event.getEventId())
                 .setAggregateType(event.getAggregateType())
                 .setAggregateId(event.getAggregateId())
@@ -53,7 +53,7 @@ public class OutboxEventWriter {
         log.debug("事件已写入 outbox: eventId={}, type={}", event.getEventId(), event.getEventType());
     }
 
-    private String serializePayload(DomainEvent event) {
+    private String serializePayload(final DomainEvent event) {
         try {
             return objectMapper.writeValueAsString(event);
         } catch (JsonProcessingException e) {

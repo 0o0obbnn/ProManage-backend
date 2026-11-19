@@ -27,9 +27,9 @@ public interface ISearchService {
         
         public SearchResult() {}
         
-        public SearchResult(String type, Long id, String title, String content, 
-                          String highlightedContent, String author, String createdTime, 
-                          String updatedTime, Long projectId, String projectName) {
+        public SearchResult(final String type, final Long id, final String title, final String content, 
+                          final String highlightedContent, final String author, final String createdTime, 
+                          final String updatedTime, final Long projectId, final String projectName) {
             this.type = type;
             this.id = id;
             this.title = title;
@@ -47,7 +47,7 @@ public interface ISearchService {
             return type;
         }
         
-        public void setType(String type) {
+        public void setType(final String type) {
             this.type = type;
         }
         
@@ -55,7 +55,7 @@ public interface ISearchService {
             return id;
         }
         
-        public void setId(Long id) {
+        public void setId(final Long id) {
             this.id = id;
         }
         
@@ -63,7 +63,7 @@ public interface ISearchService {
             return title;
         }
         
-        public void setTitle(String title) {
+        public void setTitle(final String title) {
             this.title = title;
         }
         
@@ -71,7 +71,7 @@ public interface ISearchService {
             return content;
         }
         
-        public void setContent(String content) {
+        public void setContent(final String content) {
             this.content = content;
         }
         
@@ -79,7 +79,7 @@ public interface ISearchService {
             return highlightedContent;
         }
         
-        public void setHighlightedContent(String highlightedContent) {
+        public void setHighlightedContent(final String highlightedContent) {
             this.highlightedContent = highlightedContent;
         }
         
@@ -87,7 +87,7 @@ public interface ISearchService {
             return author;
         }
         
-        public void setAuthor(String author) {
+        public void setAuthor(final String author) {
             this.author = author;
         }
         
@@ -95,7 +95,7 @@ public interface ISearchService {
             return createdTime;
         }
         
-        public void setCreatedTime(String createdTime) {
+        public void setCreatedTime(final String createdTime) {
             this.createdTime = createdTime;
         }
         
@@ -103,7 +103,7 @@ public interface ISearchService {
             return updatedTime;
         }
         
-        public void setUpdatedTime(String updatedTime) {
+        public void setUpdatedTime(final String updatedTime) {
             this.updatedTime = updatedTime;
         }
         
@@ -111,7 +111,7 @@ public interface ISearchService {
             return projectId;
         }
         
-        public void setProjectId(Long projectId) {
+        public void setProjectId(final Long projectId) {
             this.projectId = projectId;
         }
         
@@ -119,7 +119,7 @@ public interface ISearchService {
             return projectName;
         }
         
-        public void setProjectName(String projectName) {
+        public void setProjectName(final String projectName) {
             this.projectName = projectName;
         }
     }
@@ -133,8 +133,8 @@ public interface ISearchService {
      * @param pageSize 页大小
      * @return 分页结果
      */
-    default PageResult<SearchResult> globalSearch(String keyword, String type, Long projectId,
-                                                  Integer page, Integer pageSize) {
+    default PageResult<SearchResult> globalSearch(final String keyword, final String type, final Long projectId,
+                                                  final Integer page, final Integer pageSize) {
         return globalSearch(keyword, type, projectId == null ? null : String.valueOf(projectId), page, pageSize);
     }
 
@@ -177,7 +177,7 @@ public interface ISearchService {
      * @param keyword 关键词
      * @return 建议列表
      */
-    default List<SearchSuggestionResponse> getSearchSuggestions(String keyword) {
+    default List<SearchSuggestionResponse> getSearchSuggestions(final String keyword) {
         return getSearchSuggestions(keyword, null, null, 10);
     }
 

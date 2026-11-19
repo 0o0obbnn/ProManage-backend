@@ -29,25 +29,25 @@ public final class PasswordGenerator {
      * @param length 期望长度（&lt;8 时按 8 处理）
      * @return 随机密码
      */
-    public static String generate(int length) {
-        int len = Math.max(length, 8);
-        StringBuilder sb = new StringBuilder(len);
+    public static String generate(final int length) {
+        final int len = Math.max(length, 8);
+        final StringBuilder sb = new StringBuilder(len);
         // 各类至少 1 个，保证复杂度
-        sb.append(UPPER.charAt(RANDOM.nextInt(UPPER.length())));
-        sb.append(LOWER.charAt(RANDOM.nextInt(LOWER.length())));
-        sb.append(DIGIT.charAt(RANDOM.nextInt(DIGIT.length())));
-        sb.append(SPECIAL.charAt(RANDOM.nextInt(SPECIAL.length())));
+        sb.append(UPPER.charAt(RANDOM.nextInt(UPPER.length())))
+          .append(LOWER.charAt(RANDOM.nextInt(LOWER.length())))
+          .append(DIGIT.charAt(RANDOM.nextInt(DIGIT.length())))
+          .append(SPECIAL.charAt(RANDOM.nextInt(SPECIAL.length())));
         for (int i = 4; i < len; i++) {
             sb.append(ALL.charAt(RANDOM.nextInt(ALL.length())));
         }
         // Fisher–Yates 打乱，避免前 4 位固定类别
-        char[] chars = sb.toString().toCharArray();
+        final char[] chars = sb.toString().toCharArray();
         for (int i = chars.length - 1; i > 0; i--) {
-            int j = RANDOM.nextInt(i + 1);
-            char tmp = chars[i];
+            final int j = RANDOM.nextInt(i + 1);
+            final char tmp = chars[i];
             chars[i] = chars[j];
             chars[j] = tmp;
         }
-        return new String(chars);
+        return String.valueOf(chars);
     }
 }

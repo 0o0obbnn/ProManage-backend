@@ -24,9 +24,9 @@ public class TaskBatchHelper {
     private final UserMapper userMapper;
 
     @Transactional(rollbackFor = Exception.class)
-    public int batchUpdateTasks(List<Long> taskIds, Integer status, Integer priority,
-                               Long assigneeId, String tags, Long userId,
-                               ITaskService taskService) {
+    public int batchUpdateTasks(final List<Long> taskIds, final Integer status, final Integer priority,
+                               final Long assigneeId, final String tags, final Long userId,
+                               final ITaskService taskService) {
         log.info("批量更新任务, taskIds={}, status={}, priority={}, assigneeId={}, tags={}, userId={}",
                 taskIds, status, priority, assigneeId, tags, userId);
 
@@ -39,9 +39,9 @@ public class TaskBatchHelper {
         }
 
         int successCount = 0;
-        for (Long taskId : taskIds) {
+        for (final Long taskId : taskIds) {
             try {
-                Task task = taskMapper.selectById(taskId);
+                final Task task = taskMapper.selectById(taskId);
                 if (task == null || task.getDeleted()) {
                     continue;
                 }
@@ -50,7 +50,7 @@ public class TaskBatchHelper {
                     continue;
                 }
 
-                Task updateTask = new Task();
+                final Task updateTask = new Task();
                 updateTask.setId(taskId);
                 updateTask.setUpdaterId((long) userId);
 
@@ -92,7 +92,7 @@ public class TaskBatchHelper {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public int batchDeleteTasks(List<Long> taskIds, Long userId, ITaskService taskService) {
+    public int batchDeleteTasks(final List<Long> taskIds, final Long userId, final ITaskService taskService) {
         log.info("批量删除任务, taskIds={}, userId={}", taskIds, userId);
 
         if (taskIds == null || taskIds.isEmpty()) {
@@ -100,9 +100,9 @@ public class TaskBatchHelper {
         }
 
         int successCount = 0;
-        for (Long taskId : taskIds) {
+        for (final Long taskId : taskIds) {
             try {
-                Task task = taskMapper.selectById(taskId);
+                final Task task = taskMapper.selectById(taskId);
                 if (task == null || task.getDeleted()) {
                     continue;
                 }
@@ -111,12 +111,12 @@ public class TaskBatchHelper {
                     continue;
                 }
 
-                List<Task> subtasks = taskService.listSubtasks(taskId);
+                final List<Task> subtasks = taskService.listSubtasks(taskId);
                 if (!subtasks.isEmpty()) {
                     continue;
                 }
 
-                Task deleteTask = new Task();
+                final Task deleteTask = new Task();
                 deleteTask.setId(taskId);
                 deleteTask.setDeleted(true);
                 deleteTask.setUpdaterId((long) userId);
@@ -131,8 +131,8 @@ public class TaskBatchHelper {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public int batchAssignTasks(List<Long> taskIds, Long assigneeId, Long userId,
-                                ITaskService taskService) {
+    public int batchAssignTasks(final List<Long> taskIds, final Long assigneeId, final Long userId,
+                                final ITaskService taskService) {
         log.info("批量分配任务, taskIds={}, assigneeId={}, userId={}", taskIds, assigneeId, userId);
 
         if (taskIds == null || taskIds.isEmpty()) {
@@ -146,14 +146,14 @@ public class TaskBatchHelper {
         validateUserExists(assigneeId);
 
         int successCount = 0;
-        for (Long taskId : taskIds) {
+        for (final Long taskId : taskIds) {
             try {
                 taskService.getTaskById(taskId);
                 if (!taskService.hasTaskPermission(taskId, userId)) {
                     continue;
                 }
 
-                Task task = new Task();
+                final Task task = new Task();
                 task.setId(taskId);
                 task.setAssigneeId(assigneeId);
                 task.setUpdaterId((long) userId);
@@ -167,15 +167,17 @@ public class TaskBatchHelper {
         return successCount;
     }
 
-    private void validateUserExists(Long userId) {
-        User user = userMapper.selectById(userId);
+    private void validateUserExists(final Long userId) {
+        final User user = userMapper.selectById(userId);
         if (user == null || user.getDeleted()) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
     }
 
-    private void validateStatusTransition(Integer oldStatus, Integer newStatus) {
-        if (oldStatus.equals(newStatus)) return;
+    private void validateStatusTransition(final Integer oldStatus, final Integer newStatus) {
+        if (oldStatus.equals(newStatus)) {
+            return;
+        }
         if (oldStatus == 3 || oldStatus == 4) {
             throw new BusinessException(ResultCode.INVALID_STATUS, "已完成或已取消的任务不能再改变状态");
         }

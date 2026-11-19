@@ -115,18 +115,18 @@ public interface IDocumentFolderService {
 
         // Getters and Setters
         public Long getId() { return id; }
-        public void setId(Long id) { this.id = id; }
+        public void setId(final Long id) { this.id = id; }
         public String getName() { return name; }
-        public void setName(String name) { this.name = name; }
+        public void setName(final String name) { this.name = name; }
         public String getDescription() { return description; }
-        public void setDescription(String description) { this.description = description; }
+        public void setDescription(final String description) { this.description = description; }
         public Long getProjectId() { return projectId; }
-        public void setProjectId(Long projectId) { this.projectId = projectId; }
+        public void setProjectId(final Long projectId) { this.projectId = projectId; }
         public Long getParentId() { return parentId; }
-        public void setParentId(Long parentId) { this.parentId = parentId; }
+        public void setParentId(final Long parentId) { this.parentId = parentId; }
         public Integer getDocumentCount() { return documentCount; }
-        public void setDocumentCount(Integer documentCount) { this.documentCount = documentCount; }
+        public void setDocumentCount(final Integer documentCount) { this.documentCount = documentCount; }
         public List<DocumentFolderTreeNode> getChildren() { return children; }
-        public void setChildren(List<DocumentFolderTreeNode> children) { this.children = children; }
+        public void setChildren(final List<DocumentFolderTreeNode> children) { this.children = children; }
     }
 }

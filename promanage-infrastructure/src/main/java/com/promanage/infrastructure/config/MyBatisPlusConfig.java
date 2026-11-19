@@ -1,5 +1,6 @@
 package com.promanage.infrastructure.config;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
@@ -70,14 +71,14 @@ public class MyBatisPlusConfig {
 
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
-        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        final MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
 
         // 1. Add MyBatis-Plus Tenant Interceptor (for SQL rewriting)
-        TenantLineInnerInterceptor tenantInterceptor = new TenantLineInnerInterceptor(
+        final TenantLineInnerInterceptor tenantInterceptor = new TenantLineInnerInterceptor(
             new com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler() {
                 @Override
                 public Expression getTenantId() {
-                    Long tenantId = TenantContext.getTenantId();
+                    final Long tenantId = TenantContext.getTenantId();
                     if (tenantId != null) {
                         return new LongValue(tenantId);
                     }
@@ -99,15 +100,12 @@ public class MyBatisPlusConfig {
                 }
 
                 @Override
-                public boolean ignoreTable(String tableName) {
+                public boolean ignoreTable(final String tableName) {
                     if (tableName == null) {
                         return true;
                     }
                     // TD-02: SUPER_ADMIN 跳过所有表的租户过滤（数据层跨租户绕过）
-                    if (isSuperAdmin()) {
-                        return true;
-                    }
-                    return !TENANT_TABLES.contains(tableName.toLowerCase());
+                    return isSuperAdmin() || !TENANT_TABLES.contains(tableName.toLowerCase(Locale.ROOT));
                 }
             }
         );
@@ -119,7 +117,7 @@ public class MyBatisPlusConfig {
     }
 
     private static boolean isAuthenticatedPrincipal() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken);
@@ -133,7 +131,7 @@ public class MyBatisPlusConfig {
      * </p>
      */
     private static boolean isSuperAdmin() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
             return false;
         }

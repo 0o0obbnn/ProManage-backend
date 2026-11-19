@@ -21,13 +21,13 @@ public class PdfPreviewRenderer implements DocumentPreviewRenderer {
     private static final String PDF_MIME_TYPE = "application/pdf";
 
     @Override
-    public PreviewResult render(Document document) {
+    public PreviewResult render(final Document document) {
         if (document == null || document.getId() == null) {
             return null;
         }
 
-        String contentType = document.getContentType();
-        if (contentType == null || !contentType.equalsIgnoreCase(PDF_MIME_TYPE)) {
+        final String contentType = document.getContentType();
+        if (contentType == null || !PDF_MIME_TYPE.equalsIgnoreCase(contentType)) {
             return null;
         }
 

@@ -47,20 +47,20 @@ public class DashboardServiceImpl implements IDashboardService {
     private final IUserService userService;
 
     @Override
-    public Map<String, Object> getDevTaskFlow(Long userId) {
-        List<Task> myTasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+    public Map<String, Object> getDevTaskFlow(final Long userId) {
+        final List<Task> myTasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
                 .eq(Task::getDeleted, false)
                 .orderByDesc(Task::getUpdateTime)
                 .last("LIMIT " + MAX_ROWS));
-        List<ChangeRequest> changes = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
+        final List<ChangeRequest> changes = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getDeleted, false)
                 .and(w -> w.eq(ChangeRequest::getAssigneeId, userId).or().eq(ChangeRequest::getReviewerId, userId))
                 .orderByDesc(ChangeRequest::getUpdateTime)
                 .last("LIMIT " + MAX_ROWS));
 
-        List<Map<String, Object>> taskItems = myTasks.stream().limit(20).map(task -> {
-            Map<String, Object> item = new LinkedHashMap<>();
+        final List<Map<String, Object>> taskItems = myTasks.stream().limit(20).map(task -> {
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", task.getId());
             item.put("title", safeText(task.getTitle(), "未命名任务"));
             item.put("status", taskStatus(task.getStatus()));
@@ -69,8 +69,8 @@ public class DashboardServiceImpl implements IDashboardService {
             return item;
         }).collect(Collectors.toList());
 
-        List<Map<String, Object>> prQueue = changes.stream().limit(20).map(change -> {
-            Map<String, Object> item = new LinkedHashMap<>();
+        final List<Map<String, Object>> prQueue = changes.stream().limit(20).map(change -> {
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", change.getId());
             item.put("title", safeText(change.getTitle(), "未命名变更"));
             item.put("repo", "project-" + safeLong(change.getProjectId(), 0L));
@@ -80,13 +80,13 @@ public class DashboardServiceImpl implements IDashboardService {
             return item;
         }).collect(Collectors.toList());
 
-        List<Map<String, Object>> bugList = myTasks.stream()
+        final List<Map<String, Object>> bugList = myTasks.stream()
                 .filter(task -> task.getPriority() != null && task.getPriority() >= 3)
                 .filter(task -> task.getStatus() == null || task.getStatus() != 3)
                 .sorted(Comparator.comparing(Task::getUpdateTime, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(20)
                 .map(task -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
+                    final Map<String, Object> item = new LinkedHashMap<>();
                     item.put("id", task.getId());
                     item.put("title", safeText(task.getTitle(), "未命名缺陷"));
                     item.put("severity", priorityLabel(task.getPriority()));
@@ -95,15 +95,13 @@ public class DashboardServiceImpl implements IDashboardService {
                 })
                 .collect(Collectors.toList());
 
-        long totalCr = changes.size();
-        long mergedCr = changes.stream().filter(change -> "merged".equals(changeState(change.getStatus()))).count();
-        List<Map<String, Object>> buildPipeline = List.of();
+        final List<Map<String, Object>> buildPipeline = List.of();
 
-        Map<String, Object> agentConsole = new LinkedHashMap<>();
+        final Map<String, Object> agentConsole = new LinkedHashMap<>();
         agentConsole.put("activeAgents", 0);
         agentConsole.put("suggestionsPending", 0);
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("myTasks", taskItems);
         result.put("prQueue", prQueue);
         result.put("bugList", bugList);
@@ -114,32 +112,32 @@ public class DashboardServiceImpl implements IDashboardService {
     }
 
     @Override
-    public Map<String, Object> getPmFeedbackAggregate(Long userId) {
-        Long orgId = resolveOrgId(userId);
-        List<UserEvent> events = userEventMapper.selectList(new LambdaQueryWrapper<UserEvent>()
+    public Map<String, Object> getPmFeedbackAggregate(final Long userId) {
+        final Long orgId = resolveOrgId(userId);
+        final List<UserEvent> events = userEventMapper.selectList(new LambdaQueryWrapper<UserEvent>()
                 .eq(UserEvent::getOrganizationId, orgId)
                 .orderByDesc(UserEvent::getOccurredAt)
                 .last("LIMIT " + MAX_ROWS));
-        List<ChangeRequest> drafts = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
+        final List<ChangeRequest> drafts = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getDeleted, false)
                 .eq(ChangeRequest::getRequesterId, userId)
                 .eq(ChangeRequest::getStatus, "DRAFT")
                 .orderByDesc(ChangeRequest::getUpdateTime)
                 .last("LIMIT 20"));
 
-        Map<String, Long> topicCount = new LinkedHashMap<>();
-        for (UserEvent event : events) {
-            String topic = deriveTopic(event);
+        final Map<String, Long> topicCount = new LinkedHashMap<>();
+        for (final UserEvent event : events) {
+            final String topic = deriveTopic(event);
             if (topic == null) {
                 continue;
             }
             topicCount.put(topic, topicCount.getOrDefault(topic, 0L) + 1);
         }
-        List<Map<String, Object>> urgentTopics = topicCount.entrySet().stream()
+        final List<Map<String, Object>> urgentTopics = topicCount.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
                 .limit(10)
                 .map(entry -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
+                    final Map<String, Object> item = new LinkedHashMap<>();
                     item.put("topic", entry.getKey());
                     item.put("feedbackCount", entry.getValue());
                     item.put("sentiment", "negative");
@@ -148,8 +146,8 @@ public class DashboardServiceImpl implements IDashboardService {
                 })
                 .collect(Collectors.toList());
 
-        List<Map<String, Object>> prdDrafts = drafts.stream().map(change -> {
-            Map<String, Object> item = new LinkedHashMap<>();
+        final List<Map<String, Object>> prdDrafts = drafts.stream().map(change -> {
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", change.getId());
             item.put("title", safeText(change.getTitle(), "未命名草稿"));
             item.put("updatedAt", toIso(change.getUpdateTime()));
@@ -157,7 +155,7 @@ public class DashboardServiceImpl implements IDashboardService {
             return item;
         }).collect(Collectors.toList());
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("urgentTopics", urgentTopics);
         result.put("prdDrafts", prdDrafts);
         result.put("experimentDecisions", List.of());
@@ -166,9 +164,9 @@ public class DashboardServiceImpl implements IDashboardService {
     }
 
     @Override
-    public Map<String, Object> getExecPortfolio(Long userId) {
-        List<Project> projects = visibleProjects(userId);
-        List<Long> projectIds = projects.stream().map(Project::getId).filter(Objects::nonNull).collect(Collectors.toList());
+    public Map<String, Object> getExecPortfolio(final Long userId) {
+        final List<Project> projects = visibleProjects(userId);
+        final List<Long> projectIds = projects.stream().map(Project::getId).filter(Objects::nonNull).collect(Collectors.toList());
         List<ChangeRequest> changes;
         if (projectIds.isEmpty()) {
             // 用户无可见项目，返回空变更列表以避免泄露其他组织数据
@@ -181,32 +179,32 @@ public class DashboardServiceImpl implements IDashboardService {
                     .last("LIMIT " + MAX_ROWS));
         }
 
-        long critical = changes.stream().filter(change -> Objects.equals(change.getPriority(), 4)).count();
-        long high = changes.stream().filter(change -> Objects.equals(change.getPriority(), 3)).count();
-        long med = changes.stream().filter(change -> Objects.equals(change.getPriority(), 2)).count();
-        long low = changes.stream().filter(change -> change.getPriority() == null || change.getPriority() <= 1).count();
-        long deploymentVelocity = changes.stream()
+        final long critical = changes.stream().filter(change -> Objects.equals(change.getPriority(), 4)).count();
+        final long high = changes.stream().filter(change -> Objects.equals(change.getPriority(), 3)).count();
+        final long med = changes.stream().filter(change -> Objects.equals(change.getPriority(), 2)).count();
+        final long low = changes.stream().filter(change -> change.getPriority() == null || change.getPriority() <= 1).count();
+        final long deploymentVelocity = changes.stream()
                 .filter(change -> "APPROVED".equalsIgnoreCase(change.getStatus()) || "IMPLEMENTED".equalsIgnoreCase(change.getStatus()))
                 .filter(change -> change.getUpdateTime() != null && change.getUpdateTime().isAfter(LocalDateTime.now().minusDays(14)))
                 .count();
 
-        Map<String, Object> pulse = new LinkedHashMap<>();
+        final Map<String, Object> pulse = new LinkedHashMap<>();
         pulse.put("activeProjects", projects.stream().filter(project -> Objects.equals(project.getStatus(), 1)).count());
         pulse.put("quarterRevenue", 0);
         pulse.put("riskCount", Map.of("critical", critical, "high", high, "med", med, "low", low));
         pulse.put("agentUptime", calculateAgentUptime(resolveOrgId(userId)));
         pulse.put("deploymentVelocity", deploymentVelocity);
 
-        Map<String, List<Project>> groupedByType = projects.stream()
+        final Map<String, List<Project>> groupedByType = projects.stream()
                 .collect(Collectors.groupingBy(project -> safeText(project.getType(), "DEFAULT"), LinkedHashMap::new, Collectors.toList()));
-        List<Map<String, Object>> portfolios = groupedByType.entrySet().stream().limit(10).map(entry -> {
-            List<Project> group = entry.getValue();
-            int avgProgress = (int) Math.round(group.stream()
+        final List<Map<String, Object>> portfolios = groupedByType.entrySet().stream().limit(10).map(entry -> {
+            final List<Project> group = entry.getValue();
+            final int avgProgress = (int) Math.round(group.stream()
                     .map(project -> project.getProgress() == null ? 0 : project.getProgress())
                     .mapToInt(Integer::intValue)
                     .average()
                     .orElse(0));
-            Map<String, Object> item = new LinkedHashMap<>();
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", entry.getKey().toLowerCase(Locale.ROOT));
             item.put("name", entry.getKey());
             item.put("projectCount", group.size());
@@ -215,14 +213,14 @@ public class DashboardServiceImpl implements IDashboardService {
             return item;
         }).collect(Collectors.toList());
 
-        Map<Long, String> projectNameMap = projects.stream().collect(Collectors.toMap(Project::getId, Project::getName, (a, b) -> a));
-        List<Map<String, Object>> riskApprovalQueue = changes.stream()
+        final Map<Long, String> projectNameMap = projects.stream().collect(Collectors.toMap(Project::getId, Project::getName, (a, b) -> a));
+        final List<Map<String, Object>> riskApprovalQueue = changes.stream()
                 .filter(change -> "SUBMITTED".equalsIgnoreCase(change.getStatus()) || "UNDER_REVIEW".equalsIgnoreCase(change.getStatus()))
                 .filter(change -> change.getPriority() != null && change.getPriority() >= 3)
                 .sorted(Comparator.comparing(ChangeRequest::getUpdateTime, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(20)
                 .map(change -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
+                    final Map<String, Object> item = new LinkedHashMap<>();
                     item.put("id", change.getId());
                     item.put("projectName", safeText(projectNameMap.get(change.getProjectId()), "未知项目"));
                     item.put("severity", severity(change.getPriority()));
@@ -232,7 +230,7 @@ public class DashboardServiceImpl implements IDashboardService {
                     return item;
                 }).collect(Collectors.toList());
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("pulse", pulse);
         result.put("portfolios", portfolios);
         result.put("riskApprovalQueue", riskApprovalQueue);
@@ -240,16 +238,16 @@ public class DashboardServiceImpl implements IDashboardService {
     }
 
     @Override
-    public Map<String, Object> getQaLab(Long userId) {
-        Long orgId = resolveOrgId(userId);
+    public Map<String, Object> getQaLab(final Long userId) {
+        final Long orgId = resolveOrgId(userId);
         // 先按组织获取可见项目，再用项目范围过滤测试用例，避免跨组织数据泄露
-        List<Project> orgProjects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
+        final List<Project> orgProjects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                 .eq(Project::getOrganizationId, orgId)
                 .eq(Project::getDeleted, false)
                 .last("LIMIT " + MAX_ROWS));
-        Map<Long, String> projectNames = orgProjects.stream()
+        final Map<Long, String> projectNames = orgProjects.stream()
                 .collect(Collectors.toMap(Project::getId, Project::getName, (a, b) -> a));
-        List<Long> projectIds = new ArrayList<>(projectNames.keySet());
+        final List<Long> projectIds = new ArrayList<>(projectNames.keySet());
 
         List<TestCase> cases;
         if (projectIds.isEmpty()) {
@@ -262,25 +260,25 @@ public class DashboardServiceImpl implements IDashboardService {
                     .last("LIMIT " + MAX_ROWS));
         }
 
-        Map<Long, List<TestCase>> byProject = cases.stream()
+        final Map<Long, List<TestCase>> byProject = cases.stream()
                 .filter(item -> item.getProjectId() != null)
                 .collect(Collectors.groupingBy(TestCase::getProjectId, LinkedHashMap::new, Collectors.toList()));
 
-        List<Map<String, Object>> testMatrix = byProject.entrySet().stream().limit(20).map(entry -> {
-            List<TestCase> group = entry.getValue();
-            int pass = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 3)).count();
-            int fail = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 4)).count();
-            int skip = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 6)).count();
-            int total = group.size();
-            int coverage = total == 0 ? 0 : (int) Math.round((pass * 100.0) / total);
+        final List<Map<String, Object>> testMatrix = byProject.entrySet().stream().limit(20).map(entry -> {
+            final List<TestCase> group = entry.getValue();
+            final int pass = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 3)).count();
+            final int fail = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 4)).count();
+            final int skip = (int) group.stream().filter(item -> Objects.equals(item.getStatus(), 6)).count();
+            final int total = group.size();
+            final int coverage = total == 0 ? 0 : (int) Math.round(pass * 100.0 / total);
 
-            LocalDateTime latest = group.stream()
+            final LocalDateTime latest = group.stream()
                     .map(item -> item.getLastExecutedAt() == null ? item.getUpdateTime() : item.getLastExecutedAt())
                     .filter(Objects::nonNull)
                     .max(LocalDateTime::compareTo)
                     .orElse(null);
 
-            Map<String, Object> row = new LinkedHashMap<>();
+            final Map<String, Object> row = new LinkedHashMap<>();
             row.put("suiteId", entry.getKey());
             row.put("suiteName", safeText(projectNames.get(entry.getKey()), "Project-" + entry.getKey()));
             row.put("coverage", coverage);
@@ -291,12 +289,12 @@ public class DashboardServiceImpl implements IDashboardService {
             return row;
         }).collect(Collectors.toList());
 
-        List<Map<String, Object>> defectLifecycle = cases.stream()
+        final List<Map<String, Object>> defectLifecycle = cases.stream()
                 .filter(item -> Objects.equals(item.getStatus(), 4) || Objects.equals(item.getStatus(), 5) || Objects.equals(item.getStatus(), 2))
                 .sorted(Comparator.comparing(TestCase::getUpdateTime, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(20)
                 .map(item -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
+                    final Map<String, Object> row = new LinkedHashMap<>();
                     row.put("id", item.getId());
                     row.put("title", safeText(item.getTitle(), "未命名缺陷"));
                     row.put("state", defectState(item.getStatus()));
@@ -305,18 +303,18 @@ public class DashboardServiceImpl implements IDashboardService {
                     return row;
                 }).collect(Collectors.toList());
 
-        long failCount = cases.stream().filter(item -> Objects.equals(item.getStatus(), 4)).count();
-        Map<String, Object> releaseGate = new LinkedHashMap<>();
+        final long failCount = cases.stream().filter(item -> Objects.equals(item.getStatus(), 4)).count();
+        final Map<String, Object> releaseGate = new LinkedHashMap<>();
         releaseGate.put("sprintId", 0);
         releaseGate.put("decision", failCount > 0 ? "block" : "pending");
         releaseGate.put("blockers", failCount > 0 ? List.of("存在失败测试用例，需回归验证") : List.of());
 
-        List<Map<String, Object>> aiQueue = cases.stream()
+        final List<Map<String, Object>> aiQueue = cases.stream()
                 .filter(item -> item.getPriority() != null && item.getPriority() >= 3)
                 .filter(item -> Objects.equals(item.getStatus(), 1) || Objects.equals(item.getStatus(), 2) || Objects.equals(item.getStatus(), 5))
                 .limit(20)
                 .map(item -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
+                    final Map<String, Object> row = new LinkedHashMap<>();
                     row.put("id", item.getId());
                     row.put("suggestedCase", safeText(item.getTitle(), "补充关键路径用例"));
                     row.put("confidence", 0.8d);
@@ -324,7 +322,7 @@ public class DashboardServiceImpl implements IDashboardService {
                     return row;
                 }).collect(Collectors.toList());
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("testMatrix", testMatrix);
         result.put("defectLifecycle", defectLifecycle);
         result.put("releaseGate", releaseGate);
@@ -333,16 +331,16 @@ public class DashboardServiceImpl implements IDashboardService {
     }
 
     @Override
-    public Map<String, Object> getAuditorTimeline(Long userId) {
-        Long orgId = resolveOrgId(userId);
-        List<AuditLog> logs = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
+    public Map<String, Object> getAuditorTimeline(final Long userId) {
+        final Long orgId = resolveOrgId(userId);
+        final List<AuditLog> logs = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
                 .eq(AuditLog::getOrganizationId, orgId)
                 .orderByDesc(AuditLog::getOccurredAt)
                 .last("LIMIT " + MAX_ROWS));
 
-        List<Map<String, Object>> changes = logs.stream().limit(30).map(log -> {
-            int riskScore = computeRiskScore(log);
-            Map<String, Object> item = new LinkedHashMap<>();
+        final List<Map<String, Object>> changes = logs.stream().limit(30).map(log -> {
+            final int riskScore = computeRiskScore(log);
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", log.getAuditId());
             item.put("projectId", 0L);
             item.put("actor", resolveUserName(log.getActorId()));
@@ -354,11 +352,11 @@ public class DashboardServiceImpl implements IDashboardService {
             return item;
         }).collect(Collectors.toList());
 
-        List<Map<String, Object>> flagged = changes.stream()
+        final List<Map<String, Object>> flagged = changes.stream()
                 .filter(item -> ((Integer) item.get("riskScore")) >= 70)
                 .limit(20)
                 .map(item -> {
-                    Map<String, Object> flaggedItem = new LinkedHashMap<>();
+                    final Map<String, Object> flaggedItem = new LinkedHashMap<>();
                     flaggedItem.put("id", item.get("id"));
                     flaggedItem.put("reason", "高风险操作需要复核");
                     flaggedItem.put("flaggedAt", item.get("timestamp"));
@@ -367,10 +365,10 @@ public class DashboardServiceImpl implements IDashboardService {
                 })
                 .collect(Collectors.toList());
 
-        long highRiskCount = changes.stream().filter(item -> ((Integer) item.get("riskScore")) >= 70).count();
-        String policyStatus = highRiskCount == 0 ? "pass" : (highRiskCount > 10 ? "fail" : "warning");
+        final long highRiskCount = changes.stream().filter(item -> ((Integer) item.get("riskScore")) >= 70).count();
+        final String policyStatus = highRiskCount == 0 ? "pass" : highRiskCount > 10 ? "fail" : "warning";
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        final Map<String, Object> result = new LinkedHashMap<>();
         result.put("changes", changes);
         result.put("flaggedItems", flagged);
         result.put("policyMatrix", List.of(
@@ -384,27 +382,27 @@ public class DashboardServiceImpl implements IDashboardService {
      * 解析用户所属组织 ID，用于多租户数据隔离。
      * 用户未关联组织时回退到默认组织 1L。
      */
-    private Long resolveOrgId(Long userId) {
-        User user = userService.getById(userId);
+    private Long resolveOrgId(final Long userId) {
+        final User user = userService.getById(userId);
         if (user != null && user.getOrganizationId() != null) {
             return user.getOrganizationId();
         }
         return 1L;
     }
 
-    private List<Project> visibleProjects(Long userId) {
-        List<Project> owned = projectMapper.selectList(new LambdaQueryWrapper<Project>()
+    private List<Project> visibleProjects(final Long userId) {
+        final List<Project> owned = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                 .eq(Project::getOwnerId, userId)
                 .eq(Project::getDeleted, false)
                 .last("LIMIT " + MAX_ROWS));
-        List<Long> memberProjectIds = projectMemberMapper.findByUserId(userId).stream()
+        final List<Long> memberProjectIds = projectMemberMapper.findByUserId(userId).stream()
                 .filter(item -> !Boolean.TRUE.equals(item.getDeleted()))
                 .map(item -> item.getProjectId())
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
         if (!memberProjectIds.isEmpty()) {
-            List<Project> memberProjects = projectMapper.selectBatchIds(memberProjectIds).stream()
+            final List<Project> memberProjects = projectMapper.selectBatchIds(memberProjectIds).stream()
                     .filter(item -> item != null && !Boolean.TRUE.equals(item.getDeleted()))
                     .collect(Collectors.toList());
             owned.addAll(memberProjects);
@@ -413,11 +411,11 @@ public class DashboardServiceImpl implements IDashboardService {
                 .values().stream().collect(Collectors.toList());
     }
 
-    private String resolveUserName(Long userId) {
+    private String resolveUserName(final Long userId) {
         if (userId == null) {
             return "unknown";
         }
-        User user = userService.getById(userId);
+        final User user = userService.getById(userId);
         if (user == null) {
             return "user-" + userId;
         }
@@ -427,14 +425,14 @@ public class DashboardServiceImpl implements IDashboardService {
         return safeText(user.getUsername(), "user-" + userId);
     }
 
-    private List<String> resolveReviewerList(Long reviewerId) {
+    private List<String> resolveReviewerList(final Long reviewerId) {
         if (reviewerId == null) {
             return List.of();
         }
         return List.of(resolveUserName(reviewerId));
     }
 
-    private String taskStatus(Integer status) {
+    private String taskStatus(final Integer status) {
         if (status == null) {
             return "todo";
         }
@@ -448,7 +446,7 @@ public class DashboardServiceImpl implements IDashboardService {
         };
     }
 
-    private String priorityLabel(Integer priority) {
+    private String priorityLabel(final Integer priority) {
         if (priority == null) {
             return "MEDIUM";
         }
@@ -460,11 +458,11 @@ public class DashboardServiceImpl implements IDashboardService {
         };
     }
 
-    private String changeState(String status) {
+    private String changeState(final String status) {
         if (status == null) {
             return "open";
         }
-        String normalized = status.toUpperCase(Locale.ROOT);
+        final String normalized = status.toUpperCase(Locale.ROOT);
         return switch (normalized) {
             case "REJECTED" -> "changes-requested";
             case "APPROVED", "IMPLEMENTED" -> "approved";
@@ -473,7 +471,7 @@ public class DashboardServiceImpl implements IDashboardService {
         };
     }
 
-    private String severity(Integer level) {
+    private String severity(final Integer level) {
         if (level == null || level <= 1) {
             return "low";
         }
@@ -483,9 +481,9 @@ public class DashboardServiceImpl implements IDashboardService {
         return level >= 4 ? "critical" : "high";
     }
 
-    private int computeRiskScore(AuditLog log) {
+    private int computeRiskScore(final AuditLog log) {
         int score = 30;
-        String action = safeText(log.getAction(), "").toLowerCase(Locale.ROOT);
+        final String action = safeText(log.getAction(), "").toLowerCase(Locale.ROOT);
         if (action.contains("permission") || action.contains("role")) {
             score += 30;
         }
@@ -498,25 +496,25 @@ public class DashboardServiceImpl implements IDashboardService {
         return Math.min(score, 100);
     }
 
-    private double calculateAgentUptime(Long orgId) {
-        List<AuditLog> latest = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
+    private double calculateAgentUptime(final Long orgId) {
+        final List<AuditLog> latest = auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
                 .eq(AuditLog::getOrganizationId, orgId)
                 .orderByDesc(AuditLog::getOccurredAt)
                 .last("LIMIT 100"));
         if (latest.isEmpty()) {
             return 99.0d;
         }
-        long total = latest.size();
-        long success = latest.stream().filter(item -> "SUCCESS".equalsIgnoreCase(item.getResult())).count();
-        double ratio = success * 100.0d / total;
+        final long total = latest.size();
+        final long success = latest.stream().filter(item -> "SUCCESS".equalsIgnoreCase(item.getResult())).count();
+        final double ratio = success * 100.0d / total;
         return Math.round((95.0d + ratio * 0.05d) * 10d) / 10d;
     }
 
-    private String deriveTopic(UserEvent event) {
+    private String deriveTopic(final UserEvent event) {
         if (event == null || event.getEventName() == null || event.getEventName().isBlank()) {
             return null;
         }
-        String eventName = event.getEventName().toLowerCase(Locale.ROOT);
+        final String eventName = event.getEventName().toLowerCase(Locale.ROOT);
         if (eventName.contains("feedback")) {
             return "用户反馈";
         }
@@ -529,24 +527,14 @@ public class DashboardServiceImpl implements IDashboardService {
         return event.getEventName();
     }
 
-    private Map<String, Object> pipelineStage(String stage, String status, Integer durationMs) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("stage", stage);
-        row.put("status", status);
-        if (durationMs != null) {
-            row.put("durationMs", durationMs);
-        }
-        return row;
-    }
-
-    private int daysBetween(LocalDateTime start, LocalDateTime end) {
+    private int daysBetween(final LocalDateTime start, final LocalDateTime end) {
         if (start == null || end == null) {
             return 0;
         }
         return (int) Math.max(0, Duration.between(start, end).toDays());
     }
 
-    private String defectState(Integer status) {
+    private String defectState(final Integer status) {
         if (status == null) {
             return "new";
         }
@@ -561,15 +549,15 @@ public class DashboardServiceImpl implements IDashboardService {
         };
     }
 
-    private Long safeLong(Long value, Long fallback) {
+    private Long safeLong(final Long value, final Long fallback) {
         return value == null ? fallback : value;
     }
 
-    private String safeText(String value, String fallback) {
+    private String safeText(final String value, final String fallback) {
         return value == null || value.isBlank() ? fallback : value;
     }
 
-    private String toIso(LocalDateTime value) {
+    private String toIso(final LocalDateTime value) {
         return value == null ? null : value.toString();
     }
 }

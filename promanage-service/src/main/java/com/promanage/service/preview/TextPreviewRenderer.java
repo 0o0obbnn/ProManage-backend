@@ -1,5 +1,6 @@
 package com.promanage.service.preview;
 
+import java.util.Locale;
 import com.promanage.service.entity.Document;
 import com.promanage.service.IDocumentPreviewService.PreviewResult;
 import lombok.extern.slf4j.Slf4j;
@@ -36,23 +37,23 @@ public class TextPreviewRenderer implements DocumentPreviewRenderer {
     private static final Pattern PARAGRAPH_BREAKS = Pattern.compile("\\n\\n+");
 
     @Override
-    public PreviewResult render(Document document) {
+    public PreviewResult render(final Document document) {
         if (document == null || document.getId() == null) {
             return null;
         }
 
-        String contentType = normalizeContentType(document.getContentType());
+        final String contentType = normalizeContentType(document.getContentType());
 
         if (!TEXT_CONTENT_TYPES.contains(contentType)) {
             return null;
         }
 
-        String content = document.getContent();
+        final String content = document.getContent();
         if (content == null || content.isBlank()) {
             return PreviewResult.supported(document.getId(), PREVIEW_TYPE_HTML, "");
         }
 
-        String html = switch (contentType) {
+        final String html = switch (contentType) {
             case "markdown" -> convertMarkdownToHtml(content);
             case "html", "rich_text" -> content;
             case "text" -> wrapInPre(content);
@@ -62,21 +63,21 @@ public class TextPreviewRenderer implements DocumentPreviewRenderer {
         return PreviewResult.supported(document.getId(), PREVIEW_TYPE_HTML, html);
     }
 
-    private String normalizeContentType(String contentType) {
+    private String normalizeContentType(final String contentType) {
         if (contentType == null || contentType.isBlank()) {
             return "";
         }
-        String lower = contentType.toLowerCase().trim();
+        final String lower = contentType.toLowerCase(Locale.ROOT).trim();
         if (lower.startsWith("text/")) {
             return lower.substring("text/".length());
         }
-        if (lower.equals("application/json")) {
+        if ("application/json".equals(lower)) {
             return "text";
         }
         return lower;
     }
 
-    String convertMarkdownToHtml(String markdown) {
+    String convertMarkdownToHtml(final String markdown) {
         if (markdown == null || markdown.isBlank()) {
             return "";
         }
@@ -88,7 +89,7 @@ public class TextPreviewRenderer implements DocumentPreviewRenderer {
                    .replace(">", "&gt;");
 
         html = HEADINGS.matcher(html).replaceAll(match -> {
-            int level = match.group(1).length();
+            final int level = match.group(1).length();
             return "<h" + level + ">" + match.group(2) + "</h" + level + ">";
         });
 
@@ -98,10 +99,10 @@ public class TextPreviewRenderer implements DocumentPreviewRenderer {
         html = LINKS.matcher(html).replaceAll("<a href=\"$2\">$1</a>");
 
         html = UNORDERED_LIST.matcher(html).replaceAll("<li>$1</li>");
-        html = wrapConsecutiveItems(html, "<li>", "</li>", "<ul>", "</ul>");
+        html = wrapConsecutiveItems(html, "<li>", "<ul>", "</ul>");
 
         html = ORDERED_LIST.matcher(html).replaceAll("<li>$1</li>");
-        html = wrapConsecutiveItems(html, "<li>", "</li>", "<ol>", "</ol>");
+        html = wrapConsecutiveItems(html, "<li>", "<ol>", "</ol>");
 
         html = PARAGRAPH_BREAKS.matcher(html).replaceAll("</p><p>");
         html = "<p>" + html + "</p>";
@@ -110,34 +111,34 @@ public class TextPreviewRenderer implements DocumentPreviewRenderer {
         return html;
     }
 
-    private String wrapInPre(String text) {
+    private String wrapInPre(final String text) {
         if (text == null || text.isBlank()) {
             return "";
         }
-        String escaped = text.replace("&", "&amp;")
+        final String escaped = text.replace("&", "&amp;")
                              .replace("<", "&lt;")
                              .replace(">", "&gt;");
         return "<pre>" + escaped + "</pre>";
     }
 
-    private String wrapConsecutiveItems(String html, String openTag, String closeTag,
-                                         String listOpen, String listClose) {
-        StringBuilder result = new StringBuilder();
+    private String wrapConsecutiveItems(final String html, final String openTag,
+                                         final String listOpen, final String listClose) {
+        final StringBuilder result = new StringBuilder();
         boolean inList = false;
-        String[] lines = html.split("\n");
-        for (String line : lines) {
-            boolean isItem = line.trim().startsWith(openTag);
+        final String[] lines = html.split("\n");
+        for (final String line : lines) {
+            final boolean isItem = line.trim().startsWith(openTag);
             if (isItem && !inList) {
-                result.append(listOpen).append("\n");
+                result.append(listOpen).append('\n');
                 inList = true;
             } else if (!isItem && inList) {
-                result.append(listClose).append("\n");
+                result.append(listClose).append('\n');
                 inList = false;
             }
-            result.append(line).append("\n");
+            result.append(line).append('\n');
         }
         if (inList) {
-            result.append(listClose).append("\n");
+            result.append(listClose).append('\n');
         }
         return result.toString().trim();
     }

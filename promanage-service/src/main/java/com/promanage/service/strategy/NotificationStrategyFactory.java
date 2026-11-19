@@ -19,7 +19,7 @@ public class NotificationStrategyFactory {
     /**
      * 根据相关类型获取通知策略
      */
-    public NotificationStrategy getStrategy(String relatedType) {
+    public NotificationStrategy getStrategy(final String relatedType) {
         return switch (relatedType) {
             case "PROJECT_CREATED", "PROJECT_UPDATED", "PROJECT_MEMBER_ADDED", "PROJECT_MEMBER_REMOVED" 
                 -> projectNotificationStrategy;

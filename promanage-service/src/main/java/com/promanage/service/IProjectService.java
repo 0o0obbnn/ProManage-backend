@@ -58,14 +58,14 @@ public interface IProjectService extends IService<Project> {
      * @param userId User ID
      * @return true if user is project member
      */
-    default boolean isMember(Long projectId, Long userId) {
+    default boolean isMember(final Long projectId, final Long userId) {
         return isProjectMember(projectId, userId);
     }
 
     boolean isMemberOrAdmin(Long projectId, Long userId);
 
     @Deprecated
-    default boolean isAdmin(Long projectId, Long userId) {
+    default boolean isAdmin(final Long projectId, final Long userId) {
         return isProjectAdmin(projectId, userId);
     }
 

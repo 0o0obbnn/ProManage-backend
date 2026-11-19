@@ -45,7 +45,7 @@ public interface IDocumentService {
      * @param userId 用户ID
      * @return 文档实体
      */
-    default Document getById(Long id, Long userId) {
+    default Document getById(final Long id, final Long userId) {
         return getById(id, userId, true);
     }
 
@@ -177,7 +177,7 @@ public interface IDocumentService {
      * @param id 文档ID
      * @param updaterId 更新人ID
      */
-    default void publish(Long id, Long updaterId) {
+    default void publish(final Long id, final Long updaterId) {
         updateStatus(id, DocumentStatus.PUBLISHED, updaterId);
     }
 
@@ -187,7 +187,7 @@ public interface IDocumentService {
      * @param id 文档ID
      * @param updaterId 更新人ID
      */
-    default void archive(Long id, Long updaterId) {
+    default void archive(final Long id, final Long updaterId) {
         updateStatus(id, DocumentStatus.ARCHIVED, updaterId);
     }
 
@@ -260,7 +260,7 @@ public interface IDocumentService {
      * @param documentId 文档ID
      * @param userId     用户ID
      */
-    default void favorite(Long documentId, Long userId) {
+    default void favorite(final Long documentId, final Long userId) {
         toggleFavorite(documentId, userId, true);
     }
 
@@ -270,7 +270,7 @@ public interface IDocumentService {
      * @param documentId 文档ID
      * @param userId     用户ID
      */
-    default void unfavorite(Long documentId, Long userId) {
+    default void unfavorite(final Long documentId, final Long userId) {
         toggleFavorite(documentId, userId, false);
     }
 

@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.entity.Document;
 import com.promanage.service.entity.Project;
@@ -76,14 +77,14 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     );
 
     @Override
-    public Map<String, Object> getDashboardStats(Long projectId) {
-        long totalDocuments = countDocuments(projectId);
-        long totalTasks = countTasks(projectId);
-        long totalTestCases = countTestCases(projectId);
-        long doneTasks = countTasksByStatus(projectId, TASK_STATUS_DONE);
-        long openTasks = totalTasks - doneTasks;
+    public Map<String, Object> getDashboardStats(final Long projectId) {
+        final long totalDocuments = countDocuments(projectId);
+        final long totalTasks = countTasks(projectId);
+        final long totalTestCases = countTestCases(projectId);
+        final long doneTasks = countTasksByStatus(projectId, TASK_STATUS_DONE);
+        final long openTasks = totalTasks - doneTasks;
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total_documents", totalDocuments);
         data.put("total_tasks", totalTasks);
         data.put("total_test_cases", totalTestCases);
@@ -93,22 +94,22 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     }
 
     @Override
-    public Map<String, Object> getDocumentStats(Long projectId) {
-        long total = countDocuments(projectId);
+    public Map<String, Object> getDocumentStats(final Long projectId) {
+        final long total = countDocuments(projectId);
 
-        Map<String, Object> byStatus = new LinkedHashMap<>();
-        for (int status : DOC_STATUSES) {
-            long count = countDocumentsByStatus(projectId, status);
+        final Map<String, Object> byStatus = new LinkedHashMap<>();
+        for (final int status : DOC_STATUSES) {
+            final long count = countDocumentsByStatus(projectId, status);
             byStatus.put(DOC_STATUS_LABELS.get(status), count);
         }
 
-        Map<String, Object> byType = new LinkedHashMap<>();
-        for (String type : DOC_TYPES) {
-            long count = countDocumentsByType(projectId, type);
-            byType.put(type.toLowerCase(), count);
+        final Map<String, Object> byType = new LinkedHashMap<>();
+        for (final String type : DOC_TYPES) {
+            final long count = countDocumentsByType(projectId, type);
+            byType.put(type.toLowerCase(Locale.ROOT), count);
         }
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("by_status", byStatus);
         data.put("by_type", byType);
@@ -116,18 +117,18 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     }
 
     @Override
-    public Map<String, Object> getTaskStats(Long projectId) {
-        long total = countTasks(projectId);
-        long done = countTasksByStatus(projectId, TASK_STATUS_DONE);
-        long open = total - done;
+    public Map<String, Object> getTaskStats(final Long projectId) {
+        final long total = countTasks(projectId);
+        final long done = countTasksByStatus(projectId, TASK_STATUS_DONE);
+        final long open = total - done;
 
-        Map<String, Object> byStatus = new LinkedHashMap<>();
-        for (int status : TASK_STATUSES) {
-            long count = countTasksByStatus(projectId, status);
+        final Map<String, Object> byStatus = new LinkedHashMap<>();
+        for (final int status : TASK_STATUSES) {
+            final long count = countTasksByStatus(projectId, status);
             byStatus.put(TASK_STATUS_LABELS.get(status), count);
         }
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("open", open);
         data.put("done", done);
@@ -136,17 +137,17 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     }
 
     @Override
-    public Map<String, Object> getTestCaseReusability(Long projectId) {
-        long total = countTestCases(projectId);
+    public Map<String, Object> getTestCaseReusability(final Long projectId) {
+        final long total = countTestCases(projectId);
         // Reusability rate = passed test cases / total test cases
         // A passed test case (status=3) is considered "reusable" as it has been validated
-        long passedCount = countTestCasesByStatus(projectId, TESTCASE_STATUS_PASSED);
+        final long passedCount = countTestCasesByStatus(projectId, TESTCASE_STATUS_PASSED);
         double reusableRate = total == 0 ? 0.0 : (double) passedCount / total;
 
         // Round to 2 decimal places for clean output
         reusableRate = Math.round(reusableRate * 100.0) / 100.0;
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("reusable_rate", reusableRate);
         return data;
@@ -158,7 +159,7 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
      * 解析指定组织下未删除项目的 ID 列表。当 projectId 为空时，用这些 ID 限定统计范围，
      * 避免聚合跨组织的全局数据。组织无项目时返回空列表（统计结果将为 0）。
      */
-    private List<Long> orgScopedProjectIds(Long orgId) {
+    private List<Long> orgScopedProjectIds(final Long orgId) {
         return projectMapper.selectList(new LambdaQueryWrapper<Project>()
                         .eq(Project::getOrganizationId, orgId)
                         .eq(Project::getDeleted, false))
@@ -168,33 +169,33 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
     }
 
     @Override
-    public Map<String, Object> getDashboardStats(Long projectId, Long orgId) {
+    public Map<String, Object> getDashboardStats(final Long projectId, final Long orgId) {
         return doDashboardStats(projectId, orgId);
     }
 
     @Override
-    public Map<String, Object> getDocumentStats(Long projectId, Long orgId) {
+    public Map<String, Object> getDocumentStats(final Long projectId, final Long orgId) {
         return doDocumentStats(projectId, orgId);
     }
 
     @Override
-    public Map<String, Object> getTaskStats(Long projectId, Long orgId) {
+    public Map<String, Object> getTaskStats(final Long projectId, final Long orgId) {
         return doTaskStats(projectId, orgId);
     }
 
     @Override
-    public Map<String, Object> getTestCaseReusability(Long projectId, Long orgId) {
+    public Map<String, Object> getTestCaseReusability(final Long projectId, final Long orgId) {
         return doTestCaseReusability(projectId, orgId);
     }
 
-    private Map<String, Object> doDashboardStats(Long projectId, Long orgId) {
-        long totalDocuments = countDocuments(projectId, orgId);
-        long totalTasks = countTasks(projectId, orgId);
-        long totalTestCases = countTestCases(projectId, orgId);
-        long doneTasks = countTasksByStatus(projectId, orgId, TASK_STATUS_DONE);
-        long openTasks = totalTasks - doneTasks;
+    private Map<String, Object> doDashboardStats(final Long projectId, final Long orgId) {
+        final long totalDocuments = countDocuments(projectId, orgId);
+        final long totalTasks = countTasks(projectId, orgId);
+        final long totalTestCases = countTestCases(projectId, orgId);
+        final long doneTasks = countTasksByStatus(projectId, orgId, TASK_STATUS_DONE);
+        final long openTasks = totalTasks - doneTasks;
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total_documents", totalDocuments);
         data.put("total_tasks", totalTasks);
         data.put("total_test_cases", totalTestCases);
@@ -203,40 +204,40 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return data;
     }
 
-    private Map<String, Object> doDocumentStats(Long projectId, Long orgId) {
-        long total = countDocuments(projectId, orgId);
+    private Map<String, Object> doDocumentStats(final Long projectId, final Long orgId) {
+        final long total = countDocuments(projectId, orgId);
 
-        Map<String, Object> byStatus = new LinkedHashMap<>();
-        for (int status : DOC_STATUSES) {
-            long count = countDocumentsByStatus(projectId, orgId, status);
+        final Map<String, Object> byStatus = new LinkedHashMap<>();
+        for (final int status : DOC_STATUSES) {
+            final long count = countDocumentsByStatus(projectId, orgId, status);
             byStatus.put(DOC_STATUS_LABELS.get(status), count);
         }
 
-        Map<String, Object> byType = new LinkedHashMap<>();
-        for (String type : DOC_TYPES) {
-            long count = countDocumentsByType(projectId, orgId, type);
-            byType.put(type.toLowerCase(), count);
+        final Map<String, Object> byType = new LinkedHashMap<>();
+        for (final String type : DOC_TYPES) {
+            final long count = countDocumentsByType(projectId, orgId, type);
+            byType.put(type.toLowerCase(Locale.ROOT), count);
         }
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("by_status", byStatus);
         data.put("by_type", byType);
         return data;
     }
 
-    private Map<String, Object> doTaskStats(Long projectId, Long orgId) {
-        long total = countTasks(projectId, orgId);
-        long done = countTasksByStatus(projectId, orgId, TASK_STATUS_DONE);
-        long open = total - done;
+    private Map<String, Object> doTaskStats(final Long projectId, final Long orgId) {
+        final long total = countTasks(projectId, orgId);
+        final long done = countTasksByStatus(projectId, orgId, TASK_STATUS_DONE);
+        final long open = total - done;
 
-        Map<String, Object> byStatus = new LinkedHashMap<>();
-        for (int status : TASK_STATUSES) {
-            long count = countTasksByStatus(projectId, orgId, status);
+        final Map<String, Object> byStatus = new LinkedHashMap<>();
+        for (final int status : TASK_STATUSES) {
+            final long count = countTasksByStatus(projectId, orgId, status);
             byStatus.put(TASK_STATUS_LABELS.get(status), count);
         }
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("open", open);
         data.put("done", done);
@@ -244,13 +245,13 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return data;
     }
 
-    private Map<String, Object> doTestCaseReusability(Long projectId, Long orgId) {
-        long total = countTestCases(projectId, orgId);
-        long passedCount = countTestCasesByStatus(projectId, orgId, TESTCASE_STATUS_PASSED);
+    private Map<String, Object> doTestCaseReusability(final Long projectId, final Long orgId) {
+        final long total = countTestCases(projectId, orgId);
+        final long passedCount = countTestCasesByStatus(projectId, orgId, TESTCASE_STATUS_PASSED);
         double reusableRate = total == 0 ? 0.0 : (double) passedCount / total;
         reusableRate = Math.round(reusableRate * 100.0) / 100.0;
 
-        Map<String, Object> data = new HashMap<>();
+        final Map<String, Object> data = new HashMap<>();
         data.put("total", total);
         data.put("reusable_rate", reusableRate);
         return data;
@@ -258,8 +259,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
 
     // --- Count helpers (org-scoped) ---
 
-    private long countDocuments(Long projectId, Long orgId) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocuments(final Long projectId, final Long orgId) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         } else if (orgId != null) {
@@ -269,8 +270,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countDocumentsByStatus(Long projectId, Long orgId, int status) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocumentsByStatus(final Long projectId, final Long orgId, final int status) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         } else if (orgId != null) {
@@ -281,8 +282,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countDocumentsByType(Long projectId, Long orgId, String type) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocumentsByType(final Long projectId, final Long orgId, final String type) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         } else if (orgId != null) {
@@ -293,8 +294,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countTasks(Long projectId, Long orgId) {
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
+    private long countTasks(final Long projectId, final Long orgId) {
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Task::getProjectId, projectId);
         } else if (orgId != null) {
@@ -304,8 +305,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return taskMapper.selectCount(wrapper);
     }
 
-    private long countTasksByStatus(Long projectId, Long orgId, int status) {
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
+    private long countTasksByStatus(final Long projectId, final Long orgId, final int status) {
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Task::getProjectId, projectId);
         } else if (orgId != null) {
@@ -316,8 +317,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return taskMapper.selectCount(wrapper);
     }
 
-    private long countTestCases(Long projectId, Long orgId) {
-        LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
+    private long countTestCases(final Long projectId, final Long orgId) {
+        final LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(TestCase::getProjectId, projectId);
         } else if (orgId != null) {
@@ -327,8 +328,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return testCaseMapper.selectCount(wrapper);
     }
 
-    private long countTestCasesByStatus(Long projectId, Long orgId, int status) {
-        LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
+    private long countTestCasesByStatus(final Long projectId, final Long orgId, final int status) {
+        final LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(TestCase::getProjectId, projectId);
         } else if (orgId != null) {
@@ -343,16 +344,16 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
      * 返回指定组织下未删除项目的 ID 列表；若组织无项目则返回一个不可能匹配的占位 ID，
      * 以确保按组织范围统计时结果为 0，避免泄露全局数据。
      */
-    private List<Long> orgProjectIdList(Long orgId) {
-        List<Long> ids = orgScopedProjectIds(orgId);
+    private List<Long> orgProjectIdList(final Long orgId) {
+        final List<Long> ids = orgScopedProjectIds(orgId);
         return ids.isEmpty() ? List.of(-1L) : ids;
     }
 
     // --- Count helpers ---
     // TODO: Consider replacing per-status loops with GROUP BY queries for performance
 
-    private long countDocuments(Long projectId) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocuments(final Long projectId) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         }
@@ -360,8 +361,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countDocumentsByStatus(Long projectId, int status) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocumentsByStatus(final Long projectId, final int status) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         }
@@ -370,8 +371,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countDocumentsByType(Long projectId, String type) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
+    private long countDocumentsByType(final Long projectId, final String type) {
+        final LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Document::getProjectId, projectId);
         }
@@ -380,8 +381,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return documentMapper.selectCount(wrapper);
     }
 
-    private long countTasks(Long projectId) {
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
+    private long countTasks(final Long projectId) {
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Task::getProjectId, projectId);
         }
@@ -389,8 +390,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return taskMapper.selectCount(wrapper);
     }
 
-    private long countTasksByStatus(Long projectId, int status) {
-        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
+    private long countTasksByStatus(final Long projectId, final int status) {
+        final LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(Task::getProjectId, projectId);
         }
@@ -399,8 +400,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return taskMapper.selectCount(wrapper);
     }
 
-    private long countTestCases(Long projectId) {
-        LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
+    private long countTestCases(final Long projectId) {
+        final LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(TestCase::getProjectId, projectId);
         }
@@ -408,8 +409,8 @@ public class AnalyticsServiceImpl implements IAnalyticsService {
         return testCaseMapper.selectCount(wrapper);
     }
 
-    private long countTestCasesByStatus(Long projectId, int status) {
-        LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
+    private long countTestCasesByStatus(final Long projectId, final int status) {
+        final LambdaQueryWrapper<TestCase> wrapper = new LambdaQueryWrapper<>();
         if (projectId != null) {
             wrapper.eq(TestCase::getProjectId, projectId);
         }

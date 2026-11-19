@@ -42,24 +42,24 @@ public class InboxServiceImpl implements IInboxService {
             value = "inbox-list",
             key = "#userId + '_' + #page + '_' + #pageSize + '_' + (#type != null ? #type : '') + '_' + (#status != null ? #status : '') + '_' + (#priority != null ? #priority : '') + '_' + (#assignee != null ? #assignee : '')"
     )
-    public PageResult<Map<String, Object>> listInboxItems(Long userId,
-                                                           Integer page,
-                                                           Integer pageSize,
-                                                           String type,
-                                                           String status,
-                                                           String priority,
-                                                           String assignee) {
-        int safePage = page == null || page < 1 ? 1 : page;
-        int safePageSize = pageSize == null || pageSize < 1 ? 20 : pageSize;
+    public PageResult<Map<String, Object>> listInboxItems(final Long userId,
+                                                           final Integer page,
+                                                           final Integer pageSize,
+                                                           final String type,
+                                                           final String status,
+                                                           final String priority,
+                                                           final String assignee) {
+        final int safePage = page == null || page < 1 ? 1 : page;
+        final int safePageSize = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
         if (assignee != null && !assignee.isBlank() && !"me".equalsIgnoreCase(assignee)) {
             return PageResult.of(List.of(), 0L, safePage, safePageSize);
         }
 
         if ("TASK".equalsIgnoreCase(type)) {
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Task> taskPage = 
+            final com.baomidou.mybatisplus.extension.plugins.pagination.Page<Task> taskPage = 
                     new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(safePage, safePageSize);
-            LambdaQueryWrapper<Task> queryWrapper = new LambdaQueryWrapper<Task>()
+            final LambdaQueryWrapper<Task> queryWrapper = new LambdaQueryWrapper<Task>()
                     .eq(Task::getAssigneeId, userId)
                     .eq(Task::getDeleted, false);
 
@@ -78,26 +78,36 @@ public class InboxServiceImpl implements IInboxService {
             }
 
             if (priority != null && !priority.isBlank()) {
-                if ("LOW".equalsIgnoreCase(priority)) queryWrapper.eq(Task::getPriority, 1);
-                else if ("MEDIUM".equalsIgnoreCase(priority)) queryWrapper.eq(Task::getPriority, 2);
-                else if ("HIGH".equalsIgnoreCase(priority)) queryWrapper.eq(Task::getPriority, 3);
-                else if ("CRITICAL".equalsIgnoreCase(priority)) queryWrapper.eq(Task::getPriority, 4);
-                else return PageResult.of(List.of(), 0L, safePage, safePageSize);
+                if ("LOW".equalsIgnoreCase(priority)) {
+                    queryWrapper.eq(Task::getPriority, 1);
+                }
+                else if ("MEDIUM".equalsIgnoreCase(priority)) {
+                    queryWrapper.eq(Task::getPriority, 2);
+                }
+                else if ("HIGH".equalsIgnoreCase(priority)) {
+                    queryWrapper.eq(Task::getPriority, 3);
+                }
+                else if ("CRITICAL".equalsIgnoreCase(priority)) {
+                    queryWrapper.eq(Task::getPriority, 4);
+                }
+                else {
+                    return PageResult.of(List.of(), 0L, safePage, safePageSize);
+                }
             }
 
             queryWrapper.orderByDesc(Task::getCreateTime);
             taskMapper.selectPage(taskPage, queryWrapper);
 
-            List<Map<String, Object>> list = taskPage.getRecords().stream()
+            final List<Map<String, Object>> list = taskPage.getRecords().stream()
                     .map(this::toTaskItem)
                     .map(this::stripInternalFields)
                     .collect(Collectors.toList());
             return PageResult.of(list, taskPage.getTotal(), safePage, safePageSize);
 
         } else if ("NOTIFICATION".equalsIgnoreCase(type)) {
-            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Notification> notificationPage = 
+            final com.baomidou.mybatisplus.extension.plugins.pagination.Page<Notification> notificationPage = 
                     new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(safePage, safePageSize);
-            LambdaQueryWrapper<Notification> queryWrapper = new LambdaQueryWrapper<Notification>()
+            final LambdaQueryWrapper<Notification> queryWrapper = new LambdaQueryWrapper<Notification>()
                     .eq(Notification::getUserId, userId)
                     .eq(Notification::getDeleted, false);
 
@@ -111,16 +121,14 @@ public class InboxServiceImpl implements IInboxService {
                 }
             }
 
-            if (priority != null && !priority.isBlank()) {
-                if (!"MEDIUM".equalsIgnoreCase(priority)) {
-                    return PageResult.of(List.of(), 0L, safePage, safePageSize);
-                }
+            if (priority != null && !priority.isBlank() && !"MEDIUM".equalsIgnoreCase(priority)) {
+                return PageResult.of(List.of(), 0L, safePage, safePageSize);
             }
 
             queryWrapper.orderByDesc(Notification::getCreateTime);
             notificationMapper.selectPage(notificationPage, queryWrapper);
 
-            List<Map<String, Object>> list = notificationPage.getRecords().stream()
+            final List<Map<String, Object>> list = notificationPage.getRecords().stream()
                     .map(this::toNotificationItem)
                     .map(this::stripInternalFields)
                     .collect(Collectors.toList());
@@ -133,18 +141,28 @@ public class InboxServiceImpl implements IInboxService {
 
             Integer priorityInt = null;
             if (priority != null && !priority.isBlank()) {
-                if ("LOW".equalsIgnoreCase(priority)) priorityInt = 1;
-                else if ("MEDIUM".equalsIgnoreCase(priority)) priorityInt = 2;
-                else if ("HIGH".equalsIgnoreCase(priority)) priorityInt = 3;
-                else if ("CRITICAL".equalsIgnoreCase(priority)) priorityInt = 4;
-                else return PageResult.of(List.of(), 0L, safePage, safePageSize);
+                if ("LOW".equalsIgnoreCase(priority)) {
+                    priorityInt = 1;
+                }
+                else if ("MEDIUM".equalsIgnoreCase(priority)) {
+                    priorityInt = 2;
+                }
+                else if ("HIGH".equalsIgnoreCase(priority)) {
+                    priorityInt = 3;
+                }
+                else if ("CRITICAL".equalsIgnoreCase(priority)) {
+                    priorityInt = 4;
+                }
+                else {
+                    return PageResult.of(List.of(), 0L, safePage, safePageSize);
+                }
             }
 
-            PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
+            final PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
                     null, safePage, safePageSize, "UNDER_REVIEW", priorityInt, null, null, null, userId, null, null
             );
 
-            List<Map<String, Object>> list = changeRequestPage.getList().stream()
+            final List<Map<String, Object>> list = changeRequestPage.getList().stream()
                     .map(this::toApprovalInboxItem)
                     .map(this::stripInternalFields)
                     .collect(Collectors.toList());
@@ -152,10 +170,10 @@ public class InboxServiceImpl implements IInboxService {
         }
 
         // type == null case (consolidated list with limited scanning for scalability)
-        List<Map<String, Object>> items = new ArrayList<>();
+        final List<Map<String, Object>> items = new ArrayList<>();
         
         // 1. Load up to safePageSize tasks
-        LambdaQueryWrapper<Task> taskWrapper = new LambdaQueryWrapper<Task>()
+        final LambdaQueryWrapper<Task> taskWrapper = new LambdaQueryWrapper<Task>()
                 .eq(Task::getAssigneeId, userId)
                 .eq(Task::getDeleted, false);
         if (status != null && !status.isBlank()) {
@@ -170,16 +188,24 @@ public class InboxServiceImpl implements IInboxService {
             }
         }
         if (priority != null && !priority.isBlank()) {
-            if ("LOW".equalsIgnoreCase(priority)) taskWrapper.eq(Task::getPriority, 1);
-            else if ("MEDIUM".equalsIgnoreCase(priority)) taskWrapper.eq(Task::getPriority, 2);
-            else if ("HIGH".equalsIgnoreCase(priority)) taskWrapper.eq(Task::getPriority, 3);
-            else if ("CRITICAL".equalsIgnoreCase(priority)) taskWrapper.eq(Task::getPriority, 4);
+            if ("LOW".equalsIgnoreCase(priority)) {
+                taskWrapper.eq(Task::getPriority, 1);
+            }
+            else if ("MEDIUM".equalsIgnoreCase(priority)) {
+                taskWrapper.eq(Task::getPriority, 2);
+            }
+            else if ("HIGH".equalsIgnoreCase(priority)) {
+                taskWrapper.eq(Task::getPriority, 3);
+            }
+            else if ("CRITICAL".equalsIgnoreCase(priority)) {
+                taskWrapper.eq(Task::getPriority, 4);
+            }
         }
         taskWrapper.orderByDesc(Task::getCreateTime).last("LIMIT " + safePageSize);
         items.addAll(taskMapper.selectList(taskWrapper).stream().map(this::toTaskItem).collect(Collectors.toList()));
 
         // 2. Load up to safePageSize notifications
-        LambdaQueryWrapper<Notification> notifyWrapper = new LambdaQueryWrapper<Notification>()
+        final LambdaQueryWrapper<Notification> notifyWrapper = new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUserId, userId)
                 .eq(Notification::getDeleted, false);
         if (status != null && !status.isBlank()) {
@@ -189,10 +215,8 @@ public class InboxServiceImpl implements IInboxService {
                 notifyWrapper.eq(Notification::getIsRead, true);
             }
         }
-        if (priority != null && !priority.isBlank()) {
-            if (!"MEDIUM".equalsIgnoreCase(priority)) {
-                notifyWrapper.eq(Notification::getId, -1L); // force empty if priority isn't MEDIUM
-            }
+        if (priority != null && !priority.isBlank() && !"MEDIUM".equalsIgnoreCase(priority)) {
+            notifyWrapper.eq(Notification::getId, -1L); // force empty if priority isn't MEDIUM
         }
         notifyWrapper.orderByDesc(Notification::getCreateTime).last("LIMIT " + safePageSize);
         items.addAll(notificationMapper.selectList(notifyWrapper).stream().map(this::toNotificationItem).collect(Collectors.toList()));
@@ -201,25 +225,33 @@ public class InboxServiceImpl implements IInboxService {
         if (status == null || "PENDING".equalsIgnoreCase(status)) {
             Integer priorityInt = null;
             if (priority != null && !priority.isBlank()) {
-                if ("LOW".equalsIgnoreCase(priority)) priorityInt = 1;
-                else if ("MEDIUM".equalsIgnoreCase(priority)) priorityInt = 2;
-                else if ("HIGH".equalsIgnoreCase(priority)) priorityInt = 3;
-                else if ("CRITICAL".equalsIgnoreCase(priority)) priorityInt = 4;
+                if ("LOW".equalsIgnoreCase(priority)) {
+                    priorityInt = 1;
+                }
+                else if ("MEDIUM".equalsIgnoreCase(priority)) {
+                    priorityInt = 2;
+                }
+                else if ("HIGH".equalsIgnoreCase(priority)) {
+                    priorityInt = 3;
+                }
+                else if ("CRITICAL".equalsIgnoreCase(priority)) {
+                    priorityInt = 4;
+                }
             }
-            PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
+            final PageResult<ChangeRequest> changeRequestPage = changeRequestService.listChangeRequests(
                     null, 1, safePageSize, "UNDER_REVIEW", priorityInt, null, null, null, userId, null, null
             );
             items.addAll(changeRequestPage.getList().stream().map(this::toApprovalInboxItem).collect(Collectors.toList()));
         }
 
-        List<Map<String, Object>> filtered = items.stream()
+        final List<Map<String, Object>> filtered = items.stream()
                 .sorted(Comparator.comparing((Map<String, Object> item) -> (LocalDateTime) item.get("_sortTime"), Comparator.nullsLast(Comparator.reverseOrder())))
                 .collect(Collectors.toList());
 
-        int total = filtered.size();
-        int from = Math.min((safePage - 1) * safePageSize, total);
-        int to = Math.min(from + safePageSize, total);
-        List<Map<String, Object>> pageList = filtered.subList(from, to).stream()
+        final int total = filtered.size();
+        final int from = Math.min((safePage - 1) * safePageSize, total);
+        final int to = Math.min(from + safePageSize, total);
+        final List<Map<String, Object>> pageList = filtered.subList(from, to).stream()
                 .map(this::stripInternalFields)
                 .collect(Collectors.toList());
 
@@ -227,8 +259,8 @@ public class InboxServiceImpl implements IInboxService {
     }
 
     @Override
-    public Map<String, Object> getInboxItemDetail(Long userId, Long itemId) {
-        Notification notification = notificationMapper.selectOne(new LambdaQueryWrapper<Notification>()
+    public Map<String, Object> getInboxItemDetail(final Long userId, final Long itemId) {
+        final Notification notification = notificationMapper.selectOne(new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getId, itemId)
                 .eq(Notification::getUserId, userId)
                 .eq(Notification::getDeleted, false));
@@ -236,7 +268,7 @@ public class InboxServiceImpl implements IInboxService {
             return stripInternalFields(toNotificationItem(notification));
         }
 
-        Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
+        final Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
                 .eq(Task::getId, itemId)
                 .eq(Task::getAssigneeId, userId)
                 .eq(Task::getDeleted, false));
@@ -244,7 +276,7 @@ public class InboxServiceImpl implements IInboxService {
             return stripInternalFields(toTaskItem(task));
         }
 
-        ChangeRequest approval = changeRequestMapper.selectOne(new LambdaQueryWrapper<ChangeRequest>()
+        final ChangeRequest approval = changeRequestMapper.selectOne(new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getId, itemId)
                 .eq(ChangeRequest::getReviewerId, userId)
                 .eq(ChangeRequest::getDeleted, false));
@@ -257,20 +289,20 @@ public class InboxServiceImpl implements IInboxService {
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public BatchActionResult batchMarkRead(Long userId, List<Long> itemIds) {
-        List<Long> ids = normalizeIds(itemIds);
+    public BatchActionResult batchMarkRead(final Long userId, final List<Long> itemIds) {
+        final List<Long> ids = normalizeIds(itemIds);
         if (ids.isEmpty()) {
             return new BatchActionResult(true, 0);
         }
 
-        int affected = notificationMapper.markAsReadBatch(ids, userId);
+        final int affected = notificationMapper.markAsReadBatch(ids, userId);
         return new BatchActionResult(true, affected);
     }
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public BatchActionResult batchClaim(Long userId, List<Long> itemIds) {
-        List<Long> ids = normalizeIds(itemIds);
+    public BatchActionResult batchClaim(final Long userId, final List<Long> itemIds) {
+        final List<Long> ids = normalizeIds(itemIds);
         if (ids.isEmpty()) {
             return new BatchActionResult(true, 0);
         }
@@ -278,8 +310,8 @@ public class InboxServiceImpl implements IInboxService {
         int affected = 0;
         affected += notificationMapper.markAsReadBatch(ids, userId);
 
-        for (Long id : ids) {
-            Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
+        for (final Long id : ids) {
+            final Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
                     .eq(Task::getId, id)
                     .eq(Task::getAssigneeId, userId)
                     .eq(Task::getDeleted, false));
@@ -297,15 +329,15 @@ public class InboxServiceImpl implements IInboxService {
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public BatchActionResult batchArchive(Long userId, List<Long> itemIds) {
-        List<Long> ids = normalizeIds(itemIds);
+    public BatchActionResult batchArchive(final Long userId, final List<Long> itemIds) {
+        final List<Long> ids = normalizeIds(itemIds);
         if (ids.isEmpty()) {
             return new BatchActionResult(true, 0);
         }
 
         int affected = notificationMapper.deleteNotificationBatch(ids, userId);
-        for (Long id : ids) {
-            Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
+        for (final Long id : ids) {
+            final Task task = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
                     .eq(Task::getId, id)
                     .eq(Task::getAssigneeId, userId)
                     .eq(Task::getDeleted, false));
@@ -320,22 +352,22 @@ public class InboxServiceImpl implements IInboxService {
     }
 
     @Override
-    public PageResult<Map<String, Object>> listApprovals(Long userId,
-                                                          Integer page,
-                                                          Integer pageSize,
-                                                          String riskLevel) {
-        int safePage = page == null || page < 1 ? 1 : page;
-        int safePageSize = pageSize == null || pageSize < 1 ? 20 : pageSize;
+    public PageResult<Map<String, Object>> listApprovals(final Long userId,
+                                                          final Integer page,
+                                                          final Integer pageSize,
+                                                          final String riskLevel) {
+        final int safePage = page == null || page < 1 ? 1 : page;
+        final int safePageSize = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
-        PageResult<ChangeRequest> changeRequestPage = changeRequestService
+        final PageResult<ChangeRequest> changeRequestPage = changeRequestService
                 .listPendingApprovalChangeRequests(userId, safePage, safePageSize);
 
-        List<Map<String, Object>> list = changeRequestPage.getList().stream()
+        final List<Map<String, Object>> list = changeRequestPage.getList().stream()
                 .filter(item -> riskLevel == null || riskLevel.isBlank() || riskLevel.equalsIgnoreCase(priorityToRiskLevel(item.getPriority())))
                 .map(this::toApprovalItem)
                 .collect(Collectors.toList());
 
-        Long total = riskLevel == null || riskLevel.isBlank()
+        final Long total = riskLevel == null || riskLevel.isBlank()
                 ? changeRequestPage.getTotal()
                 : (long) list.size();
 
@@ -344,26 +376,26 @@ public class InboxServiceImpl implements IInboxService {
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public boolean approve(Long userId, Long approvalId, String comment) {
+    public boolean approve(final Long userId, final Long approvalId, final String comment) {
         changeRequestService.approveChangeRequest(approvalId, "APPROVED", comment, userId);
         return true;
     }
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public boolean reject(Long userId, Long approvalId, String comment) {
+    public boolean reject(final Long userId, final Long approvalId, final String comment) {
         changeRequestService.approveChangeRequest(approvalId, "REJECTED", comment, userId);
         return true;
     }
 
     @Override
     @org.springframework.cache.annotation.CacheEvict(value = "inbox-list", allEntries = true)
-    public boolean reassign(Long userId, Long approvalId, Long targetAssigneeId, String comment) {
+    public boolean reassign(final Long userId, final Long approvalId, final Long targetAssigneeId, String comment) {
         if (targetAssigneeId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "targetAssigneeId 不能为空");
         }
 
-        ChangeRequest changeRequest = changeRequestMapper.selectById(approvalId);
+        final ChangeRequest changeRequest = changeRequestMapper.selectById(approvalId);
         if (changeRequest == null || changeRequest.getDeleted()) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "审批记录不存在");
         }
@@ -378,29 +410,8 @@ public class InboxServiceImpl implements IInboxService {
         return true;
     }
 
-    private List<Map<String, Object>> loadTaskItems(Long userId) {
-        List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
-                .eq(Task::getAssigneeId, userId)
-                .eq(Task::getDeleted, false)
-                .orderByDesc(Task::getCreateTime)
-                .last("LIMIT " + MAX_SCAN_SIZE));
-        return tasks.stream().map(this::toTaskItem).collect(Collectors.toList());
-    }
-
-    private List<Map<String, Object>> loadNotificationItems(Long userId) {
-        List<Notification> notifications = notificationMapper.findByUserId(userId).stream()
-                .limit(MAX_SCAN_SIZE)
-                .collect(Collectors.toList());
-        return notifications.stream().map(this::toNotificationItem).collect(Collectors.toList());
-    }
-
-    private List<Map<String, Object>> loadApprovalItems(Long userId) {
-        PageResult<ChangeRequest> pending = changeRequestService.listPendingApprovalChangeRequests(userId, 1, MAX_SCAN_SIZE);
-        return pending.getList().stream().map(this::toApprovalInboxItem).collect(Collectors.toList());
-    }
-
-    private Map<String, Object> toTaskItem(Task task) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toTaskItem(final Task task) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", task.getId());
         item.put("type", "TASK");
         item.put("title", task.getTitle());
@@ -416,8 +427,8 @@ public class InboxServiceImpl implements IInboxService {
         return item;
     }
 
-    private Map<String, Object> toNotificationItem(Notification notification) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toNotificationItem(final Notification notification) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", notification.getId());
         item.put("type", "NOTIFICATION");
         item.put("title", notification.getTitle());
@@ -433,8 +444,8 @@ public class InboxServiceImpl implements IInboxService {
         return item;
     }
 
-    private Map<String, Object> toApprovalInboxItem(ChangeRequest changeRequest) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toApprovalInboxItem(final ChangeRequest changeRequest) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", changeRequest.getId());
         item.put("type", "APPROVAL");
         item.put("title", changeRequest.getTitle());
@@ -450,8 +461,8 @@ public class InboxServiceImpl implements IInboxService {
         return item;
     }
 
-    private Map<String, Object> toApprovalItem(ChangeRequest changeRequest) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toApprovalItem(final ChangeRequest changeRequest) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", changeRequest.getId());
         item.put("title", changeRequest.getTitle());
         item.put("riskLevel", priorityToRiskLevel(changeRequest.getPriority()));
@@ -462,29 +473,22 @@ public class InboxServiceImpl implements IInboxService {
         return item;
     }
 
-    private String resolveUserName(Long userId) {
+    private String resolveUserName(final Long userId) {
         if (userId == null) {
             return null;
         }
-        com.promanage.common.entity.User user = userService.getById(userId);
-        return user == null ? null : (user.getRealName() == null ? user.getUsername() : user.getRealName());
+        final com.promanage.common.entity.User user = userService.getById(userId);
+        return user == null ? null : user.getRealName() == null ? user.getUsername() : user.getRealName();
     }
 
-    private List<Long> normalizeIds(List<Long> itemIds) {
+    private List<Long> normalizeIds(final List<Long> itemIds) {
         if (itemIds == null) {
             return List.of();
         }
         return itemIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
     }
 
-    private boolean matchesFilter(Object value, String filter) {
-        if (filter == null || filter.isBlank()) {
-            return true;
-        }
-        return filter.equalsIgnoreCase(String.valueOf(value));
-    }
-
-    private String taskStatus(Integer status) {
+    private String taskStatus(final Integer status) {
         if (status == null) {
             return "PENDING";
         }
@@ -505,7 +509,7 @@ public class InboxServiceImpl implements IInboxService {
         }
     }
 
-    private String priorityToRiskLevel(Integer priority) {
+    private String priorityToRiskLevel(final Integer priority) {
         if (priority == null) {
             return "MEDIUM";
         }
@@ -523,12 +527,12 @@ public class InboxServiceImpl implements IInboxService {
         }
     }
 
-    private String toIso(LocalDateTime time) {
+    private String toIso(final LocalDateTime time) {
         return time == null ? null : time.toString();
     }
 
-    private Map<String, Object> stripInternalFields(Map<String, Object> item) {
-        Map<String, Object> copy = new LinkedHashMap<>(item);
+    private Map<String, Object> stripInternalFields(final Map<String, Object> item) {
+        final Map<String, Object> copy = new LinkedHashMap<>(item);
         copy.remove("_sortTime");
         return copy;
     }

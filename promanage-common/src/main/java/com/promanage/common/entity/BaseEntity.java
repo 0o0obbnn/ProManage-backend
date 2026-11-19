@@ -56,14 +56,14 @@ public abstract class BaseEntity implements Serializable {
      * 逻辑删除标志
      */
     @TableLogic
-    @TableField(value = "deleted")
+    @TableField("deleted")
     @Schema(description = "逻辑删除标志", example = "false")
     private Boolean deleted = false;
 
     /**
      * 删除人ID
      */
-    @TableField(value = "deleted_by")
+    @TableField("deleted_by")
     @Schema(description = "删除人ID", example = "1")
     private Long deletedBy;
 
@@ -96,7 +96,7 @@ public abstract class BaseEntity implements Serializable {
         return createTime;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(final LocalDateTime createdAt) {
         this.createTime = createdAt;
     }
 
@@ -107,7 +107,7 @@ public abstract class BaseEntity implements Serializable {
         return updateTime;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(final LocalDateTime updatedAt) {
         this.updateTime = updatedAt;
     }
 
@@ -118,7 +118,7 @@ public abstract class BaseEntity implements Serializable {
         return creatorId;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(final Long createdBy) {
         this.creatorId = createdBy;
     }
 
@@ -129,7 +129,7 @@ public abstract class BaseEntity implements Serializable {
         return updaterId;
     }
 
-    public void setUpdatedBy(Long updatedBy) {
+    public void setUpdatedBy(final Long updatedBy) {
         this.updaterId = updatedBy;
     }
 

@@ -43,7 +43,7 @@ public class BugServiceImpl implements IBugService {
     private final BugActivityMapper bugActivityMapper;
 
     @Override
-    public Bug getBugById(Long id) {
+    public Bug getBugById(final Long id) {
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "缺陷ID不能为空");
         }
@@ -51,25 +51,25 @@ public class BugServiceImpl implements IBugService {
     }
 
     @Override
-    public PageResult<Bug> listBugs(Long projectId, Integer status, Integer severity,
-                                    int page, int pageSize) {
+    public PageResult<Bug> listBugs(final Long projectId, final Integer status, final Integer severity,
+                                    final int page, final int pageSize) {
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
-        LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
+        final LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
                 .eq(Bug::getProjectId, projectId)
                 .eq(status != null, Bug::getStatus, status)
                 .eq(severity != null, Bug::getSeverity, severity)
                 .orderByDesc(Bug::getId);
 
-        IPage<Bug> pageParam = new Page<>(page, pageSize);
-        IPage<Bug> result = bugMapper.selectPage(pageParam, wrapper);
+        final IPage<Bug> pageParam = new Page<>(page, pageSize);
+        final IPage<Bug> result = bugMapper.selectPage(pageParam, wrapper);
         return PageResult.of(result);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Bug createBug(Bug bug, Long creatorId) {
+    public Bug createBug(final Bug bug, final Long creatorId) {
         if (bug == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "缺陷信息不能为空");
         }
@@ -98,7 +98,7 @@ public class BugServiceImpl implements IBugService {
         bugMapper.insert(bug);
 
         // 记录初始状态变更（OPEN）
-        BugStatus created = BugStatus.fromCode(bug.getStatus());
+        final BugStatus created = BugStatus.fromCode(bug.getStatus());
         if (created != null) {
             recordBugActivity(bug.getId(), "STATUS_CHANGE", null,
                     created.getApiValue(), "创建缺陷", creatorId);
@@ -108,20 +108,36 @@ public class BugServiceImpl implements IBugService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Bug updateBug(Long id, Bug update, Long operatorId) {
+    public Bug updateBug(final Long id, final Bug update, final Long operatorId) {
         if (update == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "缺陷更新内容不能为空");
         }
-        Bug bug = requireBug(id);
+        final Bug bug = requireBug(id);
         // 仅合并非空字段（状态变更请走 updateBugStatus）
-        if (update.getTitle() != null) bug.setTitle(update.getTitle());
-        if (update.getDescription() != null) bug.setDescription(update.getDescription());
-        if (update.getStepsToReproduce() != null) bug.setStepsToReproduce(update.getStepsToReproduce());
-        if (update.getExpectedResult() != null) bug.setExpectedResult(update.getExpectedResult());
-        if (update.getActualResult() != null) bug.setActualResult(update.getActualResult());
-        if (update.getSeverity() != null) bug.setSeverity(update.getSeverity());
-        if (update.getPriority() != null) bug.setPriority(update.getPriority());
-        if (update.getAssigneeId() != null) bug.setAssigneeId(update.getAssigneeId());
+        if (update.getTitle() != null) {
+            bug.setTitle(update.getTitle());
+        }
+        if (update.getDescription() != null) {
+            bug.setDescription(update.getDescription());
+        }
+        if (update.getStepsToReproduce() != null) {
+            bug.setStepsToReproduce(update.getStepsToReproduce());
+        }
+        if (update.getExpectedResult() != null) {
+            bug.setExpectedResult(update.getExpectedResult());
+        }
+        if (update.getActualResult() != null) {
+            bug.setActualResult(update.getActualResult());
+        }
+        if (update.getSeverity() != null) {
+            bug.setSeverity(update.getSeverity());
+        }
+        if (update.getPriority() != null) {
+            bug.setPriority(update.getPriority());
+        }
+        if (update.getAssigneeId() != null) {
+            bug.setAssigneeId(update.getAssigneeId());
+        }
         bug.setUpdaterId(operatorId);
 
         bugMapper.updateById(bug);
@@ -130,10 +146,10 @@ public class BugServiceImpl implements IBugService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteBug(Long id, Long operatorId) {
-        Bug bug = requireBug(id);
+    public void deleteBug(final Long id, final Long operatorId) {
+        requireBug(id);
         // 逻辑删除（BaseEntity 带 @TableLogic）
-        Bug patch = new Bug();
+        final Bug patch = new Bug();
         patch.setId(id);
         patch.setDeleted(true);
         patch.setDeletedBy(operatorId);
@@ -144,13 +160,13 @@ public class BugServiceImpl implements IBugService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Bug updateBugStatus(Long id, Integer newStatus, Long operatorId) {
-        Bug bug = requireBug(id);
-        BugStatus current = BugStatus.fromCode(bug.getStatus());
+    public Bug updateBugStatus(final Long id, final Integer newStatus, final Long operatorId) {
+        final Bug bug = requireBug(id);
+        final BugStatus current = BugStatus.fromCode(bug.getStatus());
         if (current == null) {
             throw new BusinessException(ResultCode.INVALID_STATUS, "当前缺陷状态异常: " + bug.getStatus());
         }
-        BugStatus target = BugStatus.fromCode(newStatus);
+        final BugStatus target = BugStatus.fromCode(newStatus);
         if (target == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "未知缺陷状态码: " + newStatus);
         }
@@ -169,12 +185,12 @@ public class BugServiceImpl implements IBugService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void createBugFromTestFailure(Long testCaseId, Long testExecutionId,
-                                         String failureReason, Long creatorId, Long projectId) {
+    public void createBugFromTestFailure(final Long testCaseId, final Long testExecutionId,
+                                         final String failureReason, final Long creatorId, final Long projectId) {
         log.info("B9: 测试 FAIL 自动创建 Bug, testCaseId={}, executionId={}, projectId={}",
                 testCaseId, testExecutionId, projectId);
 
-        Bug bug = new Bug();
+        final Bug bug = new Bug();
         bug.setProjectId(projectId);
         bug.setTitle("【测试失败】测试用例 #" + testCaseId + " 执行失败");
         String desc = "测试用例执行失败，自动创建缺陷。";
@@ -203,8 +219,8 @@ public class BugServiceImpl implements IBugService {
 
     // ===== 私有辅助 =====
 
-    private Bug requireBug(Long id) {
-        Bug bug = bugMapper.selectById(id);
+    private Bug requireBug(final Long id) {
+        final Bug bug = bugMapper.selectById(id);
         if (bug == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "缺陷不存在");
         }
@@ -214,9 +230,9 @@ public class BugServiceImpl implements IBugService {
     /**
      * 记录缺陷活动并返回创建的活动实体。
      */
-    private BugActivity recordBugActivity(Long bugId, String action, String fromValue,
-                                   String toValue, String comment, Long actorId) {
-        BugActivity activity = new BugActivity();
+    private BugActivity recordBugActivity(final Long bugId, final String action, final String fromValue,
+                                   final String toValue, final String comment, final Long actorId) {
+        final BugActivity activity = new BugActivity();
         activity.setBugId(bugId);
         activity.setAction(action);
         activity.setFromValue(fromValue);
@@ -233,44 +249,46 @@ public class BugServiceImpl implements IBugService {
      * 解析当前租户（组织）ID。取不到时回退到默认组织 1L。
      */
     private Long currentOrgId() {
-        Long tid = TenantContext.getTenantId();
+        final Long tid = TenantContext.getTenantId();
         return tid != null ? tid : 1L;
     }
 
     // ===== M3: 列表查询/批量删除/评论/活动 =====
 
     @Override
-    public PageResult<Bug> listBugsFiltered(Long projectId, String keyword,
-                                            Long assigneeId, Integer status, Integer severity,
-                                            Integer priority, int page, int pageSize) {
-        LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
+    public PageResult<Bug> listBugsFiltered(final Long projectId, final String keyword,
+                                            final Long assigneeId, final Integer status, final Integer severity,
+                                            final Integer priority, final int page, final int pageSize) {
+        final LambdaQueryWrapper<Bug> wrapper = new LambdaQueryWrapper<Bug>()
                 .eq(projectId != null, Bug::getProjectId, projectId)
                 .eq(status != null, Bug::getStatus, status)
                 .eq(severity != null, Bug::getSeverity, severity)
                 .eq(priority != null, Bug::getPriority, priority)
                 .eq(assigneeId != null, Bug::getAssigneeId, assigneeId);
         if (keyword != null && !keyword.isBlank()) {
-            String kw = keyword;
+            final String kw = keyword;
             wrapper.and(w -> w.like(Bug::getTitle, kw).or().like(Bug::getDescription, kw));
         }
         wrapper.orderByDesc(Bug::getId);
 
-        IPage<Bug> pageParam = new Page<>(page, pageSize);
-        IPage<Bug> result = bugMapper.selectPage(pageParam, wrapper);
+        final IPage<Bug> pageParam = new Page<>(page, pageSize);
+        final IPage<Bug> result = bugMapper.selectPage(pageParam, wrapper);
         return PageResult.of(result);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void batchDeleteBugs(List<Long> ids, Long operatorId) {
-        if (ids == null || ids.isEmpty()) return;
-        for (Long id : ids) {
+    public void batchDeleteBugs(final List<Long> ids, final Long operatorId) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (final Long id : ids) {
             deleteBug(id, operatorId); // 复用：校验存在 + 逻辑删除
         }
     }
 
     @Override
-    public List<BugActivity> listBugComments(Long bugId) {
+    public List<BugActivity> listBugComments(final Long bugId) {
         return bugActivityMapper.selectList(
                 new LambdaQueryWrapper<BugActivity>()
                         .eq(BugActivity::getBugId, bugId)
@@ -280,18 +298,18 @@ public class BugServiceImpl implements IBugService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public BugActivity addBugComment(Long bugId, String content, Long authorId) {
+    public BugActivity addBugComment(final Long bugId, final String content, final Long authorId) {
         return recordBugActivity(bugId, "COMMENT", null, null, content, authorId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteBugComment(Long commentId) {
+    public void deleteBugComment(final Long commentId) {
         bugActivityMapper.deleteById(commentId);
     }
 
     @Override
-    public List<BugActivity> listBugActivities(Long bugId) {
+    public List<BugActivity> listBugActivities(final Long bugId) {
         return bugActivityMapper.selectList(
                 new LambdaQueryWrapper<BugActivity>()
                         .eq(BugActivity::getBugId, bugId)

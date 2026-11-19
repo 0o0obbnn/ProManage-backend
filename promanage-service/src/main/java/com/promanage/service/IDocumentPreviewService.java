@@ -24,7 +24,7 @@ public interface IDocumentPreviewService {
     /**
      * Preview result value object.
      */
-    public static record PreviewResult(
+    record PreviewResult(
             Long documentId,
             String previewType,
             String content,
@@ -34,14 +34,14 @@ public interface IDocumentPreviewService {
         /**
          * Create a supported preview result.
          */
-        public static PreviewResult supported(Long documentId, String previewType, String content) {
+        public static PreviewResult supported(final Long documentId, final String previewType, final String content) {
             return new PreviewResult(documentId, previewType, content, true, null);
         }
 
         /**
          * Create an unsupported preview result.
          */
-        public static PreviewResult unsupported(Long documentId, String reason) {
+        public static PreviewResult unsupported(final Long documentId, final String reason) {
             return new PreviewResult(documentId, null, null, false, reason);
         }
     }

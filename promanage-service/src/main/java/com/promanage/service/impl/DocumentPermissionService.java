@@ -40,11 +40,11 @@ public class DocumentPermissionService {
     private final DocumentFolderMapper documentFolderMapper;
 
     public DocumentPermissionService(
-            IProjectService projectService,
-            IPermissionService permissionService,
-            @Lazy DocumentMapper documentMapper,
-            IFolderShareService folderShareService,
-            DocumentFolderMapper documentFolderMapper
+            final IProjectService projectService,
+            final IPermissionService permissionService,
+            @Lazy final DocumentMapper documentMapper,
+            final IFolderShareService folderShareService,
+            final DocumentFolderMapper documentFolderMapper
     ) {
         this.projectService = projectService;
         this.permissionService = permissionService;
@@ -60,12 +60,12 @@ public class DocumentPermissionService {
      * 则回退到文件夹分享权限检查（READ 及以上）。
      * </p>
      */
-    public void validateDocumentAccess(Long documentId, Long userId) {
+    public void validateDocumentAccess(final Long documentId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Document document = getDocumentWithoutView(documentId);
+        final Document document = getDocumentWithoutView(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -96,12 +96,12 @@ public class DocumentPermissionService {
      * 非项目成员可通过文件夹 WRITE 分享获得更新权限。
      * </p>
      */
-    public void validateDocumentUpdateAccess(Long documentId, Long userId) {
+    public void validateDocumentUpdateAccess(final Long documentId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Document document = getDocumentWithoutView(documentId);
+        final Document document = getDocumentWithoutView(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -128,34 +128,33 @@ public class DocumentPermissionService {
     /**
      * 验证文档删除权限
      */
-    public void validateDocumentDeleteAccess(Long documentId, Long userId) {
+    public void validateDocumentDeleteAccess(final Long documentId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Document document = getDocumentWithoutView(documentId);
+        final Document document = getDocumentWithoutView(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
 
         validateProjectDeleteAccess(document.getProjectId(), userId);
 
-        if (!userId.equals(document.getCreatorId())) {
-            if (!hasProjectAdminPermission(document.getProjectId(), userId)) {
-                throw new BusinessException(ResultCode.FORBIDDEN, "无权删除此文档");
-            }
+        if (!userId.equals(document.getCreatorId())
+                && !hasProjectAdminPermission(document.getProjectId(), userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权删除此文档");
         }
     }
 
     /**
      * 验证项目访问权限
      */
-    public void validateProjectAccess(Long projectId, Long userId) {
+    public void validateProjectAccess(final Long projectId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Project project = projectService.getById(projectId);
+        final Project project = projectService.getById(projectId);
         if (project == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "项目不存在");
         }
@@ -168,12 +167,12 @@ public class DocumentPermissionService {
     /**
      * 验证项目创建权限
      */
-    public void validateProjectCreateAccess(Long projectId, Long userId) {
+    public void validateProjectCreateAccess(final Long projectId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Project project = projectService.getById(projectId);
+        final Project project = projectService.getById(projectId);
         if (project == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "项目不存在");
         }
@@ -186,12 +185,12 @@ public class DocumentPermissionService {
     /**
      * 验证项目更新权限
      */
-    public void validateProjectUpdateAccess(Long projectId, Long userId) {
+    public void validateProjectUpdateAccess(final Long projectId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Project project = projectService.getById(projectId);
+        final Project project = projectService.getById(projectId);
         if (project == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "项目不存在");
         }
@@ -204,12 +203,12 @@ public class DocumentPermissionService {
     /**
      * 验证项目删除权限
      */
-    public void validateProjectDeleteAccess(Long projectId, Long userId) {
+    public void validateProjectDeleteAccess(final Long projectId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Project project = projectService.getById(projectId);
+        final Project project = projectService.getById(projectId);
         if (project == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "项目不存在");
         }
@@ -222,7 +221,7 @@ public class DocumentPermissionService {
     /**
      * 验证创建者访问权限
      */
-    public void validateCreatorAccess(Long creatorId, Long userId) {
+    public void validateCreatorAccess(final Long creatorId, final Long userId) {
         if (userId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
@@ -247,10 +246,10 @@ public class DocumentPermissionService {
      * @param shareToken 外部分享令牌
      * @return 验证通过后返回对应的 FolderShare，调用方可据此判断读写权限
      */
-    public FolderShare validateExternalShareAccess(Long documentId, String shareToken) {
-        FolderShare share = folderShareService.validateShareAccess(shareToken);
+    public FolderShare validateExternalShareAccess(final Long documentId, final String shareToken) {
+        final FolderShare share = folderShareService.validateShareAccess(shareToken);
 
-        Document document = getDocumentWithoutView(documentId);
+        final Document document = getDocumentWithoutView(documentId);
         if (document == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "文档不存在");
         }
@@ -265,7 +264,7 @@ public class DocumentPermissionService {
     /**
      * 检查用户是否是项目成员
      */
-    public boolean isProjectMember(Long projectId, Long userId) {
+    public boolean isProjectMember(final Long projectId, final Long userId) {
         if (projectId == null || userId == null) {
             return false;
         }
@@ -275,7 +274,7 @@ public class DocumentPermissionService {
     /**
      * 检查用户是否是项目管理员
      */
-    public boolean hasProjectAdminPermission(Long projectId, Long userId) {
+    public boolean hasProjectAdminPermission(final Long projectId, final Long userId) {
         if (projectId == null || userId == null) {
             return false;
         }
@@ -285,24 +284,21 @@ public class DocumentPermissionService {
     /**
      * 检查用户是否是系统管理员
      */
-    public boolean hasSystemAdminPermission(Long userId) {
-        if (userId == null) {
-            return false;
-        }
-        return permissionService.isSuperAdmin(userId);
+    public boolean hasSystemAdminPermission(final Long userId) {
+        return userId != null && permissionService.isSuperAdmin(userId);
     }
 
     /**
      * 检查用户是否可以管理文件夹的分享（系统管理员、文件夹创建者或项目管理员）
      */
-    public boolean canManageFolderShare(Long userId, Long folderId) {
+    public boolean canManageFolderShare(final Long userId, final Long folderId) {
         if (userId == null || folderId == null) {
             return false;
         }
         if (hasSystemAdminPermission(userId)) {
             return true;
         }
-        DocumentFolder folder = documentFolderMapper.selectById(folderId);
+        final DocumentFolder folder = documentFolderMapper.selectById(folderId);
         if (folder == null || folder.getDeleted()) {
             return false;
         }
@@ -313,7 +309,7 @@ public class DocumentPermissionService {
      * 获取文档（不增加浏览次数）
      * 注意：此方法仅为权限验证服务内部使用
      */
-    private Document getDocumentWithoutView(Long id) {
+    private Document getDocumentWithoutView(final Long id) {
         if (id == null) {
             return null;
         }

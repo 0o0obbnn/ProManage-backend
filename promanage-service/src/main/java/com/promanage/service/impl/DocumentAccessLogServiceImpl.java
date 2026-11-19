@@ -30,13 +30,13 @@ public class DocumentAccessLogServiceImpl implements IDocumentAccessLogService {
     private final DocumentMapper documentMapper;
 
     @Override
-    public void recordAccess(Long userId, Long documentId, String accessType) {
+    public void recordAccess(final Long userId, final Long documentId, final String accessType) {
         if (userId == null || documentId == null) {
             log.warn("记录文档访问日志参数不完整, userId={}, documentId={}", userId, documentId);
             return;
         }
 
-        DocumentAccessLog accessLog = new DocumentAccessLog();
+        final DocumentAccessLog accessLog = new DocumentAccessLog();
         accessLog.setUserId(userId);
         accessLog.setDocumentId(documentId);
         accessLog.setAccessType(accessType);
@@ -47,19 +47,19 @@ public class DocumentAccessLogServiceImpl implements IDocumentAccessLogService {
     }
 
     @Override
-    public List<Document> getRecentAccessedDocuments(Long userId, int limit) {
+    public List<Document> getRecentAccessedDocuments(final Long userId, final int limit) {
         if (userId == null) {
             return Collections.emptyList();
         }
 
-        List<Long> documentIds = documentAccessLogMapper.findRecentAccessedDocumentIds(userId, limit);
+        final List<Long> documentIds = documentAccessLogMapper.findRecentAccessedDocumentIds(userId, limit);
 
         if (documentIds == null || documentIds.isEmpty()) {
             return Collections.emptyList();
         }
 
         // Fetch documents by IDs, excluding soft-deleted ones
-        List<Document> documents = documentMapper.selectList(
+        final List<Document> documents = documentMapper.selectList(
                 new LambdaQueryWrapper<Document>()
                         .in(Document::getId, documentIds)
                         .eq(Document::getDeleted, false)
@@ -68,8 +68,8 @@ public class DocumentAccessLogServiceImpl implements IDocumentAccessLogService {
         // Preserve ordering by most recent access (MyBatis-Plus selectList does not
         // preserve the IN clause ordering, so we sort manually)
         documents.sort((a, b) -> {
-            int indexA = documentIds.indexOf(a.getId());
-            int indexB = documentIds.indexOf(b.getId());
+            final int indexA = documentIds.indexOf(a.getId());
+            final int indexB = documentIds.indexOf(b.getId());
             return Integer.compare(indexA, indexB);
         });
 

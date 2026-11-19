@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 @TableName("tb_llm_call_log")
 @Schema(description = "Log of LLM API calls")
 public class LlmCallLog implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     @TableId(type = IdType.AUTO)
     private Long id;

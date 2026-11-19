@@ -22,6 +22,7 @@ import com.promanage.service.mapper.JobMapper;
 import com.promanage.service.service.IAiAgentService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpEntity;
+import org.springframework.util.MultiValueMap;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -45,11 +46,11 @@ public class AiAgentServiceImpl implements IAiAgentService {
     private final ObjectMapper objectMapper;
     private final RestTemplate restTemplate;
 
-    public AiAgentServiceImpl(JobMapper jobMapper, AiThreadMetadataMapper aiThreadMetadataMapper, ObjectMapper objectMapper) {
+    public AiAgentServiceImpl(final JobMapper jobMapper, final AiThreadMetadataMapper aiThreadMetadataMapper, final ObjectMapper objectMapper) {
         this.jobMapper = jobMapper;
         this.aiThreadMetadataMapper = aiThreadMetadataMapper;
         this.objectMapper = objectMapper;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        final SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(5000);
         this.restTemplate = new RestTemplate(factory);
@@ -57,9 +58,9 @@ public class AiAgentServiceImpl implements IAiAgentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AIGenerationResponse triggerGeneration(AIGenerationRequest request, Long organizationId) {
-        Job job = new Job();
-        String jobId = UUID.randomUUID().toString();
+    public AIGenerationResponse triggerGeneration(final AIGenerationRequest request, final Long organizationId) {
+        final Job job = new Job();
+        final String jobId = UUID.randomUUID().toString();
         job.setJobId(jobId);
         job.setType("TEST_CASE_GENERATION");
         job.setStatus(JobStatus.PENDING.getCode());
@@ -70,13 +71,13 @@ public class AiAgentServiceImpl implements IAiAgentService {
         try {
             job.setPayload(objectMapper.writeValueAsString(request));
         } catch (Exception e) {
-            throw new BusinessException(ResultCode.BUSINESS_ERROR, "Failed to serialize payload");
+            throw new BusinessException(ResultCode.BUSINESS_ERROR, "Failed to serialize payload", e);
         }
 
         jobMapper.insert(job);
 
-        String threadId = UUID.randomUUID().toString();
-        AiThreadMetadata threadMetadata = new AiThreadMetadata();
+        final String threadId = UUID.randomUUID().toString();
+        final AiThreadMetadata threadMetadata = new AiThreadMetadata();
         threadMetadata.setThreadId(threadId);
         threadMetadata.setJobId(jobId);
         threadMetadata.setStatus(AiThreadStatus.RUNNING.getApiValue());
@@ -87,20 +88,20 @@ public class AiAgentServiceImpl implements IAiAgentService {
         aiThreadMetadataMapper.insert(threadMetadata);
 
         try {
-            String url = "http://langgraph-service/api/v1/tasks/test-case-generation";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
+            final String url = "http://langgraph-service/api/v1/tasks/test-case-generation";
+            final MultiValueMap<String, String> headers = new HttpHeaders();
+            headers.set("Content-Type", MediaType.APPLICATION_JSON_VALUE);
             
-            Map<String, Object> body = new HashMap<>();
+            final Map<String, Object> body = new HashMap<>();
             body.put("thread_id", threadId);
             body.put("job_id", jobId);
             body.put("request", request);
             
-            HttpEntity<Map<String, Object>> httpEntity = new HttpEntity<>(body, headers);
+            final HttpEntity<Map<String, Object>> httpEntity = new HttpEntity<>(body, headers);
             restTemplate.postForEntity(url, httpEntity, String.class);
         } catch (Exception e) {
             log.error("Failed to notify langgraph service", e);
-            throw new BusinessException(ResultCode.AI_SERVICE_UNAVAILABLE, "LangGraph 服务不可达");
+            throw new BusinessException(ResultCode.AI_SERVICE_UNAVAILABLE, "LangGraph 服务不可达", e);
         }
 
         return new AIGenerationResponse()
@@ -112,8 +113,8 @@ public class AiAgentServiceImpl implements IAiAgentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ReviewDecisionResponse submitReviewDecision(String threadId, ReviewDecisionRequest request, Long organizationId) {
-        AiThreadMetadata threadMetadata = aiThreadMetadataMapper.selectById(threadId);
+    public ReviewDecisionResponse submitReviewDecision(final String threadId, final ReviewDecisionRequest request, final Long organizationId) {
+        final AiThreadMetadata threadMetadata = aiThreadMetadataMapper.selectById(threadId);
         if (threadMetadata == null || !threadMetadata.getOrganizationId().equals(organizationId)) {
             throw new BusinessException(ResultCode.THREAD_NOT_FOUND, "threadId 不存在或已过期");
         }
@@ -123,15 +124,15 @@ public class AiAgentServiceImpl implements IAiAgentService {
         }
 
         try {
-            String url = "http://langgraph-service/api/v1/threads/" + threadId + "/resume";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
+            final String url = "http://langgraph-service/api/v1/threads/" + threadId + "/resume";
+            final MultiValueMap<String, String> headers = new HttpHeaders();
+            headers.set("Content-Type", MediaType.APPLICATION_JSON_VALUE);
             
-            HttpEntity<ReviewDecisionRequest> httpEntity = new HttpEntity<>(request, headers);
+            final HttpEntity<ReviewDecisionRequest> httpEntity = new HttpEntity<>(request, headers);
             restTemplate.postForEntity(url, httpEntity, String.class);
         } catch (Exception e) {
             log.error("Failed to submit review decision", e);
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "Failed to submit review decision");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "Failed to submit review decision", e);
         }
 
         return new ReviewDecisionResponse()
@@ -142,40 +143,40 @@ public class AiAgentServiceImpl implements IAiAgentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancelTask(String threadId, Long organizationId) {
-        AiThreadMetadata threadMetadata = aiThreadMetadataMapper.selectById(threadId);
+    public void cancelTask(final String threadId, final Long organizationId) {
+        final AiThreadMetadata threadMetadata = aiThreadMetadataMapper.selectById(threadId);
         if (threadMetadata == null || !threadMetadata.getOrganizationId().equals(organizationId)) {
             throw new BusinessException(ResultCode.THREAD_NOT_FOUND, "threadId 不存在或已过期");
         }
 
         try {
-            String url = "http://langgraph-service/api/v1/threads/" + threadId + "/cancel";
+            final String url = "http://langgraph-service/api/v1/threads/" + threadId + "/cancel";
             restTemplate.postForEntity(url, null, String.class);
         } catch (Exception e) {
             log.error("Failed to cancel task", e);
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "Failed to cancel task");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "Failed to cancel task", e);
         }
     }
 
     @Override
-    public AIGenerationTaskResponse getTaskStatus(String jobId, Long organizationId) {
-        LambdaQueryWrapper<Job> jobQuery = new LambdaQueryWrapper<>();
+    public AIGenerationTaskResponse getTaskStatus(final String jobId, final Long organizationId) {
+        final LambdaQueryWrapper<Job> jobQuery = new LambdaQueryWrapper<>();
         jobQuery.eq(Job::getJobId, jobId)
                 .eq(Job::getOrganizationId, organizationId);
-        Job job = jobMapper.selectOne(jobQuery);
+        final Job job = jobMapper.selectOne(jobQuery);
         
         if (job == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "Job not found");
         }
 
-        LambdaQueryWrapper<AiThreadMetadata> threadQuery = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<AiThreadMetadata> threadQuery = new LambdaQueryWrapper<>();
         threadQuery.eq(AiThreadMetadata::getJobId, jobId)
                    .eq(AiThreadMetadata::getOrganizationId, organizationId);
-        AiThreadMetadata thread = aiThreadMetadataMapper.selectOne(threadQuery);
+        final AiThreadMetadata thread = aiThreadMetadataMapper.selectOne(threadQuery);
         
-        String threadId = thread != null ? thread.getThreadId() : null;
+        final String threadId = thread != null ? thread.getThreadId() : null;
 
-        AIGenerationTaskResponse response = new AIGenerationTaskResponse()
+        final AIGenerationTaskResponse response = new AIGenerationTaskResponse()
                 .setJobId(jobId)
                 .setThreadId(threadId)
                 .setStatus(JobStatus.getByCode(job.getStatus()))
@@ -191,9 +192,9 @@ public class AiAgentServiceImpl implements IAiAgentService {
     }
 
     @Override
-    public PageResult<ReviewQueueResponse> getReviewQueue(Long projectId, Integer page, Integer size, Long organizationId) {
-        Page<AiThreadMetadata> pageParam = new Page<>(page, size);
-        LambdaQueryWrapper<AiThreadMetadata> queryWrapper = new LambdaQueryWrapper<>();
+    public PageResult<ReviewQueueResponse> getReviewQueue(final Long projectId, final Integer page, final Integer size, final Long organizationId) {
+        final Page<AiThreadMetadata> pageParam = new Page<>(page, size);
+        final LambdaQueryWrapper<AiThreadMetadata> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(AiThreadMetadata::getStatus, AiThreadStatus.PENDING_REVIEW.getApiValue())
                     .eq(organizationId != null, AiThreadMetadata::getOrganizationId, organizationId);
 
@@ -202,32 +203,32 @@ public class AiAgentServiceImpl implements IAiAgentService {
                 "SELECT job_id FROM tb_job WHERE payload LIKE '%\"projectId\":" + projectId + "%'");
         }
 
-        Page<AiThreadMetadata> resultPage = aiThreadMetadataMapper.selectPage(pageParam, queryWrapper);
+        final Page<AiThreadMetadata> resultPage = aiThreadMetadataMapper.selectPage(pageParam, queryWrapper);
 
-        List<String> jobIds = resultPage.getRecords().stream().map(AiThreadMetadata::getJobId).collect(Collectors.toList());
-        Map<String, Job> jobMap = new HashMap<>();
+        final List<String> jobIds = resultPage.getRecords().stream().map(AiThreadMetadata::getJobId).collect(Collectors.toList());
+        final Map<String, Job> jobMap = new HashMap<>();
         if (!jobIds.isEmpty()) {
-            LambdaQueryWrapper<Job> jq = new LambdaQueryWrapper<>();
+            final LambdaQueryWrapper<Job> jq = new LambdaQueryWrapper<>();
             jq.in(Job::getJobId, jobIds);
-            List<Job> jobs = jobMapper.selectList(jq);
+            final List<Job> jobs = jobMapper.selectList(jq);
             jobs.forEach(j -> jobMap.put(j.getJobId(), j));
         }
 
-        List<ReviewQueueResponse> responses = resultPage.getRecords().stream().map(metadata -> {
+        final List<ReviewQueueResponse> responses = resultPage.getRecords().stream().map(metadata -> {
             Long threadProjectId = projectId;
-            Job job = jobMap.get(metadata.getJobId());
+            final Job job = jobMap.get(metadata.getJobId());
             if (threadProjectId == null && job != null && job.getPayload() != null) {
                 try {
-                    JsonNode node = objectMapper.readTree(job.getPayload());
+                    final JsonNode node = objectMapper.readTree(job.getPayload());
                     if (node.has("projectId")) {
                         threadProjectId = node.get("projectId").asLong();
                     }
                 } catch (Exception e) {
                     log.error("Failed to parse project id from job payload", e);
-                    throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "Failed to parse job payload");
+                    throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "Failed to parse job payload", e);
                 }
             }
-            ReviewQueueResponse response = new ReviewQueueResponse()
+            return new ReviewQueueResponse()
                     .setThreadId(metadata.getThreadId())
                     .setJobId(metadata.getJobId())
                     .setProjectId(threadProjectId)
@@ -237,7 +238,6 @@ public class AiAgentServiceImpl implements IAiAgentService {
                     .setCoverageSummary(null)
                     .setGeneratorName(null)
                     .setCreatedAt(metadata.getCreateTime());
-            return response;
         }).collect(Collectors.toList());
 
         return PageResult.of(responses, resultPage.getTotal(), page, size);

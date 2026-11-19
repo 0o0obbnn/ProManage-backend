@@ -22,11 +22,11 @@ public enum EngineType {
     private final String description;
 
     @JsonCreator
-    public static EngineType fromApiValue(String apiValue) {
+    public static EngineType fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (EngineType e : values()) {
+        for (final EngineType e : values()) {
             if (e.getApiValue().equalsIgnoreCase(apiValue)) {
                 return e;
             }

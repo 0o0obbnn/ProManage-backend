@@ -62,7 +62,7 @@ public class PageResult<T> implements Serializable {
      * @param <T>   数据类型
      * @return PageResult
      */
-    public static <T> PageResult<T> of(IPage<T> iPage) {
+    public static <T> PageResult<T> of(final IPage<T> iPage) {
         return PageResult.<T>builder()
                 .items(iPage.getRecords())
                 .page((int) iPage.getCurrent())
@@ -81,7 +81,7 @@ public class PageResult<T> implements Serializable {
      * @param <T>    数据类型
      * @return PageResult
      */
-    public static <T> PageResult<T> of(List<T> items, long total, int page, int size) {
+    public static <T> PageResult<T> of(final List<T> items, final long total, final int page, final int size) {
         return PageResult.<T>builder()
                 .items(items)
                 .page(page)
@@ -118,13 +118,13 @@ public class PageResult<T> implements Serializable {
     /** @deprecated 不属于契约字段，移除 */
     @Deprecated
     public Integer getTotalPages() {
-        return (size == null || size == 0 || total == null) ? 0 : (int) Math.ceil((double) total / size);
+        return (size == null || size == 0 || total == null) ? 0 : (int) Math.ceilDiv(total, size);
     }
 
     /** @deprecated 不属于契约字段，移除 */
     @Deprecated
     public Boolean getHasNext() {
-        int tp = getTotalPages();
+        final int tp = getTotalPages();
         return page != null && page < tp;
     }
 

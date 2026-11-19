@@ -34,6 +34,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 审计切面：统一记录写操作
@@ -57,29 +59,29 @@ public class AuditAspect {
             "@annotation(org.springframework.web.bind.annotation.DeleteMapping)" +
             "))"
     )
-    public Object auditWriteOperations(ProceedingJoinPoint joinPoint) throws Throwable {
-        MethodSignature signature = (MethodSignature) joinPoint.getSignature();
-        Auditable auditable = signature.getMethod().getAnnotation(Auditable.class);
+    public Object auditWriteOperations(final ProceedingJoinPoint joinPoint) throws Throwable {
+        final MethodSignature signature = (MethodSignature) joinPoint.getSignature();
+        final Auditable auditable = signature.getMethod().getAnnotation(Auditable.class);
 
-        LocalDateTime occurredAt = LocalDateTime.now();
-        Long actorId = SecurityUtils.getCurrentUserId().orElse(null);
-        Long organizationId = resolveOrganizationId(actorId);
-        String actorType = actorId != null ? "USER" : "SYSTEM";
-        String action = resolveAction(signature, auditable);
-        String resourceType = resolveResourceType(signature, auditable);
-        String resourceId = resolveResourceId();
-        String payloadHash = computePayloadHash(joinPoint.getArgs());
-        String ipAddress = resolveIpAddress();
-        String userAgent = resolveUserAgent();
+        final LocalDateTime occurredAt = LocalDateTime.now();
+        final Long actorId = SecurityUtils.getCurrentUserId().orElse(null);
+        final Long organizationId = resolveOrganizationId(actorId);
+        final String actorType = actorId != null ? "USER" : "SYSTEM";
+        final String action = resolveAction(signature, auditable);
+        final String resourceType = resolveResourceType(signature, auditable);
+        final String resourceId = resolveResourceId();
+        final String payloadHash = computePayloadHash(joinPoint.getArgs());
+        final String ipAddress = resolveIpAddress();
+        final String userAgent = resolveUserAgent();
 
         try {
-            Object result = joinPoint.proceed();
+            final Object result = joinPoint.proceed();
             persistAuditLog(buildAuditLog(
                     organizationId, actorId, actorType, action, resourceType, resourceId,
                     ipAddress, userAgent, payloadHash, "SUCCESS", null, occurredAt
             ));
             return result;
-        } catch (Throwable ex) {
+        } catch (Throwable ex) { // NOPMD AvoidCatchingThrowable —— 审计切面须记录所有失败并原样重抛，不吞异常
             persistAuditLog(buildAuditLog(
                     organizationId, actorId, actorType, action, resourceType, resourceId,
                     ipAddress, userAgent, payloadHash, "FAILURE", ex.getClass().getSimpleName(), occurredAt
@@ -88,7 +90,7 @@ public class AuditAspect {
         }
     }
 
-    private void persistAuditLog(AuditLog logRecord) {
+    private void persistAuditLog(final AuditLog logRecord) {
         try {
             auditLogService.save(logRecord);
         } catch (Exception e) {
@@ -97,19 +99,19 @@ public class AuditAspect {
         }
     }
 
-    private AuditLog buildAuditLog(Long organizationId,
-                                   Long actorId,
-                                   String actorType,
-                                   String action,
-                                   String resourceType,
-                                   String resourceId,
-                                   String ipAddress,
-                                   String userAgent,
-                                   String payloadHash,
-                                   String result,
-                                   String errorCode,
-                                   LocalDateTime occurredAt) {
-        AuditLog auditLog = new AuditLog();
+    private AuditLog buildAuditLog(final Long organizationId,
+                                   final Long actorId,
+                                   final String actorType,
+                                   final String action,
+                                   final String resourceType,
+                                   final String resourceId,
+                                   final String ipAddress,
+                                   final String userAgent,
+                                   final String payloadHash,
+                                   final String result,
+                                   final String errorCode,
+                                   final LocalDateTime occurredAt) {
+        final AuditLog auditLog = new AuditLog();
         auditLog.setOrganizationId(organizationId);
         auditLog.setActorId(actorId);
         auditLog.setActorType(actorType);
@@ -125,12 +127,12 @@ public class AuditAspect {
         return auditLog;
     }
 
-    private Long resolveOrganizationId(Long actorId) {
+    private Long resolveOrganizationId(final Long actorId) {
         if (actorId == null) {
             return null;
         }
         try {
-            User user = userService.getById(actorId);
+            final User user = userService.getById(actorId);
             return user != null ? user.getOrganizationId() : null;
         } catch (Exception e) {
             log.debug("解析organizationId失败, actorId={}, error={}", actorId, e.getMessage());
@@ -138,12 +140,12 @@ public class AuditAspect {
         }
     }
 
-    private String resolveAction(MethodSignature signature, Auditable auditable) {
+    private String resolveAction(final MethodSignature signature, final Auditable auditable) {
         if (auditable != null && StringUtils.hasText(auditable.action())) {
             return auditable.action().trim().toUpperCase(Locale.ROOT);
         }
 
-        HttpServletRequest request = currentRequest();
+        final HttpServletRequest request = currentRequest();
         if (request != null && StringUtils.hasText(request.getMethod())) {
             return mapHttpMethodToAction(request.getMethod());
         }
@@ -161,11 +163,11 @@ public class AuditAspect {
         return "WRITE";
     }
 
-    private String resolveResourceType(MethodSignature signature, Auditable auditable) {
+    private String resolveResourceType(final MethodSignature signature, final Auditable auditable) {
         if (auditable != null && StringUtils.hasText(auditable.resourceType())) {
             return auditable.resourceType().trim();
         }
-        String controllerName = signature.getDeclaringType().getSimpleName();
+        final String controllerName = signature.getDeclaringType().getSimpleName();
         if (controllerName.endsWith("Controller")) {
             return controllerName.substring(0, controllerName.length() - "Controller".length());
         }
@@ -173,15 +175,15 @@ public class AuditAspect {
     }
 
     private String resolveResourceId() {
-        HttpServletRequest request = currentRequest();
+        final HttpServletRequest request = currentRequest();
         if (request == null) {
             return null;
         }
-        String uri = request.getRequestURI();
+        final String uri = request.getRequestURI();
         if (!StringUtils.hasText(uri)) {
             return null;
         }
-        String[] parts = uri.split("/");
+        final String[] parts = uri.split("/");
         for (int i = parts.length - 1; i >= 0; i--) {
             if (StringUtils.hasText(parts[i]) && isLikelyId(parts[i])) {
                 return parts[i];
@@ -190,17 +192,17 @@ public class AuditAspect {
         return null;
     }
 
-    private boolean isLikelyId(String token) {
+    private boolean isLikelyId(final String token) {
         return token.matches("\\d+") || token.matches("[0-9a-fA-F\\-]{16,}");
     }
 
     private String resolveIpAddress() {
-        HttpServletRequest request = currentRequest();
+        final HttpServletRequest request = currentRequest();
         return request == null ? null : IpUtils.getClientIpAddress(request);
     }
 
     private String resolveUserAgent() {
-        HttpServletRequest request = currentRequest();
+        final HttpServletRequest request = currentRequest();
         return request == null ? null : request.getHeader("User-Agent");
     }
 
@@ -211,21 +213,13 @@ public class AuditAspect {
         return attrs.getRequest();
     }
 
-    private String computePayloadHash(Object[] args) {
-        List<Object> serializableArgs = new ArrayList<>();
-        for (Object arg : args) {
-            if (arg == null) {
-                continue;
-            }
-            if (arg instanceof HttpServletRequest || arg instanceof jakarta.servlet.http.HttpServletResponse) {
-                continue;
-            }
-            if (arg instanceof MultipartFile) {
-                serializableArgs.add(((MultipartFile) arg).getOriginalFilename());
-                continue;
-            }
-            serializableArgs.add(arg);
-        }
+    private String computePayloadHash(final Object... args) {
+        final List<Object> serializableArgs = Arrays.stream(args)
+                .filter(Objects::nonNull)
+                .filter(arg -> !(arg instanceof HttpServletRequest)
+                        && !(arg instanceof jakarta.servlet.http.HttpServletResponse))
+                .map(arg -> arg instanceof MultipartFile mf ? (Object) mf.getOriginalFilename() : arg)
+                .collect(Collectors.toList());
 
         byte[] payloadBytes;
         try {
@@ -237,12 +231,12 @@ public class AuditAspect {
         return sha256Hex(payloadBytes);
     }
 
-    private String sha256Hex(byte[] data) {
+    private String sha256Hex(final byte[] data) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(data);
-            StringBuilder sb = new StringBuilder(hash.length * 2);
-            for (byte b : hash) {
+            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            final byte[] hash = digest.digest(data);
+            final StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (final byte b : hash) {
                 sb.append(String.format("%02x", b));
             }
             return sb.toString();
@@ -252,7 +246,7 @@ public class AuditAspect {
         }
     }
 
-    private String mapHttpMethodToAction(String method) {
+    private String mapHttpMethodToAction(final String method) {
         return switch (method.toUpperCase(Locale.ROOT)) {
             case "POST" -> "CREATE";
             case "PUT", "PATCH" -> "UPDATE";

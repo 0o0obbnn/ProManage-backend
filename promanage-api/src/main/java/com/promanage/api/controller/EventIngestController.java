@@ -32,12 +32,12 @@ public class EventIngestController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "批量写入用户事件")
     @Auditable(action = "INGEST_EVENT", resourceType = "UserEvent")
-    public Result<EventIngestResponse> ingestBatch(@Valid @RequestBody UserEventBatchRequest request) {
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+    public Result<EventIngestResponse> ingestBatch(@Valid @RequestBody final UserEventBatchRequest request) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
 
-        long accepted = userEventService.ingestBatch(request, currentUserId);
-        EventIngestResponse response = EventIngestResponse.builder()
+        final long accepted = userEventService.ingestBatch(request, currentUserId);
+        final EventIngestResponse response = EventIngestResponse.builder()
                 .received(request.getEvents().size())
                 .accepted(accepted)
                 .source(request.getSource())

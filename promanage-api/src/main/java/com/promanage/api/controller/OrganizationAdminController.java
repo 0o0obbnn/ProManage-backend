@@ -51,21 +51,21 @@ public class OrganizationAdminController {
     @PreAuthorize("hasAuthority('org:view')")
     @Operation(summary = "获取组织成员列表")
     public Result<PageResult<OrganizationMemberCompatDTO>> getOrganizationMembers(
-            @PathVariable Long orgId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String status) {
+            @PathVariable final Long orgId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize,
+            @RequestParam(required = false) final String keyword,
+            @RequestParam(required = false) final String status) {
 
         log.info("管理端获取组织成员列表, orgId={}, page={}, pageSize={}, keyword={}, status={}", orgId, page, pageSize, keyword, status);
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
-        PageResult<OrganizationMemberDTO> members = organizationService.listOrganizationMembers(orgId, currentUserId, page, pageSize);
+        final PageResult<OrganizationMemberDTO> members = organizationService.listOrganizationMembers(orgId, currentUserId, page, pageSize);
 
-        List<OrganizationMemberCompatDTO> compatList = members.getList().stream()
+        final List<OrganizationMemberCompatDTO> compatList = members.getList().stream()
                 .map(m -> {
-                    OrganizationMemberCompatDTO compat = new OrganizationMemberCompatDTO();
+                    final OrganizationMemberCompatDTO compat = new OrganizationMemberCompatDTO();
                     compat.setId(m.getId());
                     compat.setUsername(m.getUsername());
                     compat.setRealName(m.getRealName());
@@ -73,7 +73,7 @@ public class OrganizationAdminController {
                     compat.setStatus(m.getStatus() == UserStatus.ACTIVE ? "ENABLED" : "DISABLED");
                     compat.setLastLoginTime(m.getLastLoginTime() != null ? m.getLastLoginTime().toString() : null);
 
-                    List<String> roles = new java.util.ArrayList<>();
+                    final List<String> roles = new java.util.ArrayList<>();
                     if ("admin".equalsIgnoreCase(m.getUsername())) {
                         roles.add("SUPER_ADMIN");
                         roles.add("ADMIN");
@@ -85,7 +85,7 @@ public class OrganizationAdminController {
                 })
                 .collect(Collectors.toList());
 
-        PageResult<OrganizationMemberCompatDTO> result = PageResult.<OrganizationMemberCompatDTO>builder()
+        final PageResult<OrganizationMemberCompatDTO> result = PageResult.<OrganizationMemberCompatDTO>builder()
                 .items(compatList)
                 .total(members.getTotal())
                 .page(members.getPage())
@@ -99,16 +99,16 @@ public class OrganizationAdminController {
     @PreAuthorize("hasAuthority('org:update')")
     @Operation(summary = "修改组织成员状态")
     public Result<java.util.Map<String, Boolean>> updateOrganizationMemberStatus(
-            @PathVariable Long orgId,
-            @PathVariable Long userId,
-            @RequestBody UpdateStatusRequest request) {
+            @PathVariable final Long orgId,
+            @PathVariable final Long userId,
+            @RequestBody final UpdateStatusRequest request) {
 
         log.info("修改组织成员状态, orgId={}, userId={}, targetStatus={}", orgId, userId, request.getStatus());
 
-        Integer statusCode = "ENABLED".equalsIgnoreCase(request.getStatus()) ? 1 : 0;
+        final Integer statusCode = "ENABLED".equalsIgnoreCase(request.getStatus()) ? 1 : 0;
         userService.updateStatus(userId, statusCode);
 
-        java.util.Map<String, Boolean> response = new java.util.HashMap<>();
+        final java.util.Map<String, Boolean> response = new java.util.HashMap<>();
         response.put("success", true);
         return Result.success(response);
     }

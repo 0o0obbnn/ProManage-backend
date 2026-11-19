@@ -72,42 +72,41 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "全局搜索", description = "在文档、项目、任务中进行全局搜索")
     public Result<PageResult<SearchResponse>> globalSearch(
-            @Parameter(description = "搜索关键词", required = false) @RequestParam(required = false) String q,
-            @Parameter(description = "搜索关键词别名") @RequestParam(required = false) String keyword,
-            @Parameter(description = "搜索类型") @RequestParam(required = false) String type,
-            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
-            @Parameter(description = "项目ID") @RequestParam(required = false) Long projectId,
-            @Parameter(description = "项目ID列表，逗号分隔") @RequestParam(name = "project_ids", required = false) String projectIds,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
-        String effectiveKeyword = StringUtils.hasText(q) ? q : keyword;
+            @Parameter(description = "搜索关键词", required = false) @RequestParam(required = false) final String q,
+            @Parameter(description = "搜索关键词别名") @RequestParam(required = false) final String keyword,
+            @Parameter(description = "搜索类型") @RequestParam(required = false) final String type,
+            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) final String types,
+            @Parameter(description = "项目ID") @RequestParam(required = false) final Long projectId,
+            @Parameter(description = "项目ID列表，逗号分隔") @RequestParam(name = "project_ids", required = false) final String projectIds,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") final Integer size) {
+        final String effectiveKeyword = StringUtils.hasText(q) ? q : keyword;
         if (!StringUtils.hasText(effectiveKeyword)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "搜索关键词不能为空");
         }
 
-        String effectiveTypes = StringUtils.hasText(types) ? types : type;
-        String effectiveProjectIds = StringUtils.hasText(projectIds)
+        final String effectiveTypes = StringUtils.hasText(types) ? types : type;
+        final String effectiveProjectIds = StringUtils.hasText(projectIds)
                 ? projectIds
-                : (projectId == null ? null : String.valueOf(projectId));
+                : projectId == null ? null : String.valueOf(projectId);
 
         log.info("全局搜索请求, q={}, types={}, projectIds={}, page={}, size={}",
                 effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
         
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
-        if (projectId != null && !SecurityUtils.isAdmin()) {
-            if (!projectService.isProjectMember(projectId, currentUserId)) {
-                throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索");
-            }
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
+        if (projectId != null && !SecurityUtils.isAdmin()
+                && !projectService.isProjectMember(projectId, currentUserId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索");
         }
 
-        PageResult<ISearchService.SearchResult> searchResults = searchService.globalSearch(effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
+        final PageResult<ISearchService.SearchResult> searchResults = searchService.globalSearch(effectiveKeyword, effectiveTypes, effectiveProjectIds, page, size);
 
         // 转换为响应DTO
-        List<SearchResponse> responseList = searchResults.getList().stream()
+        final List<SearchResponse> responseList = searchResults.getList().stream()
                 .map(this::convertToResponse)
                 .collect(Collectors.toList());
 
-        PageResult<SearchResponse> response = PageResult.of(
+        final PageResult<SearchResponse> response = PageResult.of(
                 responseList,
                 searchResults.getTotal(),
                 searchResults.getPage(),
@@ -129,12 +128,12 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索建议", description = "根据关键词提供搜索建议")
     public Result<List<SearchSuggestionResponse>> getSuggestions(
-            @Parameter(description = "搜索前缀", required = false) @RequestParam(name = "prefix", required = false) String prefix,
-            @Parameter(description = "搜索前缀别名") @RequestParam(name = "keyword", required = false) String keyword,
-            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) String types,
-            @Parameter(description = "项目ID") @RequestParam(name = "project_id", required = false) Long projectId,
-            @Parameter(description = "返回数量限制") @RequestParam(defaultValue = "10") Integer limit) {
-        String effectivePrefix = StringUtils.hasText(prefix) ? prefix : keyword;
+            @Parameter(description = "搜索前缀", required = false) @RequestParam(name = "prefix", required = false) final String prefix,
+            @Parameter(description = "搜索前缀别名") @RequestParam(name = "keyword", required = false) final String keyword,
+            @Parameter(description = "搜索类型列表，逗号分隔") @RequestParam(name = "types", required = false) final String types,
+            @Parameter(description = "项目ID") @RequestParam(name = "project_id", required = false) final Long projectId,
+            @Parameter(description = "返回数量限制") @RequestParam(defaultValue = "10") final Integer limit) {
+        final String effectivePrefix = StringUtils.hasText(prefix) ? prefix : keyword;
         if (!StringUtils.hasText(effectivePrefix)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "搜索前缀不能为空");
         }
@@ -167,23 +166,22 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索文档", description = "在文档中进行搜索")
     public Result<PageResult<DocumentResponse>> searchDocuments(
-            @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
-            @Parameter(description = "项目ID") @RequestParam(required = false) Long projectId,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
+            @Parameter(description = "搜索关键词", required = true) @RequestParam final String q,
+            @Parameter(description = "项目ID") @RequestParam(required = false) final Long projectId,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") final Integer size) {
 
         log.info("搜索文档请求, q={}, projectId={}, page={}, size={}", 
                 q, projectId, page, size);
         
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
-        if (projectId != null && !SecurityUtils.isAdmin()) {
-            if (!projectService.isProjectMember(projectId, currentUserId)) {
-                throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索文档");
-            }
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
+        if (projectId != null && !SecurityUtils.isAdmin()
+                && !projectService.isProjectMember(projectId, currentUserId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索文档");
         }
 
-        PageResult<ISearchService.SearchResult> searchResults = searchService.searchDocuments(q, projectId, page, size);
-        PageResult<DocumentResponse> documents = convertSearchResultToDocumentPage(searchResults, currentUserId);
+        final PageResult<ISearchService.SearchResult> searchResults = searchService.searchDocuments(q, projectId, page, size);
+        final PageResult<DocumentResponse> documents = convertSearchResultToDocumentPage(searchResults, currentUserId);
 
         log.info("文档搜索完成, q={}, 结果数量={}", q, documents.getList().size());
         return Result.success(documents);
@@ -201,14 +199,14 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索项目", description = "在项目中进行搜索")
     public Result<PageResult<ProjectDTO>> searchProjects(
-            @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
+            @Parameter(description = "搜索关键词", required = true) @RequestParam final String q,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") final Integer size) {
 
         log.info("搜索项目请求, q={}, page={}, size={}", q, page, size);
 
-        PageResult<ISearchService.SearchResult> searchResults = searchService.searchProjects(q, page, size);
-        PageResult<ProjectDTO> projects = convertSearchResultToProjectPage(searchResults);
+        final PageResult<ISearchService.SearchResult> searchResults = searchService.searchProjects(q, page, size);
+        final PageResult<ProjectDTO> projects = convertSearchResultToProjectPage(searchResults);
 
         log.info("项目搜索完成, q={}, 结果数量={}", q, projects.getList().size());
         return Result.success(projects);
@@ -227,23 +225,22 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "搜索任务", description = "在任务中进行搜索")
     public Result<PageResult<TaskResponse>> searchTasks(
-            @Parameter(description = "搜索关键词", required = true) @RequestParam String q,
-            @Parameter(description = "项目ID") @RequestParam(required = false) Long projectId,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") Integer size) {
+            @Parameter(description = "搜索关键词", required = true) @RequestParam final String q,
+            @Parameter(description = "项目ID") @RequestParam(required = false) final Long projectId,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "20") final Integer size) {
 
         log.info("搜索任务请求, q={}, projectId={}, page={}, size={}", 
                 q, projectId, page, size);
         
-        Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
-        if (projectId != null && !SecurityUtils.isAdmin()) {
-            if (!projectService.isProjectMember(projectId, currentUserId)) {
-                throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索任务");
-            }
+        final Long currentUserId = SecurityUtils.getCurrentUserId().orElse(0L);
+        if (projectId != null && !SecurityUtils.isAdmin()
+                && !projectService.isProjectMember(projectId, currentUserId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权在指定的项目中搜索任务");
         }
 
-        PageResult<ISearchService.SearchResult> searchResults = searchService.searchTasks(q, projectId, page, size);
-        PageResult<TaskResponse> tasks = convertSearchResultToTaskPage(searchResults);
+        final PageResult<ISearchService.SearchResult> searchResults = searchService.searchTasks(q, projectId, page, size);
+        final PageResult<TaskResponse> tasks = convertSearchResultToTaskPage(searchResults);
 
         log.info("任务搜索完成, q={}, 结果数量={}", q, tasks.getList().size());
         return Result.success(tasks);
@@ -253,23 +250,23 @@ public class SearchController {
     @PreAuthorize("hasAuthority('search:read')")
     @Operation(summary = "变更搜索（兼容路径）")
     public Result<Map<String, Object>> searchChanges(
-            @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String status) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @RequestParam(required = false) final String keyword,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "10") final Integer pageSize,
+            @RequestParam(required = false) final String status) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        final String normalizedKeyword = keyword == null ? "" : keyword.trim();
 
-        PageResult<ChangeRequest> source = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
-        List<Map<String, Object>> list = source.getList().stream()
+        final PageResult<ChangeRequest> source = changeRequestService.listChangeRequestsByUser(userId, page, pageSize, status);
+        final List<Map<String, Object>> list = source.getList().stream()
                 .filter(change -> normalizedKeyword.isEmpty()
                         || (change.getTitle() != null && change.getTitle().contains(normalizedKeyword))
                         || (change.getDescription() != null && change.getDescription().contains(normalizedKeyword)))
                 .map(change -> toChangeSearchItem(change, normalizedKeyword))
                 .collect(Collectors.toList());
 
-        Map<String, Object> data = new LinkedHashMap<>();
+        final Map<String, Object> data = new LinkedHashMap<>();
         data.put("list", list);
         data.put("total", source.getTotal());
         data.put("page", source.getPage());
@@ -284,8 +281,8 @@ public class SearchController {
      * @param searchResult 搜索结果
      * @return 响应DTO
      */
-    private SearchResponse convertToResponse(ISearchService.SearchResult searchResult) {
-        SearchResponse response = new SearchResponse();
+    private SearchResponse convertToResponse(final ISearchService.SearchResult searchResult) {
+        final SearchResponse response = new SearchResponse();
         response.setType(searchResult.getType());
         response.setId(searchResult.getId());
         response.setTitle(searchResult.getTitle());
@@ -304,9 +301,9 @@ public class SearchController {
      * @param searchResult 搜索结果
      * @return 链接地址
      */
-    private String generateLink(ISearchService.SearchResult searchResult) {
-        String type = searchResult.getType();
-        Long id = searchResult.getId();
+    private String generateLink(final ISearchService.SearchResult searchResult) {
+        final String type = searchResult.getType();
+        final Long id = searchResult.getId();
         
         switch (type) {
             case "document":
@@ -326,8 +323,8 @@ public class SearchController {
      * @param searchResult 搜索结果
      * @return 创建时间
      */
-    private LocalDateTime parseCreatedAt(ISearchService.SearchResult searchResult) {
-        String createdTime = searchResult.getCreatedTime();
+    private LocalDateTime parseCreatedAt(final ISearchService.SearchResult searchResult) {
+        final String createdTime = searchResult.getCreatedTime();
         if (createdTime != null && !createdTime.isEmpty()) {
             try {
                 return LocalDateTime.parse(createdTime);
@@ -339,8 +336,8 @@ public class SearchController {
         return null;
     }
 
-    private Map<String, Object> toChangeSearchItem(ChangeRequest changeRequest, String keyword) {
-        Map<String, Object> item = new LinkedHashMap<>();
+    private Map<String, Object> toChangeSearchItem(final ChangeRequest changeRequest, final String keyword) {
+        final Map<String, Object> item = new LinkedHashMap<>();
         item.put("id", changeRequest.getId());
         item.put("type", "change");
         item.put("title", changeRequest.getTitle());
@@ -348,21 +345,21 @@ public class SearchController {
         item.put("url", "/changes/" + changeRequest.getId());
         item.put("createdAt", changeRequest.getCreateTime() == null ? Instant.now().toString() : changeRequest.getCreateTime().toString());
 
-        Map<String, Object> creator = new LinkedHashMap<>();
+        final Map<String, Object> creator = new LinkedHashMap<>();
         creator.put("id", changeRequest.getRequesterId());
         creator.put("name", changeRequest.getRequesterId() == null ? "unknown" : "user-" + changeRequest.getRequesterId());
         item.put("creator", creator);
 
-        String title = changeRequest.getTitle() == null ? "" : changeRequest.getTitle();
-        String highlighted = keyword == null || keyword.isBlank() ? title : title.replace(keyword, "<mark>" + keyword + "</mark>");
+        final String title = changeRequest.getTitle() == null ? "" : changeRequest.getTitle();
+        final String highlighted = keyword == null || keyword.isBlank() ? title : title.replace(keyword, "<mark>" + keyword + "</mark>");
         item.put("highlight", Map.of("title", highlighted));
         return item;
     }
     
-    private PageResult<DocumentResponse> convertSearchResultToDocumentPage(PageResult<ISearchService.SearchResult> searchResults, Long userId) {
-        List<DocumentResponse> list = searchResults.getList().stream()
+    private PageResult<DocumentResponse> convertSearchResultToDocumentPage(final PageResult<ISearchService.SearchResult> searchResults, final Long userId) {
+        final List<DocumentResponse> list = searchResults.getList().stream()
                 .map(sr -> {
-                    Document doc = documentService.getById(sr.getId(), userId, false);
+                    final Document doc = documentService.getById(sr.getId(), userId, false);
                     return doc != null ? DocumentResponse.fromEntity(doc) : null;
                 })
                 .filter(java.util.Objects::nonNull)
@@ -370,10 +367,10 @@ public class SearchController {
         return PageResult.of(list, searchResults.getTotal(), searchResults.getPage(), searchResults.getPageSize());
     }
     
-    private PageResult<ProjectDTO> convertSearchResultToProjectPage(PageResult<ISearchService.SearchResult> searchResults) {
-        List<ProjectDTO> list = searchResults.getList().stream()
+    private PageResult<ProjectDTO> convertSearchResultToProjectPage(final PageResult<ISearchService.SearchResult> searchResults) {
+        final List<ProjectDTO> list = searchResults.getList().stream()
                 .map(sr -> {
-                    Project p = projectService.getById(sr.getId());
+                    final Project p = projectService.getById(sr.getId());
                     return p != null ? projectDtoMapper.toDto(p) : null;
                 })
                 .filter(java.util.Objects::nonNull)
@@ -381,10 +378,10 @@ public class SearchController {
         return PageResult.of(list, searchResults.getTotal(), searchResults.getPage(), searchResults.getPageSize());
     }
     
-    private PageResult<TaskResponse> convertSearchResultToTaskPage(PageResult<ISearchService.SearchResult> searchResults) {
-        List<TaskResponse> list = searchResults.getList().stream()
+    private PageResult<TaskResponse> convertSearchResultToTaskPage(final PageResult<ISearchService.SearchResult> searchResults) {
+        final List<TaskResponse> list = searchResults.getList().stream()
                 .map(sr -> {
-                    Task t = taskService.getTaskById(sr.getId());
+                    final Task t = taskService.getTaskById(sr.getId());
                     // Note: This conversion is simplified. In TaskController there's a more detailed conversion.
                     // For search results, we might want a simpler DTO or a proper mapper.
                     return t != null ? TaskResponse.builder()

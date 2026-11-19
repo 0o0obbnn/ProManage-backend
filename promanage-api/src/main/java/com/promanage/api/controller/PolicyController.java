@@ -41,8 +41,8 @@ public class PolicyController {
     @Operation(summary = "获取策略列表")
     public Result<List<PolicyResponse>> getPolicies() {
         log.info("获取安全策略列表");
-        List<SecurityPolicy> list = securityPolicyService.listPolicies();
-        List<PolicyResponse> responses = list.stream()
+        final List<SecurityPolicy> list = securityPolicyService.listPolicies();
+        final List<PolicyResponse> responses = list.stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
         return Result.success(responses);
@@ -51,45 +51,45 @@ public class PolicyController {
     @PostMapping
     @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "创建安全策略")
-    public Result<PolicyResponse> createPolicy(@Valid @RequestBody PolicyCreateRequest request) {
+    public Result<PolicyResponse> createPolicy(@Valid @RequestBody final PolicyCreateRequest request) {
         log.info("创建安全策略: {}", request.getName());
-        SecurityPolicy policy = new SecurityPolicy();
+        final SecurityPolicy policy = new SecurityPolicy();
         policy.setName(request.getName());
         policy.setScope(request.getScope() != null ? request.getScope() : "GLOBAL");
         policy.setRiskLevel(request.getRiskLevel() != null ? request.getRiskLevel() : "LOW");
         
-        SecurityPolicy created = securityPolicyService.createPolicy(policy);
+        final SecurityPolicy created = securityPolicyService.createPolicy(policy);
         return Result.success(toResponse(created));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "更新安全策略")
-    public Result<PolicyResponse> updatePolicy(@PathVariable Long id, @Valid @RequestBody PolicyUpdateRequest request) {
+    public Result<PolicyResponse> updatePolicy(@PathVariable final Long id, @Valid @RequestBody final PolicyUpdateRequest request) {
         log.info("更新安全策略, id={}", id);
-        SecurityPolicy policy = new SecurityPolicy();
+        final SecurityPolicy policy = new SecurityPolicy();
         policy.setId(id);
         policy.setName(request.getName());
         policy.setScope(request.getScope());
         policy.setRiskLevel(request.getRiskLevel());
 
-        SecurityPolicy updated = securityPolicyService.updatePolicy(policy);
+        final SecurityPolicy updated = securityPolicyService.updatePolicy(policy);
         return Result.success(toResponse(updated));
     }
 
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAuthority('policy:manage')")
     @Operation(summary = "更改安全策略状态")
-    public Result<Map<String, Boolean>> updatePolicyStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdateRequest request) {
+    public Result<Map<String, Boolean>> updatePolicyStatus(@PathVariable final Long id, @Valid @RequestBody final StatusUpdateRequest request) {
         log.info("更改安全策略状态, id={}, enabled={}", id, request.getEnabled());
         securityPolicyService.updateStatus(id, request.getEnabled());
 
-        Map<String, Boolean> response = new HashMap<>();
+        final Map<String, Boolean> response = new HashMap<>();
         response.put("success", true);
         return Result.success(response);
     }
 
-    private PolicyResponse toResponse(SecurityPolicy policy) {
+    private PolicyResponse toResponse(final SecurityPolicy policy) {
         if (policy == null) {
             return null;
         }

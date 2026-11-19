@@ -32,7 +32,7 @@ public class SecurityPolicyServiceImpl extends ServiceImpl<SecurityPolicyMapper,
     }
 
     @Override
-    public List<SecurityPolicy> getActivePoliciesByScope(String scope) {
+    public List<SecurityPolicy> getActivePoliciesByScope(final String scope) {
         log.debug("查询 scope={} 下启用的安全策略", scope);
         return this.list(new LambdaQueryWrapper<SecurityPolicy>()
                 .eq(SecurityPolicy::getScope, scope)
@@ -42,9 +42,9 @@ public class SecurityPolicyServiceImpl extends ServiceImpl<SecurityPolicyMapper,
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public SecurityPolicy createPolicy(SecurityPolicy policy) {
+    public SecurityPolicy createPolicy(final SecurityPolicy policy) {
         log.info("创建安全策略: {}", policy.getName());
-        Long tenantId = TenantContext.getTenantId();
+        final Long tenantId = TenantContext.getTenantId();
         policy.setOrganizationId(tenantId);
         policy.setEnabled(true);
         policy.setDeleted(false);
@@ -54,9 +54,9 @@ public class SecurityPolicyServiceImpl extends ServiceImpl<SecurityPolicyMapper,
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public SecurityPolicy updatePolicy(SecurityPolicy request) {
+    public SecurityPolicy updatePolicy(final SecurityPolicy request) {
         log.info("更新安全策略, id={}", request.getId());
-        SecurityPolicy policy = this.getById(request.getId());
+        final SecurityPolicy policy = this.getById(request.getId());
         if (policy == null || Boolean.TRUE.equals(policy.getDeleted())) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "安全策略不存在");
         }
@@ -77,9 +77,9 @@ public class SecurityPolicyServiceImpl extends ServiceImpl<SecurityPolicyMapper,
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateStatus(Long id, Boolean enabled) {
+    public boolean updateStatus(final Long id, final Boolean enabled) {
         log.info("更新安全策略状态, id={}, enabled={}", id, enabled);
-        SecurityPolicy policy = this.getById(id);
+        final SecurityPolicy policy = this.getById(id);
         if (policy == null || Boolean.TRUE.equals(policy.getDeleted())) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "安全策略不存在");
         }

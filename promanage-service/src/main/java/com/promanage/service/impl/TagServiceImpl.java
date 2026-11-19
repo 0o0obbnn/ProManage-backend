@@ -28,11 +28,11 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createTag(Tag tag) {
+    public Long createTag(final Tag tag) {
         if (tag == null || StringUtils.isBlank(tag.getName())) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
-        Tag existing = tagMapper.findByName(tag.getName(), null);
+        final Tag existing = tagMapper.findByName(tag.getName(), null);
         if (existing != null) {
             return existing.getId();
         }
@@ -45,11 +45,11 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateTag(Long id, Tag tag) {
+    public void updateTag(final Long id, final Tag tag) {
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "标签ID不能为空");
         }
-        Tag toUpdate = new Tag();
+        final Tag toUpdate = new Tag();
         toUpdate.setId(id);
         toUpdate.setName(tag.getName());
         toUpdate.setColor(tag.getColor());
@@ -59,9 +59,11 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteTag(Long tagId) {
-        if (tagId == null) return;
-        Tag tag = new Tag();
+    public void deleteTag(final Long tagId) {
+        if (tagId == null) {
+            return;
+        }
+        final Tag tag = new Tag();
         tag.setId(tagId);
         tag.setDeleted(true);
         tag.setUpdateTime(LocalDateTime.now());
@@ -69,17 +71,17 @@ public class TagServiceImpl implements ITagService {
     }
 
     @Override
-    public Tag getTagById(Long tagId) {
+    public Tag getTagById(final Long tagId) {
         return tagId == null ? null : tagMapper.selectById(tagId);
     }
 
     @Override
-    public List<Tag> getTagsByProjectId(Long projectId) {
+    public List<Tag> getTagsByProjectId(final Long projectId) {
         return tagMapper.findByProjectId(projectId);
     }
 
     @Override
-    public List<Tag> getTagsByDocumentId(Long documentId) {
+    public List<Tag> getTagsByDocumentId(final Long documentId) {
         if (documentId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
@@ -88,7 +90,7 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Tag getTagByName(String name, Long projectId) {
+    public Tag getTagByName(final String name, final Long projectId) {
         if (StringUtils.isBlank(name)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
@@ -96,27 +98,28 @@ public class TagServiceImpl implements ITagService {
     }
 
     @Override
-    public List<Tag> getPopularTags(Long projectId, Integer limit) {
-        if (limit == null || limit <= 0) {
-            limit = 10;
-        }
-        return tagMapper.findPopularTags(projectId, limit);
+    public List<Tag> getPopularTags(final Long projectId, final Integer limit) {
+        return tagMapper.findPopularTags(projectId, (limit == null || limit <= 0) ? 10 : limit);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void addTagsToDocument(Long documentId, List<Long> tagIds) {
+    public void addTagsToDocument(final Long documentId, final List<Long> tagIds) {
         if (documentId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         if (tagIds == null || tagIds.isEmpty()) {
             return;
         }
-        for (Long tagId : tagIds) {
-            if (tagId == null) continue;
-            int count = documentTagMapper.countByDocumentIdAndTagId(documentId, tagId);
-            if (count > 0) continue;
-            DocumentTag dt = new DocumentTag();
+        for (final Long tagId : tagIds) {
+            if (tagId == null) {
+                continue;
+            }
+            final int count = documentTagMapper.countByDocumentIdAndTagId(documentId, tagId);
+            if (count > 0) {
+                continue;
+            }
+            final DocumentTag dt = new DocumentTag();
             dt.setDocumentId(documentId);
             dt.setTagId(tagId);
             dt.setCreatedAt(LocalDateTime.now());
@@ -126,15 +129,15 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void removeTagsFromDocument(Long documentId, List<Long> tagIds) {
+    public void removeTagsFromDocument(final Long documentId, final List<Long> tagIds) {
         if (documentId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
         if (tagIds == null || tagIds.isEmpty()) {
             return;
         }
-        for (Long tagId : tagIds) {
-            LambdaQueryWrapper<DocumentTag> wrapper = new LambdaQueryWrapper<>();
+        for (final Long tagId : tagIds) {
+            final LambdaQueryWrapper<DocumentTag> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(DocumentTag::getDocumentId, documentId);
             wrapper.eq(DocumentTag::getTagId, tagId);
             documentTagMapper.delete(wrapper);
@@ -143,36 +146,46 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateDocumentTags(Long documentId, List<Long> tagIds) {
+    public void updateDocumentTags(final Long documentId, final List<Long> tagIds) {
         if (documentId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "文档ID不能为空");
         }
-        List<Long> current = documentTagMapper.findTagIdsByDocumentId(documentId);
-        List<Long> toAdd = new java.util.ArrayList<>();
-        List<Long> toRemove = new java.util.ArrayList<>();
+        final List<Long> current = documentTagMapper.findTagIdsByDocumentId(documentId);
+        final List<Long> toAdd = new java.util.ArrayList<>();
+        final List<Long> toRemove = new java.util.ArrayList<>();
         if (tagIds != null) {
-            for (Long id : tagIds) {
-                if (current == null || !current.contains(id)) toAdd.add(id);
+            for (final Long id : tagIds) {
+                if (current == null || !current.contains(id)) {
+                    toAdd.add(id);
+                }
             }
         }
         if (current != null) {
-            for (Long id : current) {
-                if (tagIds == null || !tagIds.contains(id)) toRemove.add(id);
+            for (final Long id : current) {
+                if (tagIds == null || !tagIds.contains(id)) {
+                    toRemove.add(id);
+                }
             }
         }
-        if (!toAdd.isEmpty()) addTagsToDocument(documentId, toAdd);
-        if (!toRemove.isEmpty()) removeTagsFromDocument(documentId, toRemove);
+        if (!toAdd.isEmpty()) {
+            addTagsToDocument(documentId, toAdd);
+        }
+        if (!toRemove.isEmpty()) {
+            removeTagsFromDocument(documentId, toRemove);
+        }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Tag getOrCreateTag(String name, Long projectId, Long creatorId) {
+    public Tag getOrCreateTag(final String name, final Long projectId, Long creatorId) {
         if (StringUtils.isBlank(name)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "标签名称不能为空");
         }
-        Tag existing = tagMapper.findByName(name, projectId);
-        if (existing != null) return existing;
-        Tag tag = new Tag();
+        final Tag existing = tagMapper.findByName(name, projectId);
+        if (existing != null) {
+            return existing;
+        }
+        final Tag tag = new Tag();
         tag.setName(name.trim());
         tag.setCreateTime(LocalDateTime.now());
         tag.setUpdateTime(LocalDateTime.now());
@@ -183,18 +196,20 @@ public class TagServiceImpl implements ITagService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<Tag> ensureTagsExist(List<String> tagNames) {
-        List<Tag> result = new ArrayList<>();
+    public List<Tag> ensureTagsExist(final List<String> tagNames) {
+        final List<Tag> result = new ArrayList<>();
         if (tagNames == null || tagNames.isEmpty()) {
             return result;
         }
-        for (String name : tagNames) {
-            if (StringUtils.isBlank(name)) continue;
-            Tag existing = tagMapper.findByName(name, null);
+        for (final String name : tagNames) {
+            if (StringUtils.isBlank(name)) {
+                continue;
+            }
+            final Tag existing = tagMapper.findByName(name, null);
             if (existing != null) {
                 result.add(existing);
             } else {
-                Tag tag = new Tag();
+                final Tag tag = new Tag();
                 tag.setName(name.trim());
                 tag.setDeleted(false);
                 tag.setCreateTime(LocalDateTime.now());

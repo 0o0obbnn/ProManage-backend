@@ -73,18 +73,18 @@ public class TaskQueryController {
     @PreAuthorize("(#pathProjectId == null && #queryProjectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #pathProjectId != null ? #pathProjectId : #queryProjectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取项目任务列表", description = "获取指定项目的任务列表")
     public Result<PageResult<TaskResponse>> getTasks(
-            @PathVariable(value = "projectId", required = false) Long pathProjectId,
-            @RequestParam(value = "projectId", required = false) Long queryProjectId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) Integer priority,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Long reporterId) {
+            @PathVariable(value = "projectId", required = false) final Long pathProjectId,
+            @RequestParam(value = "projectId", required = false) final Long queryProjectId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size,
+            @RequestParam(required = false) final Integer status,
+            @RequestParam(required = false) final Integer priority,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(required = false) final Long reporterId) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
+        final Long projectId = pathProjectId != null ? pathProjectId : queryProjectId;
 
         log.info("获取项目任务列表请求, projectId={}, userId={}, page={}, size={}, status={}, priority={}, assigneeId={}, reporterId={}",
                 projectId, userId, page, size, status, priority, assigneeId, reporterId);
@@ -93,15 +93,15 @@ public class TaskQueryController {
         if (projectId != null) {
             taskPage = taskService.listTasks(projectId, page, size, status, priority, assigneeId, reporterId);
         } else {
-            List<Task> all = listCompatibleUserTasks(userId, status, priority, assigneeId, reporterId);
+            final List<Task> all = listCompatibleUserTasks(userId, status, priority, assigneeId, reporterId);
             taskPage = toTaskPageResult(all, page, size);
         }
 
-        List<TaskResponse> taskResponses = taskPage.getList().stream()
+        final List<TaskResponse> taskResponses = taskPage.getList().stream()
                 .map(this::convertToTaskResponse)
                 .collect(Collectors.toList());
 
-        PageResult<TaskResponse> response = PageResult.of(
+        final PageResult<TaskResponse> response = PageResult.of(
                 taskResponses,
                 taskPage.getTotal(),
                 taskPage.getPage(),
@@ -116,7 +116,7 @@ public class TaskQueryController {
     @PreAuthorize("hasAuthority('task:view')")
     @Operation(summary = "迭代列表（兼容路径）")
     public Result<List<Map<String, Object>>> getSprints() {
-        Map<String, Object> sprint = new LinkedHashMap<>();
+        final Map<String, Object> sprint = new LinkedHashMap<>();
         sprint.put("id", 4201);
         sprint.put("name", "Sprint 42");
         sprint.put("description", "联调稳定性修复");
@@ -127,7 +127,7 @@ public class TaskQueryController {
         sprint.put("taskCount", 12);
         sprint.put("completedTaskCount", 7);
         sprint.put("progress", 58);
-        sprint.put("createdAt", Instant.now().minusSeconds(86400L * 7).toString());
+        sprint.put("createdAt", Instant.now().minusSeconds(86_400L * 7).toString());
         sprint.put("updatedAt", Instant.now().toString());
         return Result.success(List.of(sprint));
     }
@@ -136,35 +136,35 @@ public class TaskQueryController {
     @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务统计（兼容路径）")
     public Result<Map<String, Object>> getTaskStats(
-            @RequestParam(required = false) Long projectId,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) Integer priority,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Long reporterId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @RequestParam(required = false) final Long projectId,
+            @RequestParam(required = false) final Integer status,
+            @RequestParam(required = false) final Integer priority,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(required = false) final Long reporterId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
+        final List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
 
-        int total = tasks.size();
-        int completed = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 3)).count();
-        int inProgress = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 1)).count();
-        int testing = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 2)).count();
-        int todo = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 0)).count();
-        int overdue = (int) tasks.stream()
+        final int total = tasks.size();
+        final int completed = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 3)).count();
+        final int inProgress = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 1)).count();
+        final int testing = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 2)).count();
+        final int todo = (int) tasks.stream().filter(task -> Objects.equals(task.getStatus(), 0)).count();
+        final int overdue = (int) tasks.stream()
                 .filter(task -> task.getDueDate() != null)
                 .filter(task -> task.getDueDate().isBefore(LocalDate.now()))
                 .filter(task -> !Objects.equals(task.getStatus(), 3))
                 .filter(task -> !Objects.equals(task.getStatus(), 4))
                 .filter(task -> !Objects.equals(task.getStatus(), 6))
                 .count();
-        int todayDue = (int) tasks.stream()
+        final int todayDue = (int) tasks.stream()
                 .filter(task -> task.getDueDate() != null)
                 .filter(task -> task.getDueDate().isEqual(LocalDate.now()))
                 .filter(task -> !Objects.equals(task.getStatus(), 3))
                 .filter(task -> !Objects.equals(task.getStatus(), 4))
                 .filter(task -> !Objects.equals(task.getStatus(), 6))
                 .count();
-        int completionRate = total == 0 ? 0 : (int) Math.round(completed * 100.0 / total);
+        final int completionRate = total == 0 ? 0 : (int) Math.round(completed * 100.0 / total);
 
         return Result.success(Map.of(
                 "total", total,
@@ -182,22 +182,22 @@ public class TaskQueryController {
     @PreAuthorize("(#projectId == null && isAuthenticated()) || @permissionService.isProjectMember(authentication.principal.id, #projectId) || hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务标签列表（兼容路径）")
     public Result<List<String>> getTaskTags(
-            @RequestParam(required = false) Long projectId,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) Integer priority,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(required = false) Long reporterId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+            @RequestParam(required = false) final Long projectId,
+            @RequestParam(required = false) final Integer status,
+            @RequestParam(required = false) final Integer priority,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(required = false) final Long reporterId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
-        Set<String> tags = new LinkedHashSet<>();
-        for (Task task : tasks) {
+        final List<Task> tasks = listCompatibleTasks(projectId, userId, status, priority, assigneeId, reporterId);
+        final Set<String> tags = new LinkedHashSet<>();
+        for (final Task task : tasks) {
             if (task.getTags() == null || task.getTags().isBlank()) {
                 continue;
             }
-            String[] parts = task.getTags().split("[,，]");
-            for (String part : parts) {
-                String tag = part.trim();
+            final String[] parts = task.getTags().split("[,，]");
+            for (final String part : parts) {
+                final String tag = part.trim();
                 if (!tag.isEmpty()) {
                     tags.add(tag);
                 }
@@ -215,18 +215,18 @@ public class TaskQueryController {
     @GetMapping("/tasks/{taskId}")
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务详情", description = "获取任务的详细信息")
-    public Result<TaskDetailResponse> getTask(@PathVariable Long taskId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<TaskDetailResponse> getTask(@PathVariable final Long taskId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务详情请求, taskId={}, userId={}", taskId, userId);
 
-        Task task = taskService.getTaskById(taskId);
+        final Task task = taskService.getTaskById(taskId);
         if (task == null) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.DATA_NOT_FOUND, "任务不存在");
         }
 
-        TaskDetailResponse response = convertToTaskDetailResponse(task);
+        final TaskDetailResponse response = convertToTaskDetailResponse(task);
 
         log.info("获取任务详情成功, taskId={}", taskId);
         return Result.success(response);
@@ -244,22 +244,22 @@ public class TaskQueryController {
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务评论", description = "获取任务的评论列表")
     public Result<PageResult<TaskCommentResponse>> getTaskComments(
-            @PathVariable Long taskId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer size) {
+            @PathVariable final Long taskId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer size) {
 
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务评论列表请求, taskId={}, userId={}, page={}, size={}", taskId, userId, page, size);
 
-        PageResult<TaskComment> commentPage = taskService.listTaskComments(taskId, page, size);
+        final PageResult<TaskComment> commentPage = taskService.listTaskComments(taskId, page, size);
 
-        List<TaskCommentResponse> commentResponses = commentPage.getList().stream()
+        final List<TaskCommentResponse> commentResponses = commentPage.getList().stream()
                 .map(this::convertToTaskCommentResponse)
                 .collect(Collectors.toList());
 
-        PageResult<TaskCommentResponse> response = PageResult.of(
+        final PageResult<TaskCommentResponse> response = PageResult.of(
                 commentResponses,
                 commentPage.getTotal(),
                 commentPage.getPage(),
@@ -273,12 +273,12 @@ public class TaskQueryController {
     @GetMapping("/tasks/{taskId}/attachments")
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "任务附件列表（兼容路径）")
-    public Result<List<Map<String, Object>>> getTaskAttachments(@PathVariable Long taskId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<List<Map<String, Object>>> getTaskAttachments(@PathVariable final Long taskId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
-        List<TaskAttachment> attachments = taskService.listTaskAttachments(taskId, userId);
-        List<Map<String, Object>> payload = attachments.stream().map(attachment -> {
-            Map<String, Object> item = new LinkedHashMap<>();
+        final List<TaskAttachment> attachments = taskService.listTaskAttachments(taskId, userId);
+        final List<Map<String, Object>> payload = attachments.stream().map(attachment -> {
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", attachment.getId());
             item.put("taskId", attachment.getTaskId());
             item.put("name", attachment.getFileName());
@@ -295,12 +295,12 @@ public class TaskQueryController {
     @PreAuthorize("hasAuthority('task:view')")
     @Operation(summary = "任务活动列表（兼容路径）")
     public Result<Map<String, Object>> getTaskActivities(
-            @PathVariable Long taskId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize) {
-        PageResult<TaskActivity> activities = taskService.listTaskActivities(taskId, page, pageSize);
-        List<Map<String, Object>> list = activities.getList().stream().map(activity -> {
-            Map<String, Object> item = new LinkedHashMap<>();
+            @PathVariable final Long taskId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize) {
+        final PageResult<TaskActivity> activities = taskService.listTaskActivities(taskId, page, pageSize);
+        final List<Map<String, Object>> list = activities.getList().stream().map(activity -> {
+            final Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", activity.getId());
             item.put("taskId", activity.getTaskId());
             item.put("activityType", activity.getActivityType());
@@ -309,7 +309,7 @@ public class TaskQueryController {
             return item;
         }).toList();
 
-        Map<String, Object> data = new LinkedHashMap<>();
+        final Map<String, Object> data = new LinkedHashMap<>();
         data.put("list", list);
         data.put("total", activities.getTotal());
         data.put("page", activities.getPage());
@@ -327,14 +327,14 @@ public class TaskQueryController {
     @GetMapping("/tasks/{taskId}/dependencies")
     @PreAuthorize("@permissionService.canAccessTask(authentication.principal.id, #taskId) or hasRole('SUPER_ADMIN')")
     @Operation(summary = "获取任务依赖列表", description = "获取任务的所有前置任务（依赖关系）")
-    public Result<List<TaskResponse>> getTaskDependencies(@PathVariable Long taskId) {
-        Long userId = SecurityUtils.getCurrentUserId()
+    public Result<List<TaskResponse>> getTaskDependencies(@PathVariable final Long taskId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("获取任务依赖列表请求, taskId={}, userId={}", taskId, userId);
 
-        List<Task> dependencies = taskService.listTaskDependencies(taskId);
-        List<TaskResponse> response = dependencies.stream()
+        final List<Task> dependencies = taskService.listTaskDependencies(taskId);
+        final List<TaskResponse> response = dependencies.stream()
                 .map(this::convertToTaskResponse)
                 .collect(Collectors.toList());
 
@@ -344,9 +344,9 @@ public class TaskQueryController {
 
     // 辅助方法
 
-    private TaskResponse convertToTaskResponse(Task task) {
-        User assignee = task.getAssigneeId() != null ? userService.getById(task.getAssigneeId()) : null;
-        User reporter = task.getReporterId() != null ? userService.getById(task.getReporterId()) : null;
+    private TaskResponse convertToTaskResponse(final Task task) {
+        final User assignee = task.getAssigneeId() != null ? userService.getById(task.getAssigneeId()) : null;
+        final User reporter = task.getReporterId() != null ? userService.getById(task.getReporterId()) : null;
 
         return TaskResponse.builder()
                 .id(task.getId())
@@ -377,10 +377,10 @@ public class TaskQueryController {
                 .build();
     }
 
-    private TaskDetailResponse convertToTaskDetailResponse(Task task) {
-        TaskResponse basicInfo = convertToTaskResponse(task);
+    private TaskDetailResponse convertToTaskDetailResponse(final Task task) {
+        final TaskResponse basicInfo = convertToTaskResponse(task);
 
-        TaskDetailResponse detailResponse = new TaskDetailResponse();
+        final TaskDetailResponse detailResponse = new TaskDetailResponse();
         // 复制基础信息
         detailResponse.setId(basicInfo.getId());
         detailResponse.setTitle(basicInfo.getTitle());
@@ -417,16 +417,16 @@ public class TaskQueryController {
                 .collect(Collectors.toList()));
 
         // 获取最近的评论（最多5条）
-        PageResult<TaskComment> recentCommentsPage = taskService.listTaskComments(task.getId(), 1, 5);
+        final PageResult<TaskComment> recentCommentsPage = taskService.listTaskComments(task.getId(), 1, 5);
         detailResponse.setRecentComments(recentCommentsPage.getList().stream()
                 .map(this::convertToTaskCommentResponse)
                 .collect(Collectors.toList()));
 
         // 获取最近活动（最多10条）
-        PageResult<TaskActivity> recentActivitiesPage = taskService.listTaskActivities(task.getId(), 1, 10);
+        final PageResult<TaskActivity> recentActivitiesPage = taskService.listTaskActivities(task.getId(), 1, 10);
         detailResponse.setRecentActivities(recentActivitiesPage.getList().stream()
                 .map(activity -> {
-                    User activityUser = activity.getUserId() != null ? userService.getById(activity.getUserId()) : null;
+                    final User activityUser = activity.getUserId() != null ? userService.getById(activity.getUserId()) : null;
                     return TaskActivityResponse.builder()
                             .id(activity.getId())
                             .activityType(activity.getActivityType())
@@ -444,7 +444,7 @@ public class TaskQueryController {
         detailResponse.setFullDescription(task.getDescription()); // 完整描述
 
         // 获取附件列表
-        List<TaskAttachment> attachments = taskService.listTaskAttachments(task.getId());
+        final List<TaskAttachment> attachments = taskService.listTaskAttachments(task.getId());
         detailResponse.setAttachments(attachments.stream()
                 .map(attachment -> TaskAttachmentResponse.builder()
                         .id(attachment.getId())
@@ -459,7 +459,7 @@ public class TaskQueryController {
                 .collect(Collectors.toList()));
 
         // 获取检查项列表
-        List<TaskCheckItem> checkItems = taskService.listTaskCheckItems(task.getId());
+        final List<TaskCheckItem> checkItems = taskService.listTaskCheckItems(task.getId());
         detailResponse.setCheckItems(checkItems.stream()
                 .map(checkItem -> TaskCheckItemResponse.builder()
                         .id(checkItem.getId())
@@ -475,18 +475,18 @@ public class TaskQueryController {
         return detailResponse;
     }
 
-    private TaskCommentResponse convertToTaskCommentResponse(TaskComment comment) {
-        User author = comment.getAuthorId() != null ? userService.getById(comment.getAuthorId()) : null;
+    private TaskCommentResponse convertToTaskCommentResponse(final TaskComment comment) {
+        final User author = comment.getAuthorId() != null ? userService.getById(comment.getAuthorId()) : null;
 
         // 计算回复数量
-        int replyCount = taskService.countCommentReplies(comment.getId());
+        final int replyCount = taskService.countCommentReplies(comment.getId());
 
         // 获取父评论信息（如果存在）
         TaskCommentResponse parentCommentResponse = null;
         if (comment.getParentCommentId() != null) {
-            TaskComment parentComment = taskService.getTaskCommentById(comment.getParentCommentId());
+            final TaskComment parentComment = taskService.getTaskCommentById(comment.getParentCommentId());
             if (parentComment != null) {
-                User parentAuthor = parentComment.getAuthorId() != null ?
+                final User parentAuthor = parentComment.getAuthorId() != null ?
                         userService.getById(parentComment.getAuthorId()) : null;
                 parentCommentResponse = TaskCommentResponse.builder()
                         .id(parentComment.getId())
@@ -515,41 +515,41 @@ public class TaskQueryController {
                 .build();
     }
 
-    private List<Task> listCompatibleTasks(Long projectId,
-                                           Long userId,
-                                           Integer status,
-                                           Integer priority,
-                                           Long assigneeId,
-                                           Long reporterId) {
+    private List<Task> listCompatibleTasks(final Long projectId,
+                                           final Long userId,
+                                           final Integer status,
+                                           final Integer priority,
+                                           final Long assigneeId,
+                                           final Long reporterId) {
         if (projectId != null) {
-            PageResult<Task> taskPage = taskService.listTasks(projectId, 1, 500, status, priority, assigneeId, reporterId);
+            final PageResult<Task> taskPage = taskService.listTasks(projectId, 1, 500, status, priority, assigneeId, reporterId);
             return taskPage.getList();
         }
         return listCompatibleUserTasks(userId, status, priority, assigneeId, reporterId);
     }
 
-    private List<Task> listCompatibleUserTasks(Long userId,
-                                               Integer status,
-                                               Integer priority,
-                                               Long assigneeId,
-                                               Long reporterId) {
+    private List<Task> listCompatibleUserTasks(final Long userId,
+                                               final Integer status,
+                                               final Integer priority,
+                                               final Long assigneeId,
+                                               final Long reporterId) {
         if (assigneeId != null && !Objects.equals(assigneeId, userId)) {
             return List.of();
         }
-        PageResult<Task> taskPage = taskService.listTasksByAssignee(userId, 1, 500, status);
+        final PageResult<Task> taskPage = taskService.listTasksByAssignee(userId, 1, 500, status);
         return taskPage.getList().stream()
                 .filter(task -> priority == null || Objects.equals(task.getPriority(), priority))
                 .filter(task -> reporterId == null || Objects.equals(task.getReporterId(), reporterId))
                 .collect(Collectors.toList());
     }
 
-    private PageResult<Task> toTaskPageResult(List<Task> tasks, Integer page, Integer size) {
-        int safePage = page == null || page < 1 ? 1 : page;
-        int safeSize = size == null || size < 1 ? 20 : size;
-        int total = tasks.size();
-        int fromIndex = Math.min((safePage - 1) * safeSize, total);
-        int toIndex = Math.min(fromIndex + safeSize, total);
-        List<Task> list = tasks.subList(fromIndex, toIndex);
+    private PageResult<Task> toTaskPageResult(final List<Task> tasks, final Integer page, final Integer size) {
+        final int safePage = page == null || page < 1 ? 1 : page;
+        final int safeSize = size == null || size < 1 ? 20 : size;
+        final int total = tasks.size();
+        final int fromIndex = Math.min((safePage - 1) * safeSize, total);
+        final int toIndex = Math.min(fromIndex + safeSize, total);
+        final List<Task> list = tasks.subList(fromIndex, toIndex);
         return PageResult.of(list, (long) total, safePage, safeSize);
     }
 }

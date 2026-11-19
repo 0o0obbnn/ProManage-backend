@@ -37,14 +37,14 @@ public class JobHandlerRegistry {
      * @param handlerBeans 所有 JobHandler 实现（Spring 自动注入 List）
      * @param noopFallback NoopJobHandler 占位（排除在去重检查外）
      */
-    public JobHandlerRegistry(List<JobHandler> handlerBeans, NoopJobHandler noopFallback) {
+    public JobHandlerRegistry(final List<JobHandler> handlerBeans, final NoopJobHandler noopFallback) {
         this.noopFallback = noopFallback;
-        Map<String, JobHandler> map = new HashMap<>();
-        for (JobHandler handler : handlerBeans) {
+        final Map<String, JobHandler> map = new HashMap<>();
+        for (final JobHandler handler : handlerBeans) {
             if (handler instanceof NoopJobHandler) {
                 continue; // 占位处理器不注册到路由表
             }
-            String type = handler.getType();
+            final String type = handler.getType();
             if (type == null || type.isBlank()) {
                 throw new IllegalStateException(
                         "JobHandler " + handler.getClass().getName() + " 的 getType() 返回 null/blank");
@@ -71,7 +71,7 @@ public class JobHandlerRegistry {
      * @param type 作业类型
      * @return 对应处理器，或 NoopJobHandler
      */
-    public JobHandler find(String type) {
+    public JobHandler find(final String type) {
         return Optional.ofNullable(handlers.get(type)).orElse(noopFallback);
     }
 
@@ -81,7 +81,7 @@ public class JobHandlerRegistry {
      * @param type 作业类型
      * @return 已注册返回 true，否则 false
      */
-    public boolean isRegistered(String type) {
+    public boolean isRegistered(final String type) {
         return handlers.containsKey(type);
     }
 

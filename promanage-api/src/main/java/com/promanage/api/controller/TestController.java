@@ -43,7 +43,7 @@ public class TestController {
     public Result<Map<String, Object>> health() {
         log.info("Health check requested");
         
-        Map<String, Object> healthInfo = new HashMap<>();
+        final Map<String, Object> healthInfo = new HashMap<>();
         healthInfo.put("status", "UP");
         healthInfo.put("timestamp", LocalDateTime.now());
         healthInfo.put("version", "1.0.0-SNAPSHOT");
@@ -68,7 +68,7 @@ public class TestController {
     public Result<Map<String, Object>> info() {
         log.info("System info requested");
         
-        Map<String, Object> systemInfo = new HashMap<>();
+        final Map<String, Object> systemInfo = new HashMap<>();
         systemInfo.put("applicationName", "ProManage");
         systemInfo.put("version", "1.0.0-SNAPSHOT");
         systemInfo.put("description", "智能项目管理系统");

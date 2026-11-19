@@ -51,8 +51,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private final ObjectProvider<IdempotencyStore> storeProvider;
     private final ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider;
 
-    public IdempotencyFilter(ObjectProvider<IdempotencyStore> storeProvider,
-                             @Qualifier("requestMappingHandlerMapping") ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider) {
+    public IdempotencyFilter(final ObjectProvider<IdempotencyStore> storeProvider,
+                             @Qualifier("requestMappingHandlerMapping") final ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider) {
+        super();
         this.storeProvider = storeProvider;
         this.handlerMappingProvider = handlerMappingProvider;
         if (storeProvider.getIfAvailable() == null) {
@@ -61,32 +62,32 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws java.io.IOException, jakarta.servlet.ServletException {
-        IdempotencyStore store = storeProvider.getIfAvailable();
+    protected void doFilterInternal(final HttpServletRequest request, final HttpServletResponse response, final FilterChain filterChain) throws java.io.IOException, jakarta.servlet.ServletException {
+        final IdempotencyStore store = storeProvider.getIfAvailable();
         if (store == null) {
             // Store 不可用（Redis 未配置 / 测试切片）：降级放行，幂等不生效
             filterChain.doFilter(request, response);
             return;
         }
-        Idempotent annotation = resolveAnnotation(request);
+        final Idempotent annotation = resolveAnnotation(request);
         // 未标注 @Idempotent，或非 Controller 方法：直接放行
         if (annotation == null) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String idempotencyKey = request.getHeader(IDEMPOTENCY_HEADER);
+        final String idempotencyKey = request.getHeader(IDEMPOTENCY_HEADER);
         // 未传 key，不保证幂等（向后兼容）
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String cacheKey = buildCacheKey(request, idempotencyKey);
-        Duration ttl = Duration.parse(annotation.ttl());
+        final String cacheKey = buildCacheKey(request, idempotencyKey);
+        final Duration ttl = Duration.parse(annotation.ttl());
 
         // 重复请求：命中已缓存的首次响应，直接回放，不进入 Controller
-        CachedResponse cached = store.getCachedResponse(cacheKey);
+        final CachedResponse cached = store.getCachedResponse(cacheKey);
         if (cached != null) {
             replay(response, cached);
             log.debug("幂等命中，回放首次响应: key={}, status={}", cacheKey, cached.status());
@@ -94,7 +95,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         // 首次请求占位（SETNX 原子占位，防并发双写）
-        boolean acquired = store.tryAcquire(cacheKey, ttl);
+        final boolean acquired = store.tryAcquire(cacheKey, ttl);
         if (!acquired) {
             // 占位已存在但响应未就绪：并发重试击中占位标记，返回 409
             log.warn("幂等占位已存在但响应未就绪，返回 409: key={}", cacheKey);
@@ -105,7 +106,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         // 包装响应以捕获首次响应体
-        ContentCachingResponseWrapper wrapper = wrap(response);
+        final ContentCachingResponseWrapper wrapper = wrap(response);
         try {
             filterChain.doFilter(request, wrapper);
         } catch (Exception ex) {
@@ -116,8 +117,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         // 缓存首次响应快照并回写到真实响应
-        byte[] body = wrapper.getContentAsByteArray();
-        int status = wrapper.getStatus();
+        final byte[] body = wrapper.getContentAsByteArray();
+        final int status = wrapper.getStatus();
         if (status >= 500) {
             // 5xx 视为可重试的瞬时失败：释放占位，不缓存响应，允许客户端用相同 key 重试
             store.release(cacheKey);
@@ -125,7 +126,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             wrapper.copyBodyToResponse();
             return;
         }
-        CachedResponse snapshot = new CachedResponse(status, wrapper.getContentType(), body);
+        final CachedResponse snapshot = new CachedResponse(status, wrapper.getContentType(), body);
         store.cacheResponse(cacheKey, snapshot, ttl);
         log.debug("已缓存首次响应: key={}, status={}, bytes={}", cacheKey, status, body.length);
         wrapper.copyBodyToResponse();
@@ -135,13 +136,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
      * 解析请求对应的 Controller 方法上的 @Idempotent 注解。
      * 过滤器在 Spring MVC handler 解析前执行，故需主动查询 RequestMappingHandlerMapping。
      */
-    private Idempotent resolveAnnotation(HttpServletRequest request) {
-        RequestMappingHandlerMapping handlerMapping = handlerMappingProvider.getIfAvailable();
+    private Idempotent resolveAnnotation(final HttpServletRequest request) {
+        final RequestMappingHandlerMapping handlerMapping = handlerMappingProvider.getIfAvailable();
         if (handlerMapping == null) {
             return null;
         }
         try {
-            HandlerExecutionChain chain = handlerMapping.getHandler(request);
+            final HandlerExecutionChain chain = handlerMapping.getHandler(request);
             if (chain != null && chain.getHandler() instanceof HandlerMethod handlerMethod) {
                 return AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getMethod(), Idempotent.class);
             }
@@ -151,26 +152,26 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private String buildCacheKey(HttpServletRequest request, String idempotencyKey) {
+    private String buildCacheKey(final HttpServletRequest request, final String idempotencyKey) {
         return KEY_PREFIX + currentUserIdentifier() + ":" + request.getMethod() + ":" + request.getRequestURI() + ":" + idempotencyKey;
     }
 
     private String currentUserIdentifier() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        final Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && auth.getName() != null) {
             return auth.getName();
         }
         return "anonymous";
     }
 
-    private ContentCachingResponseWrapper wrap(HttpServletResponse response) {
+    private ContentCachingResponseWrapper wrap(final HttpServletResponse response) {
         if (response instanceof ContentCachingResponseWrapper existing) {
             return existing;
         }
         return new ContentCachingResponseWrapper(response);
     }
 
-    private void replay(HttpServletResponse response, CachedResponse cached) throws java.io.IOException {
+    private void replay(final HttpServletResponse response, final CachedResponse cached) throws java.io.IOException {
         response.setStatus(cached.status());
         if (cached.contentType() != null) {
             response.setContentType(cached.contentType());

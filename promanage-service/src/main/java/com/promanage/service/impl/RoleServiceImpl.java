@@ -69,14 +69,14 @@ public class RoleServiceImpl implements IRoleService {
     // key=#id/'code:'/'all'/'role:'+#roleId 均不跨租户越权,无需加 organizationId。
     // ⚠ 未来若引入组织自定义角色,必须复审 listAll(查询加 organization_id 过滤 + key 加 org)。
     @Cacheable(value = "roles", key = "#id", unless = "#result == null")
-    public Role getById(Long id) {
+    public Role getById(final Long id) {
         log.info("查询角色详情, id={}", id);
 
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "角色ID不能为空");
         }
 
-        Role role = roleMapper.selectById(id);
+        final Role role = roleMapper.selectById(id);
         if (role == null || role.getDeleted()) {
             log.warn("角色不存在, id={}", id);
             throw new BusinessException(ResultCode.ROLE_NOT_FOUND);
@@ -89,14 +89,14 @@ public class RoleServiceImpl implements IRoleService {
 
     @Override
     @Cacheable(value = "roles", key = "'code:' + #roleCode", unless = "#result == null")
-    public Role getByRoleCode(String roleCode) {
+    public Role getByRoleCode(final String roleCode) {
         log.info("根据角色编码查询角色, roleCode={}", roleCode);
 
         if (StringUtils.isBlank(roleCode)) {
             return null;
         }
 
-        Role role = roleMapper.findByRoleCode(roleCode);
+        final Role role = roleMapper.findByRoleCode(roleCode);
         if (role != null && !role.getDeleted()) {
             return role;
         }
@@ -105,14 +105,14 @@ public class RoleServiceImpl implements IRoleService {
     }
 
     @Override
-    public PageResult<Role> listRoles(Integer page, Integer pageSize, String keyword) {
+    public PageResult<Role> listRoles(final Integer page, final Integer pageSize, final String keyword) {
         log.info("分页查询角色列表, page={}, pageSize={}, keyword={}", page, pageSize, keyword);
 
         // 构建分页对象
-        Page<Role> pageParam = new Page<>(page, pageSize);
+        final Page<Role> pageParam = new Page<>(page, pageSize);
 
         // 构建查询条件
-        LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Role::getDeleted, false);
 
         // 关键词搜索 (角色名称或角色编码)
@@ -131,7 +131,7 @@ public class RoleServiceImpl implements IRoleService {
                 .orderByDesc(Role::getCreateTime);
 
         // 执行查询
-        IPage<Role> pageResult = roleMapper.selectPage(pageParam, queryWrapper);
+        final IPage<Role> pageResult = roleMapper.selectPage(pageParam, queryWrapper);
 
         log.info("查询角色列表成功, total={}, pages={}", pageResult.getTotal(), pageResult.getPages());
 
@@ -151,13 +151,13 @@ public class RoleServiceImpl implements IRoleService {
     public List<Role> listAll() {
         log.info("查询所有角色");
 
-        LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Role> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(Role::getDeleted, false)
                 .eq(Role::getStatus, ROLE_STATUS_NORMAL)
                 .orderByAsc(Role::getSort)
                 .orderByDesc(Role::getCreateTime);
 
-        List<Role> roles = roleMapper.selectList(queryWrapper);
+        final List<Role> roles = roleMapper.selectList(queryWrapper);
         log.info("查询所有角色成功, count={}", roles.size());
         return roles;
     }
@@ -165,7 +165,7 @@ public class RoleServiceImpl implements IRoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "roles", allEntries = true)
-    public Long create(Role role) {
+    public Long create(final Role role) {
         log.info("创建角色, roleName={}, roleCode={}", role.getRoleName(), role.getRoleCode());
 
         // 参数验证
@@ -184,7 +184,7 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 获取当前用户ID
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         // 设置创建者和更新者
@@ -202,13 +202,13 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 插入角色
-        int inserted = roleMapper.insert(role);
+        final int inserted = roleMapper.insert(role);
         if (inserted == 0) {
             log.error("创建角色失败, roleName={}, roleCode={}", role.getRoleName(), role.getRoleCode());
             throw new BusinessException(ResultCode.OPERATION_FAILED, "创建角色失败");
         }
 
-        Long roleId = role.getId();
+        final Long roleId = role.getId();
         log.info("角色创建成功, roleId={}, roleName={}, roleCode={}",
                 roleId, role.getRoleName(), role.getRoleCode());
 
@@ -218,7 +218,7 @@ public class RoleServiceImpl implements IRoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"roles", "users"}, allEntries = true)
-    public void update(Long id, Role role) {
+    public void update(final Long id, final Role role) {
         log.info("更新角色, id={}", id);
 
         // 参数验证
@@ -231,19 +231,18 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 检查角色是否存在
-        Role existingRole = getById(id);
+        final Role existingRole = getById(id);
 
         // 如果修改了角色编码,检查新编码是否已存在
         if (StringUtils.isNotBlank(role.getRoleCode())
-                && !role.getRoleCode().equals(existingRole.getRoleCode())) {
-            if (existsByRoleCode(role.getRoleCode())) {
-                log.warn("角色编码已存在, roleCode={}", role.getRoleCode());
-                throw new BusinessException(ResultCode.DATA_ALREADY_EXISTS, "角色编码已存在");
-            }
+                && !role.getRoleCode().equals(existingRole.getRoleCode())
+                && existsByRoleCode(role.getRoleCode())) {
+            log.warn("角色编码已存在, roleCode={}", role.getRoleCode());
+            throw new BusinessException(ResultCode.DATA_ALREADY_EXISTS, "角色编码已存在");
         }
 
         // 获取当前用户ID
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         // 设置更新信息
@@ -252,7 +251,7 @@ public class RoleServiceImpl implements IRoleService {
         role.setUpdateTime(LocalDateTime.now());
 
         // 更新角色
-        int updated = roleMapper.updateById(role);
+        final int updated = roleMapper.updateById(role);
         if (updated == 0) {
             log.error("更新角色失败, id={}", id);
             throw new BusinessException(ResultCode.OPERATION_FAILED, "更新角色失败");
@@ -264,7 +263,7 @@ public class RoleServiceImpl implements IRoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"roles", "users"}, allEntries = true)
-    public void delete(Long id) {
+    public void delete(final Long id) {
         log.info("删除角色, id={}", id);
 
         // 参数验证
@@ -273,10 +272,10 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 检查角色是否存在
-        Role role = getById(id);
+        final Role role = getById(id);
 
         // 获取当前用户ID
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         // 逻辑删除角色
@@ -284,7 +283,7 @@ public class RoleServiceImpl implements IRoleService {
         role.setUpdaterId(currentUserId);
         role.setUpdateTime(LocalDateTime.now());
 
-        int deleted = roleMapper.updateById(role);
+        final int deleted = roleMapper.updateById(role);
         if (deleted == 0) {
             log.error("删除角色失败, id={}", id);
             throw new BusinessException(ResultCode.OPERATION_FAILED, "删除角色失败");
@@ -305,7 +304,7 @@ public class RoleServiceImpl implements IRoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"roles", "users"}, allEntries = true)
-    public int batchDelete(List<Long> ids) {
+    public int batchDelete(final List<Long> ids) {
         log.info("批量删除角色, ids={}", ids);
 
         // 参数验证
@@ -314,21 +313,21 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 获取当前用户ID
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "未登录"));
 
         int deleteCount = 0;
-        for (Long id : ids) {
+        for (final Long id : ids) {
             try {
                 // 检查角色是否存在
-                Role role = roleMapper.selectById(id);
+                final Role role = roleMapper.selectById(id);
                 if (role != null && !role.getDeleted()) {
                     // 逻辑删除
                     role.setDeleted(true);
                     role.setUpdaterId(currentUserId);
                     role.setUpdateTime(LocalDateTime.now());
 
-                    int deleted = roleMapper.updateById(role);
+                    final int deleted = roleMapper.updateById(role);
                     if (deleted > 0) {
                         deleteCount++;
 
@@ -353,7 +352,7 @@ public class RoleServiceImpl implements IRoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"roles", "users", "rolePermissions"}, allEntries = true)
-    public void assignPermissions(Long roleId, List<Long> permissionIds) {
+    public void assignPermissions(final Long roleId, final List<Long> permissionIds) {
         log.info("为角色分配权限, roleId={}, permissionIds={}", roleId, permissionIds);
 
         // 参数验证
@@ -366,11 +365,11 @@ public class RoleServiceImpl implements IRoleService {
 
         // 1. 删除角色现有的所有权限关联
         try {
-            int deletedCount = rolePermissionMapper.deleteByRoleId(roleId);
+            final int deletedCount = rolePermissionMapper.deleteByRoleId(roleId);
             log.info("删除角色现有权限关联, roleId={}, deletedCount={}", roleId, deletedCount);
         } catch (Exception e) {
             log.error("删除角色现有权限关联失败, roleId={}", roleId, e);
-            throw new BusinessException(ResultCode.OPERATION_FAILED, "删除角色现有权限关联失败");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "删除角色现有权限关联失败", e);
         }
 
         // 2. 如果权限ID列表为空或null,则只删除不添加
@@ -380,16 +379,16 @@ public class RoleServiceImpl implements IRoleService {
         }
 
         // 3. 批量插入新的权限关联
-        List<RolePermission> rolePermissions = new ArrayList<>();
-        for (Long permissionId : permissionIds) {
+        final List<RolePermission> rolePermissions = new ArrayList<>();
+        for (final Long permissionId : permissionIds) {
             // 验证权限是否存在
-            Permission permission = permissionMapper.selectById(permissionId);
+            final Permission permission = permissionMapper.selectById(permissionId);
             if (permission == null || permission.getDeleted()) {
                 log.warn("权限不存在或已删除,跳过, permissionId={}", permissionId);
                 continue;
             }
 
-            RolePermission rolePermission = new RolePermission();
+            final RolePermission rolePermission = new RolePermission();
             rolePermission.setRoleId(roleId);
             rolePermission.setPermissionId(permissionId);
             // createdBy和updatedBy由MyBatisMetaObjectHandler自动填充
@@ -400,11 +399,11 @@ public class RoleServiceImpl implements IRoleService {
         // 批量插入
         if (!rolePermissions.isEmpty()) {
             try {
-                int insertedCount = rolePermissionMapper.batchInsert(rolePermissions);
+                final int insertedCount = rolePermissionMapper.batchInsert(rolePermissions);
                 log.info("批量插入角色权限关联成功, roleId={}, insertedCount={}", roleId, insertedCount);
             } catch (Exception e) {
                 log.error("批量插入角色权限关联失败, roleId={}", roleId, e);
-                throw new BusinessException(ResultCode.OPERATION_FAILED, "分配权限失败");
+                throw new BusinessException(ResultCode.OPERATION_FAILED, "分配权限失败", e);
             }
         }
 
@@ -413,7 +412,7 @@ public class RoleServiceImpl implements IRoleService {
 
     @Override
     @Cacheable(value = "rolePermissions", key = "'role:' + #roleId")
-    public List<Permission> getRolePermissions(Long roleId) {
+    public List<Permission> getRolePermissions(final Long roleId) {
         log.info("查询角色的所有权限, roleId={}", roleId);
 
         // 参数验证
@@ -424,10 +423,10 @@ public class RoleServiceImpl implements IRoleService {
         // 检查角色是否存在
         getById(roleId);
 
-        List<Permission> permissions = permissionMapper.findByRoleId(roleId);
+        final List<Permission> permissions = permissionMapper.findByRoleId(roleId);
 
         // 过滤掉已删除或禁用的权限
-        List<Permission> activePermissions = permissions.stream()
+        final List<Permission> activePermissions = permissions.stream()
                 .filter(p -> !p.getDeleted() && p.getStatus() == 0)
                 .collect(Collectors.toList());
 
@@ -437,14 +436,14 @@ public class RoleServiceImpl implements IRoleService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean existsByRoleCode(String roleCode) {
+    public boolean existsByRoleCode(final String roleCode) {
         log.debug("检查角色编码是否存在, roleCode={}", roleCode);
 
         if (StringUtils.isBlank(roleCode)) {
             return false;
         }
 
-        boolean exists = roleMapper.existsByRoleCode(roleCode);
+        final boolean exists = roleMapper.existsByRoleCode(roleCode);
         log.debug("检查结果: roleCode={}, exists={}", roleCode, exists);
         return exists;
     }

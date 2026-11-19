@@ -135,7 +135,7 @@ public class Permission extends BaseEntity {
         return this.type;
     }
 
-    public void setPermissionType(String permissionType) {
+    public void setPermissionType(final String permissionType) {
         this.type = permissionType;
     }
 
@@ -143,7 +143,7 @@ public class Permission extends BaseEntity {
         return this.path != null ? this.path : this.url;
     }
 
-    public void setPath(String path) {
+    public void setPath(final String path) {
         this.path = path;
     }
 
@@ -151,7 +151,7 @@ public class Permission extends BaseEntity {
         return this.component;
     }
 
-    public void setComponent(String component) {
+    public void setComponent(final String component) {
         this.component = component;
     }
 }

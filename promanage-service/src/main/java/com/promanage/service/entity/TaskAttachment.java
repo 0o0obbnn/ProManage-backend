@@ -21,6 +21,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tb_task_attachment")
 @Schema(description = "任务附件信息")
 public class TaskAttachment extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 任务ID

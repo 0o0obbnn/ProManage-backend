@@ -42,13 +42,13 @@ public class DocumentAttachmentController {
     @GetMapping("/documents/{documentId}/attachments")
     @Operation(summary = "获取文档附件列表", description = "获取指定文档的所有附件")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<List<DocumentAttachmentResponse>> listAttachments(@PathVariable Long documentId) {
+    public Result<List<DocumentAttachmentResponse>> listAttachments(@PathVariable final Long documentId) {
         log.info("获取文档附件列表请求, documentId={}", documentId);
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        List<DocumentAttachment> attachments = documentAttachmentService.listAttachments(documentId);
-        List<DocumentAttachmentResponse> responses = attachments.stream()
+        final List<DocumentAttachment> attachments = documentAttachmentService.listAttachments(documentId);
+        final List<DocumentAttachmentResponse> responses = attachments.stream()
                 .map(this::toAttachmentResponse)
                 .collect(Collectors.toList());
 
@@ -60,15 +60,15 @@ public class DocumentAttachmentController {
     @Operation(summary = "上传文档附件", description = "为指定文档上传附件文件")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Result<DocumentAttachmentResponse>> uploadAttachment(
-            @PathVariable Long documentId,
-            @RequestParam("file") MultipartFile file) {
+            @PathVariable final Long documentId,
+            @RequestParam("file") final MultipartFile file) {
         log.info("上传文档附件请求, documentId={}, fileName={}", documentId, file.getOriginalFilename());
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        DocumentAttachment attachment = documentAttachmentService.uploadAttachment(documentId, file, currentUserId);
-        DocumentAttachmentResponse response = toAttachmentResponse(attachment);
+        final DocumentAttachment attachment = documentAttachmentService.uploadAttachment(documentId, file, currentUserId);
+        final DocumentAttachmentResponse response = toAttachmentResponse(attachment);
 
         log.info("上传文档附件成功, documentId={}, attachmentId={}", documentId, attachment.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.success(response));
@@ -77,13 +77,13 @@ public class DocumentAttachmentController {
     @GetMapping("/documents/{documentId}/anchors")
     @Operation(summary = "获取文档锚点列表", description = "获取指定文档的所有标题锚点，用于深链接定位")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<List<DocumentAnchor>> listAnchors(@PathVariable Long documentId) {
+    public Result<List<DocumentAnchor>> listAnchors(@PathVariable final Long documentId) {
         log.info("获取文档锚点列表请求, documentId={}", documentId);
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        List<DocumentAnchor> anchors = documentAnchorService.listAnchors(documentId);
+        final List<DocumentAnchor> anchors = documentAnchorService.listAnchors(documentId);
 
         log.info("获取文档锚点列表成功, documentId={}, count={}", documentId, anchors.size());
         return Result.success(anchors);
@@ -92,14 +92,14 @@ public class DocumentAttachmentController {
     @GetMapping("/documents/{documentId}/anchors/{anchorKey}")
     @Operation(summary = "获取文档单个锚点", description = "根据锚点键获取指定文档的锚点信息")
     @PreAuthorize("@permissionService.canAccessDocument(authentication.principal.id, #documentId) or hasRole('SUPER_ADMIN')")
-    public Result<DocumentAnchor> getAnchor(@PathVariable Long documentId,
-                                             @PathVariable String anchorKey) {
+    public Result<DocumentAnchor> getAnchor(@PathVariable final Long documentId,
+                                             @PathVariable final String anchorKey) {
         log.info("获取文档锚点请求, documentId={}, anchorKey={}", documentId, anchorKey);
 
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
         documentService.getById(documentId, currentUserId, false);
 
-        DocumentAnchor anchor = documentAnchorService.getAnchor(documentId, anchorKey);
+        final DocumentAnchor anchor = documentAnchorService.getAnchor(documentId, anchorKey);
         if (anchor == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "锚点不存在: " + anchorKey);
         }
@@ -108,7 +108,7 @@ public class DocumentAttachmentController {
         return Result.success(anchor);
     }
 
-    private DocumentAttachmentResponse toAttachmentResponse(DocumentAttachment attachment) {
+    private DocumentAttachmentResponse toAttachmentResponse(final DocumentAttachment attachment) {
         return DocumentAttachmentResponse.builder()
                 .id(attachment.getId())
                 .filename(attachment.getFileName())

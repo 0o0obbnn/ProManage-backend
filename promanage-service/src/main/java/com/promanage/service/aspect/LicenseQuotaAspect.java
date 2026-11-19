@@ -1,5 +1,6 @@
 package com.promanage.service.aspect;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
@@ -44,12 +45,12 @@ public class LicenseQuotaAspect {
     private final TaskMapper taskMapper;
 
     @Before("execution(* com.promanage.service.impl.ProjectServiceImpl.createProject(..))")
-    public void checkProjectQuota(JoinPoint joinPoint) {
-        Object[] args = joinPoint.getArgs();
-        CreateProjectRequestDTO request = args.length > 0 ? (CreateProjectRequestDTO) args[0] : null;
-        Long creatorId = args.length > 1 ? (Long) args[1] : null;
+    public void checkProjectQuota(final JoinPoint joinPoint) {
+        final Object[] args = joinPoint.getArgs();
+        final CreateProjectRequestDTO request = args.length > 0 ? (CreateProjectRequestDTO) args[0] : null;
+        final Long creatorId = args.length > 1 ? (Long) args[1] : null;
 
-        Long orgId = resolveProjectOrgId(request, creatorId);
+        final Long orgId = resolveProjectOrgId(request, creatorId);
         if (orgId == null) {
             return;
         }
@@ -57,10 +58,10 @@ public class LicenseQuotaAspect {
     }
 
     @Before("execution(* com.promanage.service.impl.DocumentServiceImpl.createDocument(..))")
-    public void checkDocumentQuota(JoinPoint joinPoint) {
-        Object[] args = joinPoint.getArgs();
-        Long projectId = args.length > 0 ? (Long) args[0] : null;
-        Long orgId = resolveDocumentOrgId(projectId);
+    public void checkDocumentQuota(final JoinPoint joinPoint) {
+        final Object[] args = joinPoint.getArgs();
+        final Long projectId = args.length > 0 ? (Long) args[0] : null;
+        final Long orgId = resolveDocumentOrgId(projectId);
         if (orgId == null) {
             return;
         }
@@ -68,23 +69,23 @@ public class LicenseQuotaAspect {
     }
 
     @Before("execution(* com.promanage.service.impl.TaskServiceImpl.createTask(..))")
-    public void checkTaskQuota(JoinPoint joinPoint) {
-        Object[] args = joinPoint.getArgs();
-        Task task = args.length > 0 ? (Task) args[0] : null;
-        Long orgId = resolveTaskOrgId(task);
+    public void checkTaskQuota(final JoinPoint joinPoint) {
+        final Object[] args = joinPoint.getArgs();
+        final Task task = args.length > 0 ? (Task) args[0] : null;
+        final Long orgId = resolveTaskOrgId(task);
         if (orgId == null) {
             return;
         }
         checkQuota(orgId, "TASK");
     }
 
-    private Long resolveProjectOrgId(CreateProjectRequestDTO request, Long creatorId) {
-        Long operatorId = creatorId != null ? creatorId : SecurityUtils.getCurrentUserId().orElse(null);
+    private Long resolveProjectOrgId(final CreateProjectRequestDTO request, final Long creatorId) {
+        final Long operatorId = creatorId != null ? creatorId : SecurityUtils.getCurrentUserId().orElse(null);
         if (operatorId != null) {
             if (permissionService.isSuperAdmin(operatorId)) {
                 return request != null ? request.getOrganizationId() : null;
             }
-            User user = userService.getById(operatorId);
+            final User user = userService.getById(operatorId);
             if (user != null && user.getOrganizationId() != null) {
                 return user.getOrganizationId();
             }
@@ -92,9 +93,9 @@ public class LicenseQuotaAspect {
         return request != null ? request.getOrganizationId() : null;
     }
 
-    private Long resolveDocumentOrgId(Long projectId) {
+    private Long resolveDocumentOrgId(final Long projectId) {
         if (projectId != null) {
-            Project project = projectMapper.selectById(projectId);
+            final Project project = projectMapper.selectById(projectId);
             if (project != null) {
                 return project.getOrganizationId();
             }
@@ -102,9 +103,9 @@ public class LicenseQuotaAspect {
         return null;
     }
 
-    private Long resolveTaskOrgId(Task task) {
+    private Long resolveTaskOrgId(final Task task) {
         if (task != null && task.getProjectId() != null) {
-            Project project = projectMapper.selectById(task.getProjectId());
+            final Project project = projectMapper.selectById(task.getProjectId());
             if (project != null) {
                 return project.getOrganizationId();
             }
@@ -112,8 +113,8 @@ public class LicenseQuotaAspect {
         return null;
     }
 
-    private void checkQuota(Long organizationId, String resourceType) {
-        License license = licenseService.ensureTrialLicense(organizationId, null);
+    private void checkQuota(final Long organizationId, final String resourceType) {
+        final License license = licenseService.ensureTrialLicense(organizationId, null);
         if (license == null) {
             return;
         }
@@ -122,7 +123,7 @@ public class LicenseQuotaAspect {
             throw new BusinessException(ResultCode.FORBIDDEN, "组织许可证状态不可用: " + license.getStatus());
         }
 
-        String planType = license.getPlanType() != null ? license.getPlanType().toUpperCase() : "FREE";
+        final String planType = license.getPlanType() != null ? license.getPlanType().toUpperCase(Locale.ROOT) : "FREE";
         
         int maxQuota = Integer.MAX_VALUE;
         long currentCount = 0;
@@ -148,11 +149,11 @@ public class LicenseQuotaAspect {
                 maxQuota = 100;
             }
             if (maxQuota != Integer.MAX_VALUE) {
-                List<Project> projects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
+                final List<Project> projects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                         .eq(Project::getOrganizationId, organizationId)
                         .eq(Project::getDeleted, false));
                 if (!projects.isEmpty()) {
-                    List<Long> projectIds = projects.stream().map(Project::getId).collect(Collectors.toList());
+                    final List<Long> projectIds = projects.stream().map(Project::getId).collect(Collectors.toList());
                     currentCount = documentMapper.selectCount(new LambdaQueryWrapper<Document>()
                             .in(Document::getProjectId, projectIds)
                             .eq(Document::getDeleted, false));
@@ -166,11 +167,11 @@ public class LicenseQuotaAspect {
                 maxQuota = 200;
             }
             if (maxQuota != Integer.MAX_VALUE) {
-                List<Project> projects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
+                final List<Project> projects = projectMapper.selectList(new LambdaQueryWrapper<Project>()
                         .eq(Project::getOrganizationId, organizationId)
                         .eq(Project::getDeleted, false));
                 if (!projects.isEmpty()) {
-                    List<Long> projectIds = projects.stream().map(Project::getId).collect(Collectors.toList());
+                    final List<Long> projectIds = projects.stream().map(Project::getId).collect(Collectors.toList());
                     currentCount = taskMapper.selectCount(new LambdaQueryWrapper<Task>()
                             .in(Task::getProjectId, projectIds)
                             .eq(Task::getDeleted, false));

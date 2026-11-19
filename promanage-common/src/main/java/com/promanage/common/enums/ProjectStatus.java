@@ -38,11 +38,11 @@ public enum ProjectStatus {
     private final String description;
 
     @JsonCreator
-    public static ProjectStatus fromApiValue(String apiValue) {
+    public static ProjectStatus fromApiValue(final String apiValue) {
         if (apiValue == null) {
             return null;
         }
-        for (ProjectStatus status : values()) {
+        for (final ProjectStatus status : values()) {
             if (status.getApiValue().equalsIgnoreCase(apiValue)) {
                 return status;
             }
@@ -50,11 +50,11 @@ public enum ProjectStatus {
         return null;
     }
 
-    public static ProjectStatus getByCode(Integer code) {
+    public static ProjectStatus getByCode(final Integer code) {
         if (code == null) {
             return null;
         }
-        for (ProjectStatus status : values()) {
+        for (final ProjectStatus status : values()) {
             if (status.getCode().equals(code)) {
                 return status;
             }

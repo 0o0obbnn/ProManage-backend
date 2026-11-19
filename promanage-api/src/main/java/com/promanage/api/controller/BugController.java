@@ -1,5 +1,6 @@
 package com.promanage.api.controller;
 
+import java.util.Locale;
 import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.enums.BugStatus;
@@ -149,60 +150,60 @@ public class BugController {
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷列表")
     public Result<PageResult<BugCompat>> getBugs(
-            @RequestParam Long projectId,
+            @RequestParam final Long projectId,
             @RequestParam(required = false) Long moduleId,
-            @RequestParam(required = false) String severity,
-            @RequestParam(required = false) String priority,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long assigneeId,
-            @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(defaultValue = "20") Integer pageSize,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) final String severity,
+            @RequestParam(required = false) final String priority,
+            @RequestParam(required = false) final String status,
+            @RequestParam(required = false) final Long assigneeId,
+            @RequestParam(defaultValue = "1") final Integer page,
+            @RequestParam(defaultValue = "20") final Integer pageSize,
+            @RequestParam(required = false) final String keyword) {
 
         log.info("获取缺陷列表: projectId={}, status={}, page={}, pageSize={}", projectId, status, page, pageSize);
 
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
         assertProjectMember(projectId, userId);
 
-        PageResult<Bug> bugPage = bugService.listBugsFiltered(
+        final PageResult<Bug> bugPage = bugService.listBugsFiltered(
                 projectId, keyword, assigneeId,
                 status != null ? toStatusCode(status) : null,
                 severity != null ? toSeverityCode(severity) : null,
                 priority != null ? toPriorityCode(priority) : null,
                 page, pageSize);
 
-        List<BugCompat> filtered = bugPage.getList().stream().map(this::toCompat).collect(Collectors.toList());
-        PageResult<BugCompat> result = PageResult.of(filtered, bugPage.getTotal(), page, pageSize);
+        final List<BugCompat> filtered = bugPage.getList().stream().map(this::toCompat).collect(Collectors.toList());
+        final PageResult<BugCompat> result = PageResult.of(filtered, bugPage.getTotal(), page, pageSize);
         return Result.success(result);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷详情")
-    public Result<BugCompat> getBug(@PathVariable Long id) {
+    public Result<BugCompat> getBug(@PathVariable final Long id) {
         log.info("获取缺陷详情: id={}", id);
-        Bug bug = bugService.getBugById(id);
+        final Bug bug = bugService.getBugById(id);
         assertProjectMember(bug.getProjectId(), currentUserId());
-        List<BugActivity> activities = listActivities(id);
+        final List<BugActivity> activities = listActivities(id);
         return Result.success(toCompat(bug, activities));
     }
 
     @PostMapping
     @PreAuthorize("hasAuthority('testcase:create')")
     @Operation(summary = "创建缺陷")
-    public Result<BugCompat> createBug(@RequestBody BugCompat request) {
+    public Result<BugCompat> createBug(@RequestBody final BugCompat request) {
         log.info("创建缺陷: title={}", request.getTitle());
-        Long currentUserId = currentUserId();
-        Long projectId = request.getProjectId();
+        final Long currentUserId = currentUserId();
+        final Long projectId = request.getProjectId();
         if (projectId == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目ID不能为空");
         }
         assertProjectMember(projectId, currentUserId);
 
-        Bug bug = new Bug();
+        final Bug bug = new Bug();
         bug.setTitle(request.getTitle());
         bug.setDescription(request.getDescription());
         bug.setSeverity(toSeverityCode(request.getSeverity() != null ? request.getSeverity() : "MAJOR"));
@@ -221,7 +222,7 @@ public class BugController {
         bugService.createBug(bug, currentUserId);
 
         // 兼容前端契约：返回时补一条虚拟的创建活动用于状态历史展示
-        BugActivity created = new BugActivity();
+        final BugActivity created = new BugActivity();
         created.setBugId(bug.getId());
         created.setAction("STATUS_CHANGE");
         created.setToValue(BugStatus.OPEN.getApiValue());
@@ -233,40 +234,54 @@ public class BugController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更新缺陷")
-    public Result<BugCompat> updateBug(@PathVariable Long id, @RequestBody BugCompat request) {
+    public Result<BugCompat> updateBug(@PathVariable final Long id, @RequestBody final BugCompat request) {
         log.info("更新缺陷: id={}", id);
-        Bug existing = bugService.getBugById(id);
+        final Bug existing = bugService.getBugById(id);
         assertProjectMember(existing.getProjectId(), currentUserId());
 
-        Bug update = new Bug();
-        if (request.getTitle() != null) update.setTitle(request.getTitle());
-        if (request.getDescription() != null) update.setDescription(request.getDescription());
-        if (request.getSeverity() != null) update.setSeverity(toSeverityCode(request.getSeverity()));
-        if (request.getPriority() != null) update.setPriority(toPriorityCode(request.getPriority()));
-        if (request.getStepsToReproduce() != null) update.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
-        if (request.getExpectedBehavior() != null) update.setExpectedResult(request.getExpectedBehavior());
-        if (request.getActualBehavior() != null) update.setActualResult(request.getActualBehavior());
+        final Bug update = new Bug();
+        if (request.getTitle() != null) {
+            update.setTitle(request.getTitle());
+        }
+        if (request.getDescription() != null) {
+            update.setDescription(request.getDescription());
+        }
+        if (request.getSeverity() != null) {
+            update.setSeverity(toSeverityCode(request.getSeverity()));
+        }
+        if (request.getPriority() != null) {
+            update.setPriority(toPriorityCode(request.getPriority()));
+        }
+        if (request.getStepsToReproduce() != null) {
+            update.setStepsToReproduce(toStepsText(request.getStepsToReproduce()));
+        }
+        if (request.getExpectedBehavior() != null) {
+            update.setExpectedResult(request.getExpectedBehavior());
+        }
+        if (request.getActualBehavior() != null) {
+            update.setActualResult(request.getActualBehavior());
+        }
         if (request.getAssignee() != null && request.getAssignee().getId() != null) {
             update.setAssigneeId(request.getAssignee().getId());
         }
 
-        Bug updated = bugService.updateBug(id, update, currentUserId());
+        final Bug updated = bugService.updateBug(id, update, currentUserId());
         return Result.success(toCompat(updated));
     }
 
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "更改缺陷状态")
-    public Result<BugCompat> updateBugStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest request) {
+    public Result<BugCompat> updateBugStatus(@PathVariable final Long id, @RequestBody final StatusUpdateRequest request) {
         log.info("更改缺陷状态: id={}, targetStatus={}", id, request.getStatus());
-        Long currentUserId = currentUserId();
+        final Long currentUserId = currentUserId();
 
-        Bug existing = bugService.getBugById(id);
+        final Bug existing = bugService.getBugById(id);
         assertProjectMember(existing.getProjectId(), currentUserId);
 
         // 状态转换 + 状态机校验 + 活动记录统一由 Service 处理（非法转移抛 BusinessException）
-        Integer targetCode = toStatusCode(request.getStatus());
-        Bug bug = bugService.updateBugStatus(id, targetCode, currentUserId);
+        final Integer targetCode = toStatusCode(request.getStatus());
+        final Bug bug = bugService.updateBugStatus(id, targetCode, currentUserId);
 
         return Result.success(toCompat(bug, listActivities(bug.getId())));
     }
@@ -274,9 +289,9 @@ public class BugController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "删除缺陷")
-    public Result<Void> deleteBug(@PathVariable Long id) {
+    public Result<Void> deleteBug(@PathVariable final Long id) {
         log.info("删除缺陷: id={}", id);
-        Bug bug = bugService.getBugById(id);
+        final Bug bug = bugService.getBugById(id);
         assertProjectMember(bug.getProjectId(), currentUserId());
         bugService.deleteBug(id, currentUserId());
         return Result.success();
@@ -285,12 +300,12 @@ public class BugController {
     @PostMapping("/batch-delete")
     @PreAuthorize("hasAuthority('testcase:delete')")
     @Operation(summary = "批量删除缺陷")
-    public Result<Void> batchDeleteBugs(@RequestBody BatchDeleteRequest request) {
+    public Result<Void> batchDeleteBugs(@RequestBody final BatchDeleteRequest request) {
         log.info("批量删除缺陷");
-        Long userId = currentUserId();
+        final Long userId = currentUserId();
         if (request.getIds() != null) {
-            for (Long id : request.getIds()) {
-                Bug bug = bugService.getBugById(id);
+            for (final Long id : request.getIds()) {
+                final Bug bug = bugService.getBugById(id);
                 assertProjectMember(bug.getProjectId(), userId);
             }
             bugService.batchDeleteBugs(request.getIds(), userId);
@@ -303,25 +318,25 @@ public class BugController {
     @GetMapping("/{bugId}/comments")
     @PreAuthorize("hasAuthority('testcase:view')")
     @Operation(summary = "获取缺陷的评论列表")
-    public Result<List<BugCommentCompat>> getBugComments(@PathVariable Long bugId) {
+    public Result<List<BugCommentCompat>> getBugComments(@PathVariable final Long bugId) {
         log.info("获取缺陷 {} 的评论列表", bugId);
-        Long userId = currentUserId();
-        Bug bug = bugService.getBugById(bugId);
+        final Long userId = currentUserId();
+        final Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), userId);
-        List<BugActivity> comments = bugService.listBugComments(bugId);
+        final List<BugActivity> comments = bugService.listBugComments(bugId);
         return Result.success(comments.stream().map(this::toCommentCompat).collect(Collectors.toList()));
     }
 
     @PostMapping("/{bugId}/comments")
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "发表评论")
-    public Result<BugCommentCompat> addBugComment(@PathVariable Long bugId, @RequestBody CommentCreateRequest request) {
+    public Result<BugCommentCompat> addBugComment(@PathVariable final Long bugId, @RequestBody final CommentCreateRequest request) {
         log.info("发表评论到缺陷 {}: {}", bugId, request.getContent());
-        Long currentUserId = currentUserId();
-        Bug bug = bugService.getBugById(bugId);
+        final Long currentUserId = currentUserId();
+        final Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), currentUserId);
 
-        BugActivity comment = bugService.addBugComment(bugId, request.getContent(), currentUserId);
+        final BugActivity comment = bugService.addBugComment(bugId, request.getContent(), currentUserId);
 
         return Result.success(toCommentCompat(comment));
     }
@@ -329,10 +344,10 @@ public class BugController {
     @DeleteMapping("/{bugId}/comments/{commentId}")
     @PreAuthorize("hasAuthority('testcase:update')")
     @Operation(summary = "删除评论")
-    public Result<Void> deleteBugComment(@PathVariable Long bugId, @PathVariable Long commentId) {
+    public Result<Void> deleteBugComment(@PathVariable final Long bugId, @PathVariable final Long commentId) {
         log.info("删除缺陷 {} 的评论 {}", bugId, commentId);
-        Long userId = currentUserId();
-        Bug bug = bugService.getBugById(bugId);
+        final Long userId = currentUserId();
+        final Bug bug = bugService.getBugById(bugId);
         assertProjectMember(bug.getProjectId(), userId);
         bugService.deleteBugComment(commentId);
         return Result.success();
@@ -357,7 +372,7 @@ public class BugController {
      * ABAC 核心：校验当前用户是否为指定项目的成员。
      * 非成员抛 {@link BusinessException}({@link ResultCode#NOT_PROJECT_MEMBER})，映射为 HTTP 403。
      */
-    private void assertProjectMember(Long projectId, Long userId) {
+    private void assertProjectMember(final Long projectId, final Long userId) {
         if (projectId == null || !projectService.isMember(projectId, userId)) {
             throw new BusinessException(ResultCode.NOT_PROJECT_MEMBER);
         }
@@ -365,18 +380,18 @@ public class BugController {
 
     // ===== 转换辅助 =====
 
-    private BugCompat toCompat(Bug bug) {
+    private BugCompat toCompat(final Bug bug) {
         return toCompat(bug, null);
     }
 
-    private BugCompat toCompat(Bug bug, List<BugActivity> activities) {
-        BugCompat dto = new BugCompat();
+    private BugCompat toCompat(final Bug bug, final List<BugActivity> activities) {
+        final BugCompat dto = new BugCompat();
         dto.setId(bug.getId());
         dto.setTitle(bug.getTitle());
         dto.setDescription(bug.getDescription());
         dto.setSeverity(CODE_TO_SEVERITY.getOrDefault(bug.getSeverity(), "MAJOR"));
         dto.setPriority(CODE_TO_PRIORITY.getOrDefault(bug.getPriority(), "MEDIUM"));
-        BugStatus st = BugStatus.fromCode(bug.getStatus());
+        final BugStatus st = BugStatus.fromCode(bug.getStatus());
         dto.setStatus(st != null ? st.getApiValue() : BugStatus.OPEN.getApiValue());
         dto.setProjectId(bug.getProjectId());
         dto.setStepsToReproduce(parseStepsText(bug.getStepsToReproduce()));
@@ -384,12 +399,12 @@ public class BugController {
         dto.setActualBehavior(bug.getActualResult());
 
         if (bug.getReporterId() != null) {
-            BugCompat.UserInfo reporter = new BugCompat.UserInfo();
+            final BugCompat.UserInfo reporter = new BugCompat.UserInfo();
             reporter.setId(bug.getReporterId());
             dto.setReporter(reporter);
         }
         if (bug.getAssigneeId() != null) {
-            BugCompat.UserInfo assignee = new BugCompat.UserInfo();
+            final BugCompat.UserInfo assignee = new BugCompat.UserInfo();
             assignee.setId(bug.getAssigneeId());
             dto.setAssignee(assignee);
         }
@@ -412,13 +427,13 @@ public class BugController {
         return dto;
     }
 
-    private BugCommentCompat toCommentCompat(BugActivity activity) {
-        BugCommentCompat comment = new BugCommentCompat();
+    private BugCommentCompat toCommentCompat(final BugActivity activity) {
+        final BugCommentCompat comment = new BugCommentCompat();
         comment.setId(activity.getId());
         comment.setBugId(activity.getBugId());
         comment.setContent(activity.getComment());
         if (activity.getActorId() != null) {
-            BugCompat.UserInfo author = new BugCompat.UserInfo();
+            final BugCompat.UserInfo author = new BugCompat.UserInfo();
             author.setId(activity.getActorId());
             comment.setAuthor(author);
         }
@@ -427,8 +442,8 @@ public class BugController {
         return comment;
     }
 
-    private BugCompat.StatusHistoryInfo toStatusHistory(BugActivity activity) {
-        BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
+    private BugCompat.StatusHistoryInfo toStatusHistory(final BugActivity activity) {
+        final BugCompat.StatusHistoryInfo hist = new BugCompat.StatusHistoryInfo();
         hist.setStatus(activity.getToValue());
         hist.setChangedBy(activity.getActorId() != null ? activity.getActorId().toString() : null);
         hist.setChangedAt(activity.getCreatedAt() != null ? activity.getCreatedAt().toString() : null);
@@ -436,31 +451,31 @@ public class BugController {
         return hist;
     }
 
-    private List<BugActivity> listActivities(Long bugId) {
+    private List<BugActivity> listActivities(final Long bugId) {
         return bugService.listBugActivities(bugId);
     }
 
-    private Integer toStatusCode(String status) {
+    private Integer toStatusCode(final String status) {
         return BugStatus.fromApiValue(status).getCode();
     }
 
-    private Integer toSeverityCode(String severity) {
-        return SEVERITY_TO_CODE.getOrDefault(severity != null ? severity.toUpperCase() : null, 3);
+    private Integer toSeverityCode(final String severity) {
+        return SEVERITY_TO_CODE.getOrDefault(severity != null ? severity.toUpperCase(Locale.ROOT) : null, 3);
     }
 
-    private Integer toPriorityCode(String priority) {
-        return PRIORITY_TO_CODE.getOrDefault(priority != null ? priority.toUpperCase() : null, 2);
+    private Integer toPriorityCode(final String priority) {
+        return PRIORITY_TO_CODE.getOrDefault(priority != null ? priority.toUpperCase(Locale.ROOT) : null, 2);
     }
 
     /** 复现步骤：List<String> ↔ text（换行分隔） */
-    private String toStepsText(List<String> steps) {
+    private String toStepsText(final List<String> steps) {
         if (steps == null || steps.isEmpty()) {
             return null;
         }
         return String.join("\n", steps);
     }
 
-    private List<String> parseStepsText(String text) {
+    private List<String> parseStepsText(final String text) {
         if (text == null || text.isBlank()) {
             return new ArrayList<>();
         }

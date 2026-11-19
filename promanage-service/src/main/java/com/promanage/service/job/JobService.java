@@ -39,7 +39,7 @@ public class JobService {
     private final JobService self;
 
     @Autowired
-    public JobService(JobMapper jobMapper, JobProgressNotifier progressNotifier, @Lazy JobService self) {
+    public JobService(final JobMapper jobMapper, final JobProgressNotifier progressNotifier, @Lazy final JobService self) {
         this.jobMapper = jobMapper;
         this.progressNotifier = progressNotifier;
         this.self = self;
@@ -55,8 +55,8 @@ public class JobService {
      * @return 创建的作业
      */
     @Transactional(rollbackFor = Exception.class)
-    public Job submit(String type, String payload, Long submitterId, Long organizationId) {
-        Job job = new Job()
+    public Job submit(final String type, final String payload, final Long submitterId, final Long organizationId) {
+        final Job job = new Job()
                 .setJobId(UUID.randomUUID().toString())
                 .setType(type)
                 .setStatus(JobStatus.PENDING.getCode())
@@ -81,8 +81,8 @@ public class JobService {
      * @param type  作业类型
      */
     @Async
-    public void executeAsync(Long jobId, String type) {
-        Job job = jobMapper.selectById(jobId);
+    public void executeAsync(final Long jobId, String type) {
+        final Job job = jobMapper.selectById(jobId);
         if (job == null) {
             log.warn("异步执行找不到作业: id={}", jobId);
             return;
@@ -113,8 +113,8 @@ public class JobService {
      * @param jobId 对外 UUID
      * @return 作业（不存在抛 BusinessException NOT_FOUND）
      */
-    public Job getJob(String jobId) {
-        Job job = jobMapper.selectOne(new LambdaQueryWrapper<Job>().eq(Job::getJobId, jobId));
+    public Job getJob(final String jobId) {
+        final Job job = jobMapper.selectOne(new LambdaQueryWrapper<Job>().eq(Job::getJobId, jobId));
         if (job == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "作业不存在: " + jobId);
         }
@@ -128,9 +128,9 @@ public class JobService {
      * @return 取消后的作业
      */
     @Transactional(rollbackFor = Exception.class)
-    public Job cancel(String jobId) {
-        Job job = getJob(jobId);
-        JobStatus current = JobStatus.getByCode(job.getStatus());
+    public Job cancel(final String jobId) {
+        final Job job = getJob(jobId);
+        final JobStatus current = JobStatus.getByCode(job.getStatus());
         if (current == null) {
             throw new BusinessException(ResultCode.INVALID_STATUS, "作业状态未知");
         }
@@ -147,8 +147,8 @@ public class JobService {
     /**
      * 校验并执行状态转移（更新 status + updatedAt，并推送进度）。
      */
-    private void transition(Job job, JobStatus target) {
-        JobStatus current = JobStatus.getByCode(job.getStatus());
+    private void transition(final Job job, final JobStatus target) {
+        final JobStatus current = JobStatus.getByCode(job.getStatus());
         if (current == null) {
             throw new BusinessException(ResultCode.INVALID_STATUS, "作业状态未知");
         }

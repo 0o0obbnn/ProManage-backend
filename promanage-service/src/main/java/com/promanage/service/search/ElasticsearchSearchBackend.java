@@ -36,16 +36,17 @@ public class ElasticsearchSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> globalSearch(
-      String keyword, String types, List<Long> projectIds, Integer page, Integer pageSize,
-      Long organizationId) {
+      final String keyword, final String types, final List<Long> projectIds, final Integer page, final Integer pageSize,
+      final Long organizationId) {
     if (!isAvailable() || !StringUtils.hasText(keyword)) {
       return PageResult.of(new ArrayList<>(), 0L, page, pageSize);
     }
 
     try {
-      var boolQuery = buildBoolQuery(keyword, types, projectIds, organizationId);
+      final co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder boolQuery =
+          buildBoolQuery(keyword, types, projectIds, organizationId);
 
-      SearchRequest request =
+      final SearchRequest request =
           SearchRequest.of(
               b ->
                   b.index(INDEX_NAME)
@@ -63,7 +64,7 @@ public class ElasticsearchSearchBackend implements SearchBackend {
                                       HighlightField.of(
                                           hf -> hf.preTags("<mark>").postTags("</mark>")))));
 
-      SearchResponse<SearchIndexDocument> response = esClient.search(request, SearchIndexDocument.class);
+      final SearchResponse<SearchIndexDocument> response = esClient.search(request, SearchIndexDocument.class);
       return mapHitsToPageResult(response, page, pageSize);
     } catch (IOException e) {
       log.warn("Elasticsearch global search failed, returning empty results: {}", e.getMessage());
@@ -73,7 +74,7 @@ public class ElasticsearchSearchBackend implements SearchBackend {
 
   @Override
   public PageResult<ISearchService.SearchResult> searchDocuments(
-      String keyword, Long projectId, Integer page, Integer pageSize, Long organizationId) {
+      final String keyword, final Long projectId, final Integer page, final Integer pageSize, final Long organizationId) {
     return globalSearch(keyword, "document", projectId == null ? null : List.of(projectId), page, pageSize,
         organizationId);
   }
@@ -90,12 +91,12 @@ public class ElasticsearchSearchBackend implements SearchBackend {
   /**
    * Index a document into Elasticsearch. Failures are logged and swallowed.
    */
-  public void indexDocument(SearchIndexDocument document) {
+  public void indexDocument(final SearchIndexDocument document) {
     if (!isAvailable()) {
       return;
     }
     try {
-      IndexRequest<SearchIndexDocument> request =
+      final IndexRequest<SearchIndexDocument> request =
           IndexRequest.of(
               b ->
                   b.index(INDEX_NAME)
@@ -112,12 +113,12 @@ public class ElasticsearchSearchBackend implements SearchBackend {
   /**
    * Remove a document from the Elasticsearch index. Failures are logged and swallowed.
    */
-  public void deleteDocument(String type, Long id) {
+  public void deleteDocument(final String type, final Long id) {
     if (!isAvailable()) {
       return;
     }
     try {
-      DeleteRequest request =
+      final DeleteRequest request =
           DeleteRequest.of(b -> b.index(INDEX_NAME).id(type + ":" + id));
       esClient.delete(request);
       log.debug("Deleted document from index: {}:{}", type, id);
@@ -128,8 +129,9 @@ public class ElasticsearchSearchBackend implements SearchBackend {
   }
 
   private co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder buildBoolQuery(
-      String keyword, String types, List<Long> projectIds, Long organizationId) {
-    var boolQuery = new co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder();
+      final String keyword, final String types, final List<Long> projectIds, final Long organizationId) {
+    final co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder boolQuery =
+          new co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery.Builder();
 
     // Must match keyword in title or content
     boolQuery.must(
@@ -142,7 +144,7 @@ public class ElasticsearchSearchBackend implements SearchBackend {
 
     // Type filter
     if (StringUtils.hasText(types) && !"all".equalsIgnoreCase(types.trim())) {
-      List<String> typeList = java.util.Arrays.stream(types.split(",")).map(String::trim).toList();
+      final List<String> typeList = java.util.Arrays.stream(types.split(",")).map(String::trim).toList();
       boolQuery.filter(f -> f.terms(t -> t.field("type").terms(tt -> tt.value(typeList.stream().map(co.elastic.clients.elasticsearch._types.FieldValue::of).toList()))));
     }
 
@@ -169,16 +171,16 @@ public class ElasticsearchSearchBackend implements SearchBackend {
   }
 
   private PageResult<ISearchService.SearchResult> mapHitsToPageResult(
-      SearchResponse<SearchIndexDocument> response, Integer page, Integer pageSize) {
-    List<ISearchService.SearchResult> results = new ArrayList<>();
-    long total = response.hits().total() != null ? response.hits().total().value() : 0;
+      final SearchResponse<SearchIndexDocument> response, final Integer page, final Integer pageSize) {
+    final List<ISearchService.SearchResult> results = new ArrayList<>();
+    final long total = response.hits().total() != null ? response.hits().total().value() : 0;
 
-    for (Hit<SearchIndexDocument> hit : response.hits().hits()) {
-      SearchIndexDocument doc = hit.source();
+    for (final Hit<SearchIndexDocument> hit : response.hits().hits()) {
+      final SearchIndexDocument doc = hit.source();
       if (doc == null) {
         continue;
       }
-      String highlighted =
+      final String highlighted =
           Optional.ofNullable(hit.highlight())
               .map(h -> h.get("content"))
               .filter(list -> !list.isEmpty())

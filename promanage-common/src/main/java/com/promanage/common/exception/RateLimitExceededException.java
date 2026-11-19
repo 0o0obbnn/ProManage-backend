@@ -14,6 +14,7 @@ import lombok.Getter;
  */
 @Getter
 public class RateLimitExceededException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
 
     private final long retryAfterSeconds;
 
@@ -23,7 +24,7 @@ public class RateLimitExceededException extends RuntimeException {
      * @param message          Error message
      * @param retryAfterSeconds Seconds until the client can retry
      */
-    public RateLimitExceededException(String message, long retryAfterSeconds) {
+    public RateLimitExceededException(final String message, final long retryAfterSeconds) {
         super(message);
         this.retryAfterSeconds = retryAfterSeconds;
     }
@@ -33,7 +34,7 @@ public class RateLimitExceededException extends RuntimeException {
      *
      * @param retryAfterSeconds Seconds until the client can retry
      */
-    public RateLimitExceededException(long retryAfterSeconds) {
+    public RateLimitExceededException(final long retryAfterSeconds) {
         this("Too many requests. Please try again later.", retryAfterSeconds);
     }
 }

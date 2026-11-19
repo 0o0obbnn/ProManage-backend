@@ -35,14 +35,14 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
     private final TestPlanMapper testPlanMapper;
 
     @Override
-    public List<TestPlan> listByProjectId(Long projectId) {
+    public List<TestPlan> listByProjectId(final Long projectId) {
         return testPlanMapper.selectList(
                 new LambdaQueryWrapper<TestPlan>().eq(TestPlan::getProjectId, projectId));
     }
 
     @Override
-    public TestPlan getByIdOrThrow(Long id) {
-        TestPlan plan = testPlanMapper.selectById(id);
+    public TestPlan getByIdOrThrow(final Long id) {
+        final TestPlan plan = testPlanMapper.selectById(id);
         if (plan == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "测试计划不存在");
         }
@@ -51,21 +51,21 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public TestPlan createPlan(TestPlan plan) {
+    public TestPlan createPlan(final TestPlan plan) {
         testPlanMapper.insert(plan);
         return plan;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public TestPlan updatePlan(TestPlan plan) {
+    public TestPlan updatePlan(final TestPlan plan) {
         testPlanMapper.updateById(plan);
         return plan;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePlanById(Long id) {
+    public void deletePlanById(final Long id) {
         testPlanMapper.deleteById(id);
     }
 }

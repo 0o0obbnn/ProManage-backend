@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,40 +43,40 @@ public class ChangeRequestImpactAnalyzer {
 
     private static final String ANALYSIS_VERSION = "v3.0";
 
-    public List<ChangeRequestImpact> analyze(ChangeRequest changeRequest) {
-        List<ChangeRequestImpact> impacts = new ArrayList<>();
-        Long projectId = changeRequest.getProjectId();
+    public List<ChangeRequestImpact> analyze(final ChangeRequest changeRequest) {
+        final List<ChangeRequestImpact> impacts = new ArrayList<>();
+        final Long projectId = changeRequest.getProjectId();
 
-        List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
+        final List<Task> tasks = taskMapper.selectList(new LambdaQueryWrapper<Task>()
                 .eq(Task::getProjectId, projectId).eq(Task::getDeleted, false));
-        List<Document> documents = documentMapper.selectList(new LambdaQueryWrapper<Document>()
+        final List<Document> documents = documentMapper.selectList(new LambdaQueryWrapper<Document>()
                 .eq(Document::getProjectId, projectId).eq(Document::getDeleted, false));
-        List<TestCase> testCases = testCaseMapper.selectList(new LambdaQueryWrapper<TestCase>()
+        final List<TestCase> testCases = testCaseMapper.selectList(new LambdaQueryWrapper<TestCase>()
                 .eq(TestCase::getProjectId, projectId));
 
-        Set<String> crKeywords = extractChangeRequestKeywords(changeRequest);
+        final Set<String> crKeywords = extractChangeRequestKeywords(changeRequest);
 
-        for (Task task : tasks) {
-            List<String> signals = new ArrayList<>();
-            double confidence = computeTaskConfidence(task, changeRequest, crKeywords, signals);
+        for (final Task task : tasks) {
+            final List<String> signals = new ArrayList<>();
+            final double confidence = computeTaskConfidence(task, changeRequest, crKeywords, signals);
             if (confidence > 0.1) {
                 impacts.add(buildImpact("TASK", task.getId(), task.getTitle(),
                         confidence, "变更可能影响此任务的执行", signals));
             }
         }
 
-        for (Document doc : documents) {
-            List<String> signals = new ArrayList<>();
-            double confidence = computeDocumentConfidence(doc, changeRequest, crKeywords, signals);
+        for (final Document doc : documents) {
+            final List<String> signals = new ArrayList<>();
+            final double confidence = computeDocumentConfidence(doc, crKeywords, signals);
             if (confidence > 0.1) {
                 impacts.add(buildImpact("DOCUMENT", doc.getId(), doc.getTitle(),
                         confidence, "变更可能需要更新此文档", signals));
             }
         }
 
-        for (TestCase tc : testCases) {
-            List<String> signals = new ArrayList<>();
-            double confidence = computeTestCaseConfidence(tc, changeRequest, crKeywords, signals);
+        for (final TestCase tc : testCases) {
+            final List<String> signals = new ArrayList<>();
+            final double confidence = computeTestCaseConfidence(tc, changeRequest, crKeywords, signals);
             if (confidence > 0.1) {
                 impacts.add(buildImpact("TEST_CASE", tc.getId(), tc.getTitle(),
                         confidence, "变更可能影响此测试用例的验证结果", signals));
@@ -89,8 +90,8 @@ public class ChangeRequestImpactAnalyzer {
         return impacts;
     }
 
-    private Set<String> extractChangeRequestKeywords(ChangeRequest cr) {
-        Set<String> keywords = new HashSet<>();
+    private Set<String> extractChangeRequestKeywords(final ChangeRequest cr) {
+        final Set<String> keywords = new HashSet<>();
         if (cr.getTags() != null && !cr.getTags().isBlank()) {
             Arrays.stream(cr.getTags().split("[,，]"))
                     .map(String::trim)
@@ -98,7 +99,7 @@ public class ChangeRequestImpactAnalyzer {
                     .map(String::toLowerCase)
                     .forEach(keywords::add);
         }
-        Set<String> stopWords = Set.of("the", "a", "an", "of", "in", "to", "for", "and", "or",
+        final Set<String> stopWords = Set.of("the", "a", "an", "of", "in", "to", "for", "and", "or",
                 "is", "are", "was", "were", "be", "been", "being", "have", "has", "had",
                 "do", "does", "did", "will", "would", "shall", "should", "may", "might",
                 "can", "could", "on", "at", "by", "with", "from", "as", "into", "through");
@@ -107,24 +108,28 @@ public class ChangeRequestImpactAnalyzer {
         return keywords;
     }
 
-    private void extractTokens(String text, Set<String> stopWords, Set<String> target) {
-        if (text == null || text.isBlank()) return;
-        Arrays.stream(text.toLowerCase().split("[\\s\\p{Punct}]+"))
+    private void extractTokens(final String text, final Set<String> stopWords, final Set<String> target) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        Arrays.stream(text.toLowerCase(Locale.ROOT).split("[\\s\\p{Punct}]+"))
                 .filter(s -> s.length() >= 2)
                 .filter(s -> !stopWords.contains(s))
                 .forEach(target::add);
     }
 
-    private double keywordOverlapScore(Set<String> sourceKeywords, Set<String> targetKeywords) {
-        if (sourceKeywords.isEmpty() || targetKeywords.isEmpty()) return 0.0;
-        long overlap = sourceKeywords.stream()
+    private double keywordOverlapScore(final Set<String> sourceKeywords, final Set<String> targetKeywords) {
+        if (sourceKeywords.isEmpty() || targetKeywords.isEmpty()) {
+            return 0.0;
+        }
+        final long overlap = sourceKeywords.stream()
                 .filter(targetKeywords::contains)
                 .count();
         return (double) overlap / Math.max(sourceKeywords.size(), targetKeywords.size());
     }
 
-    private Set<String> extractTargetKeywords(Task task) {
-        Set<String> kw = new HashSet<>();
+    private Set<String> extractTargetKeywords(final Task task) {
+        final Set<String> kw = new HashSet<>();
         if (task.getTags() != null && !task.getTags().isBlank()) {
             Arrays.stream(task.getTags().split("[,，]"))
                     .map(String::trim).filter(s -> !s.isEmpty())
@@ -134,8 +139,8 @@ public class ChangeRequestImpactAnalyzer {
         return kw;
     }
 
-    private Set<String> extractTargetKeywords(Document doc) {
-        Set<String> kw = new HashSet<>();
+    private Set<String> extractTargetKeywords(final Document doc) {
+        final Set<String> kw = new HashSet<>();
         extractTokens(doc.getTitle(), Set.of(), kw);
         if (doc.getSummary() != null) {
             extractTokens(doc.getSummary(), Set.of(), kw);
@@ -143,8 +148,8 @@ public class ChangeRequestImpactAnalyzer {
         return kw;
     }
 
-    private Set<String> extractTargetKeywords(TestCase tc) {
-        Set<String> kw = new HashSet<>();
+    private Set<String> extractTargetKeywords(final TestCase tc) {
+        final Set<String> kw = new HashSet<>();
         if (tc.getTags() != null && !tc.getTags().isBlank()) {
             Arrays.stream(tc.getTags().split("[,，]"))
                     .map(String::trim).filter(s -> !s.isEmpty())
@@ -154,16 +159,16 @@ public class ChangeRequestImpactAnalyzer {
         return kw;
     }
 
-    private List<String> findOverlappingKeywords(Set<String> source, Set<String> target) {
+    private List<String> findOverlappingKeywords(final Set<String> source, final Set<String> target) {
         return source.stream().filter(target::contains).sorted().toList();
     }
 
-    private double computeTaskConfidence(Task task, ChangeRequest cr, Set<String> crKeywords,
-                                          List<String> matchedSignals) {
+    private double computeTaskConfidence(final Task task, final ChangeRequest cr, final Set<String> crKeywords,
+                                          final List<String> matchedSignals) {
         double score = 0.0;
 
-        Set<String> taskKeywords = extractTargetKeywords(task);
-        double overlap = keywordOverlapScore(crKeywords, taskKeywords);
+        final Set<String> taskKeywords = extractTargetKeywords(task);
+        final double overlap = keywordOverlapScore(crKeywords, taskKeywords);
         if (overlap > 0) {
             score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, taskKeywords)
@@ -175,7 +180,7 @@ public class ChangeRequestImpactAnalyzer {
             matchedSignals.add("shared_assignee:" + task.getAssigneeId());
         }
 
-        List<TaskDependency> deps = taskDependencyMapper.selectList(
+        final List<TaskDependency> deps = taskDependencyMapper.selectList(
                 new LambdaQueryWrapper<TaskDependency>()
                         .eq(TaskDependency::getDependentTaskId, task.getId()));
         if (!deps.isEmpty()) {
@@ -184,11 +189,11 @@ public class ChangeRequestImpactAnalyzer {
         }
 
         if (cr.getTitle() != null && task.getTitle() != null) {
-            Set<String> crTitleTokens = new HashSet<>();
+            final Set<String> crTitleTokens = new HashSet<>();
             extractTokens(cr.getTitle(), Set.of(), crTitleTokens);
-            Set<String> taskTitleTokens = new HashSet<>();
+            final Set<String> taskTitleTokens = new HashSet<>();
             extractTokens(task.getTitle(), Set.of(), taskTitleTokens);
-            double titleOverlap = keywordOverlapScore(crTitleTokens, taskTitleTokens);
+            final double titleOverlap = keywordOverlapScore(crTitleTokens, taskTitleTokens);
             if (titleOverlap > 0.2) {
                 score += 0.15;
                 findOverlappingKeywords(crTitleTokens, taskTitleTokens)
@@ -199,16 +204,16 @@ public class ChangeRequestImpactAnalyzer {
         return Math.min(Math.round(score * 100.0) / 100.0, 1.0);
     }
 
-    private double computeDocumentConfidence(Document doc, ChangeRequest cr, Set<String> crKeywords,
-                                              List<String> matchedSignals) {
+    private double computeDocumentConfidence(final Document doc, final Set<String> crKeywords,
+                                              final List<String> matchedSignals) {
         double score = 0.0;
 
-        List<DocumentTag> docTags = documentTagMapper.selectList(
+        final List<DocumentTag> docTags = documentTagMapper.selectList(
                 new LambdaQueryWrapper<DocumentTag>()
                         .eq(DocumentTag::getDocumentId, doc.getId()));
-        Set<String> docKeywords = extractTargetKeywords(doc);
+        final Set<String> docKeywords = extractTargetKeywords(doc);
 
-        double overlap = keywordOverlapScore(crKeywords, docKeywords);
+        final double overlap = keywordOverlapScore(crKeywords, docKeywords);
         if (overlap > 0) {
             score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, docKeywords)
@@ -222,8 +227,8 @@ public class ChangeRequestImpactAnalyzer {
         return Math.min(Math.round(score * 100.0) / 100.0, 1.0);
     }
 
-    private double computeTestCaseConfidence(TestCase tc, ChangeRequest cr, Set<String> crKeywords,
-                                              List<String> matchedSignals) {
+    private double computeTestCaseConfidence(final TestCase tc, final ChangeRequest cr, final Set<String> crKeywords,
+                                              final List<String> matchedSignals) {
         double score = 0.0;
 
         if (tc.getRequirementId() != null) {
@@ -232,15 +237,15 @@ public class ChangeRequestImpactAnalyzer {
         }
 
         if (tc.getTaskId() != null && cr.getProjectId() != null) {
-            Task task = taskMapper.selectById(tc.getTaskId());
+            final Task task = taskMapper.selectById(tc.getTaskId());
             if (task != null && task.getProjectId().equals(cr.getProjectId())) {
                 score += 0.2;
                 matchedSignals.add("linked_task_in_project:" + tc.getTaskId());
             }
         }
 
-        Set<String> tcKeywords = extractTargetKeywords(tc);
-        double overlap = keywordOverlapScore(crKeywords, tcKeywords);
+        final Set<String> tcKeywords = extractTargetKeywords(tc);
+        final double overlap = keywordOverlapScore(crKeywords, tcKeywords);
         if (overlap > 0) {
             score += 0.25 + 0.25 * Math.min(overlap * 2, 1.0);
             findOverlappingKeywords(crKeywords, tcKeywords)
@@ -250,10 +255,10 @@ public class ChangeRequestImpactAnalyzer {
         return Math.min(Math.round(score * 100.0) / 100.0, 1.0);
     }
 
-    private ChangeRequestImpact buildImpact(String type, Long entityId, String title,
-                                             double confidence, String description,
-                                             List<String> matchedSignals) {
-        ChangeRequestImpact impact = new ChangeRequestImpact();
+    private ChangeRequestImpact buildImpact(final String type, final Long entityId, final String title,
+                                             final double confidence, final String description,
+                                             final List<String> matchedSignals) {
+        final ChangeRequestImpact impact = new ChangeRequestImpact();
         impact.setEntityType(type);
         impact.setEntityId(entityId);
         impact.setEntityTitle(title);
@@ -267,7 +272,7 @@ public class ChangeRequestImpactAnalyzer {
         return impact;
     }
 
-    private String resolveImpactLevel(double confidence) {
+    private String resolveImpactLevel(final double confidence) {
         if (confidence >= 0.8) {
             return "HIGH";
         }
@@ -277,9 +282,9 @@ public class ChangeRequestImpactAnalyzer {
         return "LOW";
     }
 
-    private String buildAnalysisDetails(String entityType, List<String> matchedSignals) {
+    private String buildAnalysisDetails(final String entityType, final List<String> matchedSignals) {
         try {
-            Map<String, Object> details = new HashMap<>();
+            final Map<String, Object> details = new HashMap<>();
             details.put("version", ANALYSIS_VERSION);
             details.put("algorithm", "keyword_overlap_with_dependency_chain");
             details.put("matchedSignals", matchedSignals);

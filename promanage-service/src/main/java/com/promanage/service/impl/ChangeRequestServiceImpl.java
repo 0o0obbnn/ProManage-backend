@@ -604,6 +604,41 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelChangeRequest(final Long changeRequestId, final Long userId) {
+        log.info("取消变更请求, id={}, userId={}", changeRequestId, userId);
+
+        if (changeRequestId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "变更请求ID不能为空");
+        }
+
+        final ChangeRequest changeRequest = getChangeRequestById(changeRequestId);
+        if (changeRequest == null) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "变更请求不存在");
+        }
+
+        if (!hasChangeRequestPermission(changeRequestId, userId)) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "没有权限取消此变更请求");
+        }
+
+        if (!(ChangeRequestStatus.DRAFT.getCode().equals(changeRequest.getStatus())
+                || ChangeRequestStatus.SUBMITTED.getCode().equals(changeRequest.getStatus())
+                || ChangeRequestStatus.UNDER_REVIEW.getCode().equals(changeRequest.getStatus()))) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "只有草稿、已提交或审批中状态的变更请求可以取消");
+        }
+
+        changeRequest.setStatus(ChangeRequestStatus.CANCELLED.getCode());
+        changeRequest.setUpdaterId(userId);
+
+        final int result = changeRequestMapper.updateById(changeRequest);
+        if (result <= 0) {
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "取消变更请求失败");
+        }
+
+        log.info("变更请求取消成功, id={}", changeRequestId);
+    }
+
+    @Override
     public List<ChangeRequestApproval> getChangeRequestApprovalHistory(final Long changeRequestId) {
         log.debug("查询变更请求审批历史, changeRequestId={}", changeRequestId);
 

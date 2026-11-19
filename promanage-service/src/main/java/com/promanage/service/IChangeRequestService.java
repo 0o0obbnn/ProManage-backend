@@ -211,6 +211,14 @@ public interface IChangeRequestService {
     void reopenChangeRequest(Long changeRequestId, Long userId);
 
     /**
+     * 取消变更请求（DRAFT/SUBMITTED/UNDER_REVIEW → CANCELLED）
+     *
+     * @param changeRequestId 变更请求ID
+     * @param userId 操作人ID
+     */
+    void cancelChangeRequest(Long changeRequestId, Long userId);
+
+    /**
      * 获取变更请求审批历史
      *
      * @param changeRequestId 变更请求ID

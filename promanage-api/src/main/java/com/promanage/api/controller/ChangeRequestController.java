@@ -421,6 +421,31 @@ public class ChangeRequestController {
     }
 
     /**
+     * 取消变更请求（DRAFT/SUBMITTED/UNDER_REVIEW → CANCELLED）
+     *
+     * @param changeRequestId 变更请求ID
+     * @return 操作结果
+     */
+    @PostMapping("/change-requests/{changeRequestId}/cancel")
+    @PreAuthorize("hasAuthority('change:update')")
+    @Operation(summary = "取消变更请求", description = "将草稿、已提交或审批中的变更请求置为已取消")
+    public Result<Void> cancelChangeRequest(@PathVariable final Long changeRequestId) {
+        final Long userId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
+
+        log.info("取消变更请求请求, changeRequestId={}, userId={}", changeRequestId, userId);
+
+        if (!changeRequestService.hasChangeRequestPermission(changeRequestId, userId)) {
+            throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限取消此变更请求");
+        }
+
+        changeRequestService.cancelChangeRequest(changeRequestId, userId);
+
+        log.info("取消变更请求成功, changeRequestId={}", changeRequestId);
+        return Result.success();
+    }
+
+    /**
      * 审批变更请求
      *
      * @param changeRequestId 变更请求ID

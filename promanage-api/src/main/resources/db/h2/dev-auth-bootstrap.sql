@@ -243,6 +243,9 @@ KEY(permission_code) VALUES
     (2, '权限列表', 'profile:permissions', 'api', '/api/v1/auth/permissions', NULL, NULL, 'GET', 0, 2, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (3, '项目查看', 'project:view', 'api', '/api/v1/projects', NULL, NULL, 'GET', 0, 3, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (4, '文档查看', 'document:view', 'api', '/api/v1/documents', NULL, NULL, 'GET', 0, 4, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (46, '文档创建', 'document:create', 'api', '/api/v1/projects/{id}/documents', NULL, NULL, 'POST', 0, 46, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (47, '文档更新', 'document:update', 'api', '/api/v1/documents/{id}', NULL, NULL, 'PUT', 0, 47, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (48, '文档删除', 'document:delete', 'api', '/api/v1/documents/{id}', NULL, NULL, 'DELETE', 0, 48, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (5, '文档编辑', 'document:edit', 'api', '/api/v1/documents/{id}/edit', NULL, NULL, 'PUT', 0, 5, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (6, '任务查看', 'task:view', 'api', '/api/v1/tasks', NULL, NULL, 'GET', 0, 6, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (7, '变更查看', 'change:view', 'api', '/api/v1/change-requests', NULL, NULL, 'GET', 0, 7, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -278,7 +281,12 @@ KEY(permission_code) VALUES
     (37, '查看测试用例', 'testcase:view', 'api', '/api/v1/test-cases/{id}', NULL, NULL, 'GET', 0, 37, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (38, '更新测试用例', 'testcase:update', 'api', '/api/v1/test-cases/{id}', NULL, NULL, 'PUT', 0, 38, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (39, '删除测试用例', 'testcase:delete', 'api', '/api/v1/test-cases/{id}', NULL, NULL, 'DELETE', 0, 39, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (40, '执行测试用例', 'testcase:execute', 'api', '/api/v1/test-cases/{id}/execute', NULL, NULL, 'POST', 0, 40, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+    (40, '执行测试用例', 'testcase:execute', 'api', '/api/v1/test-cases/{id}/execute', NULL, NULL, 'POST', 0, 40, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (41, '组织订阅管理', 'org:update', 'api', '/api/v1/organizations/{id}/subscription', NULL, NULL, 'PUT', 0, 41, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (42, '查看Webhook', 'webhook:view', 'api', '/api/v1/open-platform/webhooks', NULL, NULL, 'GET', 0, 42, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (43, '管理Webhook', 'webhook:manage', 'api', '/api/v1/open-platform/webhooks', NULL, NULL, 'POST', 0, 43, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (44, '查看API Token', 'token:view', 'api', '/api/v1/open-platform/tokens', NULL, NULL, 'GET', 0, 44, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (45, '管理API Token', 'token:manage', 'api', '/api/v1/open-platform/tokens', NULL, NULL, 'POST', 0, 45, NULL, 0, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 
 MERGE INTO tb_user_role
@@ -337,6 +345,14 @@ KEY(role_id, permission_id) VALUES
     (213, 1, 38, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (214, 1, 39, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (215, 1, 40, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (230, 1, 41, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (246, 1, 46, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (247, 1, 47, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (248, 1, 48, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (236, 1, 42, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (237, 1, 43, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (238, 1, 44, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (239, 1, 45, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
 
 
     (16, 2, 1, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -379,6 +395,14 @@ KEY(role_id, permission_id) VALUES
     (223, 2, 38, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (224, 2, 39, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (225, 2, 40, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (231, 2, 41, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (249, 2, 46, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (250, 2, 47, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (251, 2, 48, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (240, 2, 42, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (241, 2, 43, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (242, 2, 44, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (243, 2, 45, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
 
 
     (31, 3, 1, 0, 1, FALSE, NULL, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -901,6 +925,47 @@ CREATE TABLE IF NOT EXISTS tb_license (
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 开放平台（V2.0.33 联调版，对齐生产迁移列集，H2 方言）
+CREATE TABLE IF NOT EXISTS tb_webhook (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
+    organization_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    url VARCHAR(500) NOT NULL,
+    secret VARCHAR(128),
+    events VARCHAR(500) NOT NULL DEFAULT '*',
+    status INT NOT NULL DEFAULT 0,
+    last_delivery_at TIMESTAMP,
+    last_delivery_ok BOOLEAN,
+    creator_id BIGINT,
+    updater_id BIGINT,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_by BIGINT,
+    version BIGINT NOT NULL DEFAULT 1,
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tb_api_token (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
+    organization_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    token_prefix VARCHAR(16) NOT NULL,
+    token_hash VARCHAR(64) NOT NULL,
+    scopes VARCHAR(500) NOT NULL DEFAULT 'read',
+    status INT NOT NULL DEFAULT 0,
+    expires_at TIMESTAMP,
+    last_used_at TIMESTAMP,
+    creator_id BIGINT,
+    updater_id BIGINT,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_by BIGINT,
+    version BIGINT NOT NULL DEFAULT 1,
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_api_token_hash ON tb_api_token(token_hash);
 
 CREATE TABLE IF NOT EXISTS tb_usage_snapshot (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
@@ -1517,3 +1582,58 @@ CREATE TABLE IF NOT EXISTS tb_bug_activity (
 );
 CREATE INDEX IF NOT EXISTS idx_bug_activity_bug ON tb_bug_activity(bug_id);
 
+
+-- 联调补列（V2.0.34 对应）：created_at 风格表补 BaseEntity 所需 create_time/update_time
+CREATE TABLE IF NOT EXISTS tb_job (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
+    job_id VARCHAR(64) NOT NULL,
+    type VARCHAR(64) NOT NULL,
+    status INT NOT NULL DEFAULT 0,
+    payload TEXT,
+    progress DECIMAL(5,4) DEFAULT 0,
+    result_ref TEXT,
+    error TEXT,
+    idempotency_key VARCHAR(128),
+    callback_url VARCHAR(512),
+    submitter_id BIGINT,
+    organization_id BIGINT DEFAULT 1,
+    started_at TIMESTAMP,
+    finished_at TIMESTAMP,
+    creator_id BIGINT,
+    updater_id BIGINT,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_by BIGINT,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_job_job_id ON tb_job(job_id);
+ALTER TABLE tb_task_time_tracking ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_task_time_tracking ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_time_tracking SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_comment ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_comment ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_comment SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_event_outbox ADD COLUMN IF NOT EXISTS create_time TIMESTAMP;
+ALTER TABLE tb_event_outbox ADD COLUMN IF NOT EXISTS update_time TIMESTAMP;
+UPDATE tb_event_outbox SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_bug ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_bug ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_bug SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_test_plan ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_test_plan ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_test_plan SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_document_folder ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_document_folder ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_document_folder SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+-- 实体列漂移兜底（V2.0.34 对应）
+ALTER TABLE tb_document_folder ADD COLUMN IF NOT EXISTS description VARCHAR(500);
+ALTER TABLE tb_document ADD COLUMN IF NOT EXISTS description VARCHAR(500);
+-- identity 起点抬升（避免 INSERT 与种子数据主键冲突）
+ALTER TABLE tb_document ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_task ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_project ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_comment ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_document_version ALTER COLUMN id RESTART WITH 5000;

@@ -215,3 +215,7 @@ sample.docx
 sample.xlsx
 # Empty placeholder AGENTS.md (root-level workspace AGENTS.md is the source of truth)
 AGENTS.md
+
+# Python 字节码缓存与 graphify 本地知识图谱产物，不入库
+__pycache__/
+graphify-out/

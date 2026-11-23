@@ -212,7 +212,11 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
             queryWrapper.eq(ChangeRequest::getProjectId, projectId);
         }
         if (status != null && !status.isBlank()) {
-            queryWrapper.eq(ChangeRequest::getStatus, status);
+            // status 列存储枚举 order（ChangeRequestStatusTypeHandler），查询须转数值
+            final ChangeRequestStatus st = ChangeRequestStatus.fromCode(status);
+            if (st != null) {
+                queryWrapper.eq(ChangeRequest::getStatus, st.getOrder());
+            }
         }
         if (priority != null) {
             queryWrapper.eq(ChangeRequest::getPriority, priority);
@@ -426,7 +430,10 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
                 .eq(ChangeRequest::getRequesterId, userId)
                 .eq(ChangeRequest::getDeleted, false);
         if (status != null && !status.isBlank()) {
-            wrapper.eq(ChangeRequest::getStatus, status);
+            final ChangeRequestStatus st = ChangeRequestStatus.fromCode(status);
+            if (st != null) {
+                wrapper.eq(ChangeRequest::getStatus, st.getOrder());
+            }
         }
         return Math.toIntExact(changeRequestMapper.selectCount(wrapper));
     }
@@ -438,7 +445,7 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
         }
         final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getReviewerId, reviewerId)
-                .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getCode())
+                .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getOrder())
                 .eq(ChangeRequest::getDeleted, false);
         return Math.toIntExact(changeRequestMapper.selectCount(wrapper));
     }
@@ -779,9 +786,13 @@ public class ChangeRequestServiceImpl implements IChangeRequestService {
     }
 
     private int countByStatus(final Long projectId, final String status) {
+        final ChangeRequestStatus st = ChangeRequestStatus.fromCode(status);
+        if (st == null) {
+            return 0;
+        }
         final LambdaQueryWrapper<ChangeRequest> wrapper = new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getProjectId, projectId)
-                .eq(ChangeRequest::getStatus, status)
+                .eq(ChangeRequest::getStatus, st.getOrder())
                 .eq(ChangeRequest::getDeleted, false);
         return Math.toIntExact(changeRequestMapper.selectCount(wrapper));
     }

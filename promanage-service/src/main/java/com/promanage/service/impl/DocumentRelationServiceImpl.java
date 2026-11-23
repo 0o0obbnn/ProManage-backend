@@ -1,5 +1,8 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.exception.BusinessException;
+
 import java.util.Locale;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.service.dto.response.RelatedDocumentDTO;
@@ -115,7 +118,7 @@ public class DocumentRelationServiceImpl implements IDocumentRelationService {
 
         // Check for duplicate
         if (documentRelationMapper.existsRelation(sourceDocumentId, targetDocumentId, normalizedType)) {
-            throw new IllegalStateException("文档 " + sourceDocumentId + " 与 " + targetDocumentId +
+            throw new BusinessException(ResultCode.CONFLICT, "文档 " + sourceDocumentId + " 与 " + targetDocumentId +
                     " 之间已存在 " + normalizedType + " 类型的关联关系");
         }
 

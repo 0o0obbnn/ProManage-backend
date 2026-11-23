@@ -14,25 +14,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # 编译（静默模式）
-mvn compile -q
+./mvnw compile -q
 
 # 运行全部测试
-mvn test
+./mvnw test
 
 # 运行单个测试类
-mvn test -Dtest=AuthControllerTest -pl promanage-api
+./mvnw test -Dtest=AuthControllerTest -pl promanage-api
 
 # 运行单个测试方法
-mvn test -Dtest="AuthControllerTest#login_success" -pl promanage-api
+./mvnw test -Dtest="AuthControllerTest#login_success" -pl promanage-api
 
 # 仅编译不测试
-mvn compile -q
+./mvnw compile -q
 
 # 启动应用（开发环境，H2 内存数据库）
-mvn spring-boot:run -pl promanage-api
+./mvnw spring-boot:run -pl promanage-api
 
 # 跳过测试打包
-mvn package -DskipTests -pl promanage-api
+./mvnw package -DskipTests -pl promanage-api
 ```
 
 应用启动后端口：`8080`，H2 控制台：`/h2-console`（开发环境）

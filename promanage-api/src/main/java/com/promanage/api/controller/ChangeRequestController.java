@@ -136,8 +136,9 @@ public class ChangeRequestController {
 
         log.info("创建变更请求请求, projectId={}, userId={}, title={}", projectId, userId, request.getTitle());
 
-        // 检查权限
-        if (!changeRequestService.hasChangeRequestPermission(projectId, userId)) {
+        // 检查权限（项目成员即可创建；原先误将 projectId 当 changeRequestId 传入
+        // hasChangeRequestPermission(changeRequestId, userId)，导致任何项目都无法创建变更——2026-11-20 联调实弹暴露）
+        if (!permissionService.isProjectMember(userId, projectId)) {
             throw new BusinessException(com.promanage.common.domain.ResultCode.FORBIDDEN, "没有权限在此项目中创建变更请求");
         }
 

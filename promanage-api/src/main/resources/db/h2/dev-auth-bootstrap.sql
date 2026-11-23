@@ -1259,10 +1259,10 @@ KEY(id) VALUES
 MERGE INTO tb_change_request
     (id, title, description, reason, status, priority, impact_level, requester_id, assignee_id, reviewer_id, project_id, estimated_effort, submitted_at, approved_at, closed_at, version, deleted, creator_id, updater_id)
 KEY(id) VALUES
-    (101, '微信支付取消回调兼容补丁', '修复微信支付取消时导致的前端崩溃，添加防空指针逻辑', '解决线上支付白屏崩溃问题', 'SUBMITTED', 4, 'HIGH', 4, 4, 3, 103, 4, CURRENT_TIMESTAMP() - INTERVAL '1' DAY, NULL, NULL, 1, FALSE, 4, 4),
-    (102, '工作台多租户隔离与租户ID字段回填', '修改SQL建表使得所有租户级表均包含organization_id且逻辑查询时自动过滤', '符合ADR0007多租户强隔离规范', 'APPROVED', 3, 'MEDIUM', 1, 1, 3, 104, 16, CURRENT_TIMESTAMP() - INTERVAL '3' DAY, CURRENT_TIMESTAMP() - INTERVAL '2' DAY, NULL, 1, FALSE, 1, 1),
-    (103, '重写Zustand Agent GOD Store草稿', '重构god store为单向职责的useCopilotStore，删除dead surface', '降低客户端状态复杂度', 'DRAFT', 2, 'LOW', 3, 3, 1, 102, 8, NULL, NULL, NULL, 1, FALSE, 3, 3),
-    (104, '支持SUPER_ADMIN角色工作台预览切换逻辑', '在顶栏挂载预览切换组件，允许高阶权限用户预览各角色工作台', '便于开发和演示汇报', 'CLOSED', 3, 'LOW', 4, 4, 3, 102, 12, CURRENT_TIMESTAMP() - INTERVAL '5' DAY, CURRENT_TIMESTAMP() - INTERVAL '4' DAY, CURRENT_TIMESTAMP() - INTERVAL '4' DAY, 1, FALSE, 4, 4);
+    (101, '微信支付取消回调兼容补丁', '修复微信支付取消时导致的前端崩溃，添加防空指针逻辑', '解决线上支付白屏崩溃问题', 1, 4, 'HIGH', 4, 4, 3, 103, 4, CURRENT_TIMESTAMP() - INTERVAL '1' DAY, NULL, NULL, 1, FALSE, 4, 4),
+    (102, '工作台多租户隔离与租户ID字段回填', '修改SQL建表使得所有租户级表均包含organization_id且逻辑查询时自动过滤', '符合ADR0007多租户强隔离规范', 3, 3, 'MEDIUM', 1, 1, 3, 104, 16, CURRENT_TIMESTAMP() - INTERVAL '3' DAY, CURRENT_TIMESTAMP() - INTERVAL '2' DAY, NULL, 1, FALSE, 1, 1),
+    (103, '重写Zustand Agent GOD Store草稿', '重构god store为单向职责的useCopilotStore，删除dead surface', '降低客户端状态复杂度', 0, 2, 'LOW', 3, 3, 1, 102, 8, NULL, NULL, NULL, 1, FALSE, 3, 3),
+    (104, '支持SUPER_ADMIN角色工作台预览切换逻辑', '在顶栏挂载预览切换组件，允许高阶权限用户预览各角色工作台', '便于开发和演示汇报', 6, 3, 'LOW', 4, 4, 3, 102, 12, CURRENT_TIMESTAMP() - INTERVAL '5' DAY, CURRENT_TIMESTAMP() - INTERVAL '4' DAY, CURRENT_TIMESTAMP() - INTERVAL '4' DAY, 1, FALSE, 4, 4);
 
 -- Seed user events
 MERGE INTO tb_user_event
@@ -1642,3 +1642,266 @@ ALTER TABLE tb_task ALTER COLUMN id RESTART WITH 5000;
 ALTER TABLE tb_project ALTER COLUMN id RESTART WITH 5000;
 ALTER TABLE tb_comment ALTER COLUMN id RESTART WITH 5000;
 ALTER TABLE tb_document_version ALTER COLUMN id RESTART WITH 5000;
+
+-- ============================================================
+-- ⓪ 冒烟残留硬清理（先于各表 identity RESTART 语义执行亦可：
+--    软删除行永久占用固定 RESTART 段导致下一轮主键冲突，故每次启动按阈值硬清上一轮冒烟数据。
+--    阈值 = 各表 identity RESTART 值；种子数据 id 均低于阈值（已核对项目列表仅种子 + 冒烟残留）。
+--    注意：H2 文件库为联调专用环境，正式数据由 Flyway + PG 管理。）
+-- ============================================================
+DELETE FROM tb_project            WHERE id >= 5000;
+DELETE FROM tb_project_member     WHERE id >= 5000;
+DELETE FROM tb_project_activity   WHERE id >= 1000;
+DELETE FROM tb_task               WHERE id >= 5000;
+DELETE FROM tb_task_check_item    WHERE id >= 1000;
+DELETE FROM tb_task_dependency    WHERE id >= 1000;
+DELETE FROM tb_task_time_tracking;
+DELETE FROM tb_comment            WHERE id >= 5000;
+DELETE FROM tb_change_request     WHERE id >= 200;
+DELETE FROM tb_document           WHERE id >= 6000;
+DELETE FROM tb_document_version   WHERE id >= 5000;
+DELETE FROM tb_document_folder;
+DELETE FROM tb_document_relation;
+DELETE FROM tb_document_anchor;
+DELETE FROM tb_document_edit_session;
+DELETE FROM tb_document_upload_session;
+DELETE FROM tb_test_case          WHERE id >= 200;
+DELETE FROM tb_test_execution;
+DELETE FROM tb_test_plan;
+DELETE FROM tb_bug;
+DELETE FROM tb_bug_activity;
+DELETE FROM tb_notification;
+DELETE FROM tb_notification_rules;
+DELETE FROM tb_user               WHERE id >= 100;
+DELETE FROM tb_user_role          WHERE id >= 100;
+DELETE FROM tb_organization       WHERE id >= 5000;
+DELETE FROM tb_license            WHERE id >= 5000;
+DELETE FROM tb_audit_log          WHERE audit_id >= 10000;
+DELETE FROM tb_user_event         WHERE event_id >= 10000;
+DELETE FROM tb_permission         WHERE id >= 5000;
+DELETE FROM tb_role_permission    WHERE id >= 20000;
+
+-- ============================================================
+-- 联调实弹修复（2026-11-20，对应 Flyway V2.0.35）
+-- 背景: 前后端联调冒烟暴露三处实体/迁移漂移 + 一处权限码种子缺失
+--   ① tb_change_request: Mapper 选取 estimated_effort_hours/actual_effort_hours/
+--      rollback_plan/test_strategy/impact_analysis/change_type/create_time/update_time，
+--      本 bootstrap 旧列名(estimated_effort)或缺失 → 变更域 500
+--   ② tb_notification_rules: 实体含 webhook_url/slack_webhook_url/teams_webhook_url → 规则查询 500
+--   ③ tb_content_follow: ContentFollow 实体无建表 → Feed/待办/订阅流 500
+--   ④ AdminController /admin/roles 需 authority 'permission:view'，本 bootstrap 只种了 role:view → 403
+-- ============================================================
+
+-- ① tb_change_request 列对齐
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS estimated_effort_hours NUMERIC(10,2);
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS actual_effort_hours NUMERIC(10,2);
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS rollback_plan TEXT;
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS test_strategy TEXT;
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS impact_analysis TEXT;
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS change_type VARCHAR(32);
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_change_request ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_change_request SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+UPDATE tb_change_request SET estimated_effort_hours = estimated_effort WHERE estimated_effort_hours IS NULL AND estimated_effort IS NOT NULL;
+UPDATE tb_change_request SET actual_effort_hours = actual_effort WHERE actual_effort_hours IS NULL AND actual_effort IS NOT NULL;
+
+-- ② tb_notification_rules webhook 三列
+ALTER TABLE tb_notification_rules ADD COLUMN IF NOT EXISTS webhook_url VARCHAR(500);
+ALTER TABLE tb_notification_rules ADD COLUMN IF NOT EXISTS slack_webhook_url VARCHAR(500);
+ALTER TABLE tb_notification_rules ADD COLUMN IF NOT EXISTS teams_webhook_url VARCHAR(500);
+
+-- ③ tb_content_follow 建表（ContentFollow extends BaseEntity）
+CREATE TABLE IF NOT EXISTS tb_content_follow (
+    id              BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    user_id         BIGINT       NOT NULL,
+    target_type     VARCHAR(50)  NOT NULL,
+    target_id       BIGINT       NOT NULL,
+    organization_id BIGINT       NOT NULL DEFAULT 0,
+    version         BIGINT       NOT NULL DEFAULT 1,
+    deleted         BOOLEAN      NOT NULL DEFAULT FALSE,
+    deleted_by      BIGINT,
+    creator_id      BIGINT,
+    updater_id      BIGINT,
+    create_time     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_content_follow_user_target UNIQUE (user_id, target_type, target_id)
+);
+CREATE INDEX IF NOT EXISTS idx_content_follow_target ON tb_content_follow (target_type, target_id);
+
+-- ④ 补种 permission:view 并授权 SUPER_ADMIN(role_id=1)，对齐 V2.0.21 与权限注册表
+INSERT INTO tb_permission (permission_name, permission_code, type, url, method, parent_id, sort, status, organization_id, version, deleted, creator_id, updater_id)
+SELECT '查看权限/角色', 'permission:view', 'api', '/api/v1/admin/roles', 'GET', 11, 0, 0, 0, 1, FALSE, 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM tb_permission WHERE permission_code = 'permission:view');
+
+ALTER TABLE tb_role_permission ALTER COLUMN id RESTART WITH 20000;
+INSERT INTO tb_role_permission (role_id, permission_id, organization_id, version, deleted, creator_id, updater_id)
+SELECT 1, p.id, 0, 1, FALSE, 1, 1 FROM tb_permission p
+WHERE p.permission_code = 'permission:view'
+  AND NOT EXISTS (SELECT 1 FROM tb_role_permission rp WHERE rp.role_id = 1 AND rp.permission_id = p.id);
+
+-- ============================================================
+-- 联调实弹修复二批（2026-11-20）
+--   ⑤ tb_project_activity: bootstrap 用 created_at/updated_at，实体/Mapper 选取
+--      create_time/update_time → Feed/订阅流 500（PG baseline 本就有 create_time，仅 H2 漂移）
+--   ⑥ tb_security_policy: PolicyController 的 SecurityPolicy 实体（BaseEntity → create_time）无建表
+--      → 策略列表 500；PG baseline 有表但列为 created_at（V2.0.35 同步补列）
+--   ⑦ MERGE 显式 id 种子表未抬升 identity → 自动插入主键冲突（本次实测 tb_project_member 撞 id=102，
+--      项目创建 500）。对全部缺 RESTART 的种子表统一抬升。
+-- ============================================================
+ALTER TABLE tb_project_activity ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_project_activity ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_project_activity SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+
+CREATE TABLE IF NOT EXISTS tb_security_policy (
+    id              BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name            VARCHAR(128) NOT NULL,
+    scope           VARCHAR(32)  NOT NULL DEFAULT 'GLOBAL',
+    risk_level      VARCHAR(16)  NOT NULL DEFAULT 'LOW',
+    enabled         BOOLEAN      NOT NULL DEFAULT TRUE,
+    organization_id BIGINT,
+    version         BIGINT       NOT NULL DEFAULT 1,
+    deleted         BOOLEAN      NOT NULL DEFAULT FALSE,
+    deleted_by      BIGINT,
+    creator_id      BIGINT,
+    updater_id      BIGINT,
+    create_time     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE tb_project_member ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_organization  ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_audit_log     ALTER COLUMN audit_id RESTART WITH 10000;
+ALTER TABLE tb_license       ALTER COLUMN id RESTART WITH 5000;
+ALTER TABLE tb_user_event    ALTER COLUMN event_id RESTART WITH 10000;
+
+-- ============================================================
+-- 联调实弹修复三批（2026-11-20）
+--   ⑧ 权限码对齐 PG V2.0.21/23/25：控制器 @PreAuthorize 消费的 19 个缺失码补种
+--   ⑨ SUPER_ADMIN(role_id=1) 兜底授权全部权限码（对齐 V2.0.21/23 catch-all）
+--   ⑩ tb_task_dependency 表（baseline 有、bootstrap 缺）→ 任务创建 500
+--   ⑪ V2.0.18 引擎前瞻列（engine_type 等）→ 测试用例创建 500
+--   ⑫ tb_document identity 起点 5000 与种子段冲突 → 文档创建主键撞 5000，抬至 6000
+-- ============================================================
+
+-- ⑧ 补种缺失权限码（KEY=permission_code，幂等；identity 抬升避开文件库已有数据段）
+ALTER TABLE tb_permission ALTER COLUMN id RESTART WITH 5000;
+MERGE INTO tb_permission
+    (permission_name, permission_code, type, parent_id, sort, status, organization_id, version, deleted, creator_id, updater_id, created_at, updated_at)
+KEY(permission_code) VALUES
+    ('创建变更',   'change:create',       'api', 7, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('更新变更',   'change:update',       'api', 7, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('审批变更',   'change:approve',      'api', 7, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('变更列表',   'change:list',         'api', 7, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('发送通知',   'notification:send',   'api', 16, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('创建组织',   'org:create',          'api', 10, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('删除组织',   'org:delete',          'api', 10, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('分配权限',   'permission:assign',   'api', 11, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('创建权限',   'permission:create',   'api', 11, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('编辑权限',   'permission:edit',     'api', 11, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('删除权限',   'permission:delete',   'api', 11, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('查看权限',   'permission:view',     'api', 11, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('管理策略',   'policy:manage',       'api', 12, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('读取项目',   'project:read',        'api', 3, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('查看标签',   'tag:view',            'api', 0, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('管理标签',   'tag:manage',          'api', 0, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('AI 生成',    'ai:generate',         'api', 0, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('AI 审核',    'ai:review',           'api', 0, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('AI 日志',    'ai:view-log',         'api', 0, 0, 0, 0, 1, FALSE, 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+-- ⑨ SUPER_ADMIN 兜底授权（对齐 PG V2.0.21/23 catch-all，幂等）
+INSERT INTO tb_role_permission (role_id, permission_id, organization_id, version, deleted, creator_id, updater_id)
+SELECT 1, p.id, 0, 1, FALSE, 1, 1 FROM tb_permission p
+WHERE NOT EXISTS (SELECT 1 FROM tb_role_permission rp WHERE rp.role_id = 1 AND rp.permission_id = p.id);
+
+-- ⑩ 任务依赖表（baseline V2.0.0 同构，H2 方言）
+CREATE TABLE IF NOT EXISTS tb_task_dependency (
+    id                BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    task_id           BIGINT      NOT NULL,
+    depends_on_task_id BIGINT     NOT NULL,
+    dependency_type   VARCHAR(20) NOT NULL DEFAULT 'FINISH_TO_START',
+    deleted           BOOLEAN     NOT NULL DEFAULT FALSE,
+    create_time       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_task_dependency UNIQUE (task_id, depends_on_task_id)
+);
+
+-- ⑪ V2.0.18 引擎前瞻列（测试域）
+ALTER TABLE tb_test_execution ADD COLUMN IF NOT EXISTS engine_type    VARCHAR(32) DEFAULT 'MANUAL';
+ALTER TABLE tb_test_execution ADD COLUMN IF NOT EXISTS source         VARCHAR(16) DEFAULT 'HUMAN';
+ALTER TABLE tb_test_execution ADD COLUMN IF NOT EXISTS review_status  VARCHAR(16) DEFAULT 'APPROVED';
+ALTER TABLE tb_test_execution ADD COLUMN IF NOT EXISTS result_json    TEXT;
+ALTER TABLE tb_test_execution ADD COLUMN IF NOT EXISTS artifact_ref   TEXT;
+ALTER TABLE tb_test_case ADD COLUMN IF NOT EXISTS source        VARCHAR(16) DEFAULT 'HUMAN';
+ALTER TABLE tb_test_case ADD COLUMN IF NOT EXISTS review_status VARCHAR(16) DEFAULT 'APPROVED';
+ALTER TABLE tb_test_case ADD COLUMN IF NOT EXISTS engine_type   VARCHAR(32) DEFAULT 'MANUAL';
+
+-- ⑫ 文档 identity 起点避开种子段
+ALTER TABLE tb_document ALTER COLUMN id RESTART WITH 6000;
+
+-- ⑭ tb_task_dependency 列名漂移：bootstrap 用 dependent_task_id/prerequisite_task_id，
+--    而 TaskDependencyMapper 按 PG baseline 命名查询 task_id/depends_on_task_id → 任务创建 500
+ALTER TABLE tb_task_dependency ADD COLUMN IF NOT EXISTS task_id BIGINT;
+ALTER TABLE tb_task_dependency ADD COLUMN IF NOT EXISTS depends_on_task_id BIGINT;
+UPDATE tb_task_dependency SET task_id = COALESCE(task_id, dependent_task_id), depends_on_task_id = COALESCE(depends_on_task_id, prerequisite_task_id);
+
+-- ============================================================
+-- 联调实弹修复四批（2026-11-20）
+--   ⑮ tb_change_request.status 列类型：ChangeRequestStatusTypeHandler 按 enum order 存 int
+--     （PG baseline 为 int），bootstrap 误为 VARCHAR → 提交/审批流转判 DRAFT 失败
+--   ⑯ tb_task / tb_change_request_impact 时间列：实体 BaseEntity → create_time/update_time，
+--     bootstrap 用 created_at/updated_at → 任务创建/影响分析 500
+--   ⑰ tags 表缺失（Tag 实体 @TableName("tags")，V2.0.27 建表）→ 文档创建 500
+-- ============================================================
+
+-- ⑮ status 数值化 + 列类型对齐
+UPDATE tb_change_request SET status = CASE UPPER(status)
+    WHEN 'DRAFT' THEN '0' WHEN 'SUBMITTED' THEN '1' WHEN 'UNDER_REVIEW' THEN '2'
+    WHEN 'APPROVED' THEN '3' WHEN 'REJECTED' THEN '4' WHEN 'IMPLEMENTED' THEN '5'
+    WHEN 'CLOSED' THEN '6' ELSE status END
+WHERE status IS NOT NULL AND UPPER(status) IN ('DRAFT','SUBMITTED','UNDER_REVIEW','APPROVED','REJECTED','IMPLEMENTED','CLOSED');
+ALTER TABLE tb_change_request ALTER COLUMN status SET DATA TYPE INTEGER;
+
+-- ⑯ 时间列补齐
+ALTER TABLE tb_task ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_task ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_change_request_impact ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_change_request_impact ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_change_request_impact SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+
+-- ⑰ tags 表（V2.0.27 同构，H2 方言）
+CREATE TABLE IF NOT EXISTS tags (
+    id            BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name          VARCHAR(100) NOT NULL,
+    color         VARCHAR(20),
+    description   VARCHAR(500),
+    project_id    BIGINT,
+    usage_count   INTEGER DEFAULT 0 NOT NULL,
+    is_active     BOOLEAN DEFAULT TRUE NOT NULL,
+    organization_id BIGINT,
+    deleted       BOOLEAN DEFAULT FALSE NOT NULL,
+    deleted_by    BIGINT,
+    creator_id    BIGINT,
+    updater_id    BIGINT,
+    version       BIGINT DEFAULT 0,
+    create_time   TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    update_time   TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- ⑱ tb_task_attachment 时间列（实体 BaseEntity → create_time/update_time）
+ALTER TABLE tb_task_attachment ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_task_attachment ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_attachment SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+
+-- ⑲ tb_task_check_item 时间列（任务详情抽屉清单查询 → 任务创建 500）
+ALTER TABLE tb_task_check_item ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_task_check_item ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_check_item SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+
+-- ⑳ tb_task_activity / tb_task_comment 时间列（活动流水/评论 INSERT 用 create_time）
+ALTER TABLE tb_task_activity ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE tb_task_activity ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_activity SET create_time = COALESCE(create_time, created_at), update_time = COALESCE(update_time, updated_at);
+ALTER TABLE tb_task_comment ADD COLUMN IF NOT EXISTS update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_comment SET update_time = COALESCE(update_time, created_at);
+ALTER TABLE tb_task_comment ADD COLUMN IF NOT EXISTS create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+UPDATE tb_task_comment SET create_time = COALESCE(create_time, created_at);

@@ -19,7 +19,7 @@ import java.time.LocalDate;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("tb_change_request")
+@TableName(value = "tb_change_request", autoResultMap = true)
 @Schema(description = "变更请求信息")
 public class ChangeRequest extends BaseEntity {
     private static final long serialVersionUID = 1L;

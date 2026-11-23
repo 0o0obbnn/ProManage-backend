@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.enums.ChangeRequestStatus;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.promanage.common.entity.User;
 import com.promanage.service.entity.AuditLog;
@@ -121,7 +122,7 @@ public class DashboardServiceImpl implements IDashboardService {
         final List<ChangeRequest> drafts = changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
                 .eq(ChangeRequest::getDeleted, false)
                 .eq(ChangeRequest::getRequesterId, userId)
-                .eq(ChangeRequest::getStatus, "DRAFT")
+                .eq(ChangeRequest::getStatus, ChangeRequestStatus.DRAFT.getOrder())
                 .orderByDesc(ChangeRequest::getUpdateTime)
                 .last("LIMIT 20"));
 

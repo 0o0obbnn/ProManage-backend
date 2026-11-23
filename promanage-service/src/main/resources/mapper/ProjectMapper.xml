@@ -13,7 +13,7 @@
         <if test="keyword != null and keyword != ''">
             AND (p.name LIKE CONCAT('%', #{keyword}, '%') OR p.description LIKE CONCAT('%', #{keyword}, '%') OR p.code LIKE CONCAT('%', #{keyword}, '%'))
         </if>
-        AND organization_id = #{organizationId}
+        AND p.organization_id = #{organizationId}
         ORDER BY p.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>

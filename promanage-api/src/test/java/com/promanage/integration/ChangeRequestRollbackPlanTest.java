@@ -60,6 +60,9 @@ class ChangeRequestRollbackPlanTest {
     @Mock
     private IUserService userService;
 
+    @Mock
+    private com.promanage.service.IPermissionService permissionService;
+
     @InjectMocks
     private ChangeRequestController changeRequestController;
 
@@ -93,7 +96,7 @@ class ChangeRequestRollbackPlanTest {
     @DisplayName("创建变更请求时，rollbackPlan/testStrategy/impactAnalysis/changeType 应写入实体")
     void create_shouldMapNewFieldsToEntity() throws Exception {
         try (MockedStatic<SecurityUtils> securityUtils = mockStaticSecurity()) {
-            when(changeRequestService.hasChangeRequestPermission(eq(PROJECT_ID), eq(USER_ID)))
+            when(permissionService.isProjectMember(USER_ID, PROJECT_ID))
                     .thenReturn(true);
             when(changeRequestService.createChangeRequest(any(ChangeRequest.class)))
                     .thenReturn(CR_ID);
@@ -128,7 +131,7 @@ class ChangeRequestRollbackPlanTest {
     @DisplayName("查询变更请求时，响应应回显 rollbackPlan/testStrategy/impactAnalysis/changeType")
     void create_responseShouldEchoNewFields() throws Exception {
         try (MockedStatic<SecurityUtils> securityUtils = mockStaticSecurity()) {
-            when(changeRequestService.hasChangeRequestPermission(eq(PROJECT_ID), eq(USER_ID)))
+            when(permissionService.isProjectMember(USER_ID, PROJECT_ID))
                     .thenReturn(true);
             when(changeRequestService.createChangeRequest(any(ChangeRequest.class)))
                     .thenReturn(CR_ID);

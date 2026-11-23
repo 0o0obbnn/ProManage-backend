@@ -239,6 +239,9 @@ class FrontendApiContractTest {
 
         Path cwd = Paths.get("").toAbsolutePath().normalize();
         List<Path> candidates = List.of(
+                cwd.resolve("../promanage-frontend-react/src/api/modules").normalize(),
+                cwd.resolve("../../promanage-frontend-react/src/api/modules").normalize(),
+                cwd.resolve("promanage-frontend-react/src/api/modules").normalize(),
                 cwd.resolve("../promanage-frontend/src/api/modules").normalize(),
                 cwd.resolve("../../promanage-frontend/src/api/modules").normalize(),
                 cwd.resolve("promanage-frontend/src/api/modules").normalize()

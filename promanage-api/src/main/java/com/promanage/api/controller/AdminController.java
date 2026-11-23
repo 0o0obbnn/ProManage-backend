@@ -201,6 +201,8 @@ public class AdminController {
         item.put("resourceId", log.getResourceId());
         item.put("result", log.getResult());
         item.put("traceId", log.getPayloadHash() == null ? "AUDIT-" + log.getAuditId() : log.getPayloadHash());
+        item.put("ipAddress", log.getIpAddress());
+        item.put("userAgent", log.getUserAgent());
         item.put("createdAt", formatDateTime(log.getOccurredAt()));
         return item;
     }

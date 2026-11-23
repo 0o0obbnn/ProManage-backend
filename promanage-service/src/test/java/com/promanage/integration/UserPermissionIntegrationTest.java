@@ -41,7 +41,7 @@ class UserPermissionIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User user = new User();
         user.setUsername("permissiontestuser");
-        user.setPassword("Password123!");
+        user.setPassword("Tg7#vQx2mLp9Kz4w");
         user.setEmail("permissiontestuser@example.com");
         user.setRealName("权限测试用户");
 

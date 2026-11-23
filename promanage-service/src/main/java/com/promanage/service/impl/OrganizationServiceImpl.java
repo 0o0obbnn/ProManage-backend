@@ -232,7 +232,7 @@ public class OrganizationServiceImpl extends ServiceImpl<OrganizationMapper, Org
             wrapper.eq(Organization::getIsActive, isActive);
         }
 
-        wrapper.orderByDesc(Organization::getCreatedAt);
+        wrapper.orderByDesc(Organization::getCreateTime);
 
         final IPage<Organization> result = organizationMapper.selectPage(pageParam, wrapper);
 

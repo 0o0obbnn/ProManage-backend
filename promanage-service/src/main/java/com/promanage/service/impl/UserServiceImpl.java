@@ -110,19 +110,15 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     @Override
     // SP-2(NEW-2) 核实: User 为单组织模型(organization_id 单值),#id/#username/#email 均全局唯一,
     // 本类 @Cacheable 的 key 不跨租户污染,无需加 organizationId。
+    // 注: 访问控制在 API 层（UserController GET /users/{id} 的 @PreAuthorize('user:view')）；
+    // 本方法同时被仪表盘/文档/组织/收件箱等 80+ 处内部逻辑用于加载其他用户（owner/creator/成员），
+    // 不应内嵌“只能看自己”检查——曾导致非管理员角色跨用户富化全部 403（2026-11-20 联调实弹暴露）。
     @Cacheable(value = "users:id", key = "#id", unless = "#result == null")
     public User getById(final Long id) {
         log.info("查询用户详情, id={}", id);
 
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户ID不能为空");
-        }
-
-        final Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
-
-        if (!currentUserId.equals(id) && !permissionService.isSuperAdmin(currentUserId)) {
-            throw new BusinessException(ResultCode.FORBIDDEN, "您只能查看自己的详细信息");
         }
 
         final User user = userMapper.selectById(id);

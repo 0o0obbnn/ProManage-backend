@@ -37,16 +37,16 @@ promanage-api             REST 层：Controller、API 级 DTO、启动入口 Pro
 
 ```bash
 # 编译
-mvn compile -q
+./mvnw compile -q
 
 # 运行测试
-mvn test
+./mvnw test
 
 # 启动（开发环境，H2 内存数据库，端口 8080）
-mvn spring-boot:run -pl promanage-api
+./mvnw spring-boot:run -pl promanage-api
 
 # 打包
-mvn package -DskipTests -pl promanage-api
+./mvnw package -DskipTests -pl promanage-api
 ```
 
 启动后访问：
@@ -59,20 +59,20 @@ mvn package -DskipTests -pl promanage-api
 - 开发环境：H2 内存数据库（PostgreSQL 兼容模式），零配置启动
 - 生产环境：PostgreSQL 15+
 - 迁移脚本：`promanage-service/src/main/resources/db/migration/`，使用 Flyway 管理
-- 命名规范：`V1.0.{N}__{description}.sql`
+- 命名规范：`V2.0.{N}__{description}.sql`
 
-### 核心表（43 个实体）
+### 核心表（54 张，以 Flyway 迁移为准）
 
 | 业务域 | 主要表 |
 |--------|--------|
 | 用户权限 | tb_user, tb_role, tb_permission, tb_user_role, tb_role_permission, tb_security_policy |
 | 项目管理 | tb_project, tb_project_member, tb_project_activity |
 | 任务管理 | tb_task, tb_task_activity, tb_task_attachment, tb_task_check_item, tb_task_comment, tb_task_dependency, tb_task_time_tracking |
-| 文档管理 | tb_document, tb_document_version, tb_document_folder, tb_document_tag, tb_document_comment, tb_document_attachment, tb_document_relation, tb_document_access_log, tb_document_anchor, tb_document_edit_session, tb_document_upload_session, tb_document_favorite |
+| 文档管理 | tb_document, tb_document_version, tb_document_folder, document_tags, tb_document_comment, tb_document_attachment, tb_document_relation, tb_document_access_logs, tb_document_anchor, tb_document_edit_session, tb_document_upload_session |
 | 变更管理 | tb_change_request, tb_change_request_approval, tb_change_request_impact |
 | 测试管理 | tb_test_case, tb_test_execution |
-| 通知协作 | tb_notification, tb_notification_rule, tb_subscription, tb_content_follow, tb_folder_share |
-| 审计运营 | tb_audit_log, tb_user_event, tb_license, tb_usage_snapshot, tb_tag |
+| 通知协作 | tb_notification, tb_notification_rules, tb_subscription, tb_content_follow |
+| 审计运营 | tb_audit_log, tb_user_event, tb_license, tb_usage_snapshot, tags |
 
 ### 设计规范
 
@@ -123,20 +123,20 @@ Controller 使用 `@PreAuthorize` + SpEL 表达式进行权限校验，Service �
 
 ```bash
 # Checkstyle 代码风格检查
-mvn checkstyle:check
+./mvnw checkstyle:check
 
 # PMD 静态分析
-mvn pmd:check
+./mvnw pmd:check
 
 # SonarQube 扫描
-mvn clean verify sonar:sonar
+./mvnw clean verify sonar:sonar
 
 # 测试覆盖率（JaCoCo）
-mvn clean test jacoco:report
+./mvnw clean test jacoco:report
 # 报告位置：target/site/jacoco/index.html
 ```
 
-覆盖率要求：行覆盖 ≥ 70%，分支覆盖 ≥ 60%。
+覆盖率门禁：行覆盖 ≥ 12%，分支覆盖 ≥ 12%（JaCoCo BUNDLE 基线，`pom.xml` 中按分级策略逐步收紧）。
 
 ## 关键约定
 

@@ -1,5 +1,6 @@
 package com.promanage.service.impl;
 
+import com.promanage.common.enums.ChangeRequestStatus;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.entity.Organization;
@@ -166,7 +167,7 @@ public class WorkspaceServiceImpl implements IWorkspaceService {
         }
         return changeRequestMapper.selectList(new LambdaQueryWrapper<ChangeRequest>()
                 .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
+                .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getOrder())
                 .eq(ChangeRequest::getDeleted, false)
                 .orderByDesc(ChangeRequest::getCreateTime)
                 .last("LIMIT " + limit));
@@ -211,7 +212,7 @@ public class WorkspaceServiceImpl implements IWorkspaceService {
         if (!ownedProjectIds.isEmpty()) {
             final LambdaQueryWrapper<ChangeRequest> approvalWrapper = new LambdaQueryWrapper<ChangeRequest>()
                     .in(ChangeRequest::getProjectId, ownedProjectIds)
-                    .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
+                    .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getOrder())
                     .eq(ChangeRequest::getDeleted, false)
                     .orderByDesc(ChangeRequest::getCreateTime);
             pendingMyApproval = changeRequestMapper.selectList(approvalWrapper);
@@ -317,7 +318,7 @@ public class WorkspaceServiceImpl implements IWorkspaceService {
         } else if ("pm-changes".equals(cardId)) {
             final long pending = changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
                     .eq(ChangeRequest::getDeleted, false)
-                    .in(ChangeRequest::getStatus, List.of("SUBMITTED", "UNDER_REVIEW")));
+                    .in(ChangeRequest::getStatus, List.of(ChangeRequestStatus.SUBMITTED.getOrder(), ChangeRequestStatus.UNDER_REVIEW.getOrder())));
             config.put("value", String.format("%02d 待决", pending));
             config.put("desc", "等待审批中");
         }
@@ -335,7 +336,7 @@ public class WorkspaceServiceImpl implements IWorkspaceService {
         }
         return changeRequestMapper.selectCount(new LambdaQueryWrapper<ChangeRequest>()
                 .in(ChangeRequest::getProjectId, ownedProjectIds)
-                .eq(ChangeRequest::getStatus, "UNDER_REVIEW")
+                .eq(ChangeRequest::getStatus, ChangeRequestStatus.UNDER_REVIEW.getOrder())
                 .eq(ChangeRequest::getDeleted, false));
     }
 

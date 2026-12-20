@@ -54,13 +54,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      */
     @Override
     protected void doFilterInternal(
-            @NonNull HttpServletRequest request,
-            @NonNull HttpServletResponse response,
-            @NonNull FilterChain filterChain) throws ServletException, IOException {
+            @NonNull final HttpServletRequest request,
+            @NonNull final HttpServletResponse response,
+            @NonNull final FilterChain filterChain) throws ServletException, IOException {
 
         try {
             // Extract JWT token from request
-            String token = extractTokenFromRequest(request);
+            final String token = extractTokenFromRequest(request);
 
             // Validate token and set authentication
             if (StringUtils.isNotBlank(token)) {
@@ -90,8 +90,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @param request HTTP request
      * @return JWT token string or null if not found
      */
-    private String extractTokenFromRequest(HttpServletRequest request) {
-        String bearerToken = request.getHeader(AUTHORIZATION_HEADER);
+    private String extractTokenFromRequest(final HttpServletRequest request) {
+        final String bearerToken = request.getHeader(AUTHORIZATION_HEADER);
 
         if (StringUtils.isNotBlank(bearerToken) && bearerToken.startsWith(BEARER_PREFIX)) {
             return bearerToken.substring(BEARER_PREFIX_LENGTH);
@@ -106,16 +106,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @param token JWT token
      * @param request HTTP request
      */
-    private void setAuthenticationFromToken(String token, HttpServletRequest request) {
+    private void setAuthenticationFromToken(final String token, final HttpServletRequest request) {
         // Extract username from token
-        String username = jwtTokenProvider.getUsernameFromToken(token);
+        final String username = jwtTokenProvider.getUsernameFromToken(token);
 
         if (StringUtils.isNotBlank(username) && SecurityContextHolder.getContext().getAuthentication() == null) {
             // Load user details from the database
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            final UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 
             // Create authentication token
-            UsernamePasswordAuthenticationToken authentication =
+            final UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,
@@ -139,8 +139,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @param request HTTP request
      * @return Client IP address
      */
-    private String getClientIpAddress(HttpServletRequest request) {
-        String[] headers = {
+    private String getClientIpAddress(final HttpServletRequest request) {
+        final String[] headers = {
                 "X-Forwarded-For",
                 "X-Real-IP",
                 "Proxy-Client-IP",
@@ -155,7 +155,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 "REMOTE_ADDR"
         };
 
-        for (String header : headers) {
+        for (final String header : headers) {
             String ip = request.getHeader(header);
             if (StringUtils.isNotBlank(ip) && !"unknown".equalsIgnoreCase(ip)) {
                 // X-Forwarded-For may contain multiple IPs, take the first one

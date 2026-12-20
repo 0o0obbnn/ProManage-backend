@@ -7,12 +7,14 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import com.promanage.common.enums.Priority;
+
 import java.time.LocalDate;
 
 /**
  * 创建项目请求DTO
  * <p>
- * 用于创建新项目，包含项目基本信息和计划时间
+ * 用于创建新项目，包含项目基本信息 and 计划时间
  * </p>
  *
  * @author ProManage Team
@@ -108,9 +110,9 @@ public class CreateProjectRequest {
     /**
      * 项目优先级
      * <p>
-     * 可选项，1-低，2-中（默认），3-高，4-紧急
+     * 可选项，LOW-低，MEDIUM-中，HIGH-高，URGENT-紧急
      * </p>
      */
-    @Schema(description = "项目优先级：1-低，2-中，3-高，4-紧急", example = "2")
-    private Integer priority;
+    @Schema(description = "项目优先级：LOW-低, MEDIUM-中, HIGH-高, URGENT-紧急", example = "MEDIUM")
+    private Priority priority;
 }

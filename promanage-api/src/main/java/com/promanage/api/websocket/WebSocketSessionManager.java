@@ -1,5 +1,6 @@
 package com.promanage.api.websocket;
 
+import lombok.extern.slf4j.Slf4j;
 import com.promanage.common.websocket.WebSocketMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,9 +16,9 @@ import java.util.concurrent.TimeUnit;
  * WebSocket会话管理器
  */
 @Component
+@Slf4j
 public class WebSocketSessionManager {
     
-    private static final Logger log = LoggerFactory.getLogger(WebSocketSessionManager.class);
 
     // 存储用户ID和WebSocket会话的映射
     private final Map<Long, WebSocketSessionInfo> userSessions = new ConcurrentHashMap<>();
@@ -36,8 +37,8 @@ public class WebSocketSessionManager {
     /**
      * 添加用户会话
      */
-    public void addUserSession(Long userId, String sessionId, WebSocketSessionHandler handler) {
-        WebSocketSessionInfo sessionInfo = WebSocketSessionInfo.builder()
+    public void addUserSession(final Long userId, final String sessionId, final WebSocketSessionHandler handler) {
+        final WebSocketSessionInfo sessionInfo = WebSocketSessionInfo.builder()
                 .userId(userId)
                 .sessionId(sessionId)
                 .handler(handler)
@@ -54,8 +55,8 @@ public class WebSocketSessionManager {
     /**
      * 移除用户会话
      */
-    public void removeUserSession(String sessionId) {
-        Long userId = sessionUsers.remove(sessionId);
+    public void removeUserSession(final String sessionId) {
+        final Long userId = sessionUsers.remove(sessionId);
         if (userId != null) {
             userSessions.remove(userId);
             log.info("用户 {} 断开WebSocket连接, 会话ID: {}", userId, sessionId);
@@ -65,10 +66,10 @@ public class WebSocketSessionManager {
     /**
      * 更新心跳时间
      */
-    public void updateHeartbeat(String sessionId) {
-        Long userId = sessionUsers.get(sessionId);
+    public void updateHeartbeat(final String sessionId) {
+        final Long userId = sessionUsers.get(sessionId);
         if (userId != null) {
-            WebSocketSessionInfo sessionInfo = userSessions.get(userId);
+            final WebSocketSessionInfo sessionInfo = userSessions.get(userId);
             if (sessionInfo != null) {
                 sessionInfo.setLastHeartbeat(System.currentTimeMillis());
             }
@@ -78,8 +79,8 @@ public class WebSocketSessionManager {
     /**
      * 向指定用户发送消息
      */
-    public boolean sendMessageToUser(Long userId, WebSocketMessage message) {
-        WebSocketSessionInfo sessionInfo = userSessions.get(userId);
+    public boolean sendMessageToUser(final Long userId, final WebSocketMessage message) {
+        final WebSocketSessionInfo sessionInfo = userSessions.get(userId);
         if (sessionInfo != null && sessionInfo.getHandler().isActive()) {
             return sessionInfo.getHandler().sendMessage(message);
         }
@@ -90,14 +91,14 @@ public class WebSocketSessionManager {
     /**
      * 向多个用户发送消息
      */
-    public void sendMessageToUsers(Collection<Long> userIds, WebSocketMessage message) {
+    public void sendMessageToUsers(final Collection<Long> userIds, final WebSocketMessage message) {
         userIds.forEach(userId -> sendMessageToUser(userId, message));
     }
 
     /**
      * 向所有用户广播消息
      */
-    public void broadcastMessage(WebSocketMessage message) {
+    public void broadcastMessage(final WebSocketMessage message) {
         userSessions.values().forEach(sessionInfo -> {
             if (sessionInfo.getHandler().isActive()) {
                 sessionInfo.getHandler().sendMessage(message);
@@ -108,8 +109,8 @@ public class WebSocketSessionManager {
     /**
      * 检查用户是否在线
      */
-    public boolean isUserOnline(Long userId) {
-        WebSocketSessionInfo sessionInfo = userSessions.get(userId);
+    public boolean isUserOnline(final Long userId) {
+        final WebSocketSessionInfo sessionInfo = userSessions.get(userId);
         return sessionInfo != null && sessionInfo.getHandler().isActive();
     }
 
@@ -126,7 +127,7 @@ public class WebSocketSessionManager {
      * 获取所有在线用户ID
      */
     public Set<Long> getOnlineUserIds() {
-        Set<Long> onlineUsers = new HashSet<>();
+        final Set<Long> onlineUsers = new HashSet<>();
         userSessions.values().forEach(sessionInfo -> {
             if (sessionInfo.getHandler().isActive()) {
                 onlineUsers.add(sessionInfo.getUserId());
@@ -138,7 +139,7 @@ public class WebSocketSessionManager {
     /**
      * 获取用户会话信息
      */
-    public WebSocketSessionInfo getUserSessionInfo(Long userId) {
+    public WebSocketSessionInfo getUserSessionInfo(final Long userId) {
         return userSessions.get(userId);
     }
 
@@ -146,10 +147,10 @@ public class WebSocketSessionManager {
      * 清理过期会话
      */
     private void cleanExpiredSessions() {
-        long currentTime = System.currentTimeMillis();
-        long expireTime = 10 * 60 * 1000; // 10分钟超时
+        final long currentTime = System.currentTimeMillis();
+        final long expireTime = 10 * 60 * 1000; // 10分钟超时
         
-        List<Long> expiredUsers = new ArrayList<>();
+        final List<Long> expiredUsers = new ArrayList<>();
         userSessions.values().forEach(sessionInfo -> {
             if (currentTime - sessionInfo.getLastHeartbeat() > expireTime) {
                 expiredUsers.add(sessionInfo.getUserId());
@@ -157,7 +158,7 @@ public class WebSocketSessionManager {
         });
         
         expiredUsers.forEach(userId -> {
-            WebSocketSessionInfo sessionInfo = userSessions.get(userId);
+            final WebSocketSessionInfo sessionInfo = userSessions.get(userId);
             if (sessionInfo != null) {
                 log.info("清理过期会话, 用户: {}, 会话ID: {}", 
                         userId, sessionInfo.getSessionId());
@@ -206,11 +207,11 @@ public class WebSocketSessionManager {
         public long getLastHeartbeat() { return lastHeartbeat; }
         
         // Setter方法
-        public void setUserId(Long userId) { this.userId = userId; }
-        public void setSessionId(String sessionId) { this.sessionId = sessionId; }
-        public void setHandler(WebSocketSessionHandler handler) { this.handler = handler; }
-        public void setConnectTime(long connectTime) { this.connectTime = connectTime; }
-        public void setLastHeartbeat(long lastHeartbeat) { this.lastHeartbeat = lastHeartbeat; }
+        public void setUserId(final Long userId) { this.userId = userId; }
+        public void setSessionId(final String sessionId) { this.sessionId = sessionId; }
+        public void setHandler(final WebSocketSessionHandler handler) { this.handler = handler; }
+        public void setConnectTime(final long connectTime) { this.connectTime = connectTime; }
+        public void setLastHeartbeat(final long lastHeartbeat) { this.lastHeartbeat = lastHeartbeat; }
         
         // Builder模式
         public static Builder builder() {
@@ -224,14 +225,14 @@ public class WebSocketSessionManager {
             private long connectTime;
             private long lastHeartbeat;
             
-            public Builder userId(Long userId) { this.userId = userId; return this; }
-            public Builder sessionId(String sessionId) { this.sessionId = sessionId; return this; }
-            public Builder handler(WebSocketSessionHandler handler) { this.handler = handler; return this; }
-            public Builder connectTime(long connectTime) { this.connectTime = connectTime; return this; }
-            public Builder lastHeartbeat(long lastHeartbeat) { this.lastHeartbeat = lastHeartbeat; return this; }
+            public Builder userId(final Long userId) { this.userId = userId; return this; }
+            public Builder sessionId(final String sessionId) { this.sessionId = sessionId; return this; }
+            public Builder handler(final WebSocketSessionHandler handler) { this.handler = handler; return this; }
+            public Builder connectTime(final long connectTime) { this.connectTime = connectTime; return this; }
+            public Builder lastHeartbeat(final long lastHeartbeat) { this.lastHeartbeat = lastHeartbeat; return this; }
             
             public WebSocketSessionInfo build() {
-                WebSocketSessionInfo info = new WebSocketSessionInfo();
+                final WebSocketSessionInfo info = new WebSocketSessionInfo();
                 info.userId = this.userId;
                 info.sessionId = this.sessionId;
                 info.handler = this.handler;
@@ -245,7 +246,7 @@ public class WebSocketSessionManager {
         public WebSocketSessionInfo() {}
         
         // 全参构造器
-        public WebSocketSessionInfo(Long userId, String sessionId, WebSocketSessionHandler handler, long connectTime, long lastHeartbeat) {
+        public WebSocketSessionInfo(final Long userId, final String sessionId, final WebSocketSessionHandler handler, final long connectTime, final long lastHeartbeat) {
             this.userId = userId;
             this.sessionId = sessionId;
             this.handler = handler;

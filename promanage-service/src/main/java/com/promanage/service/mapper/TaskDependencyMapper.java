@@ -25,7 +25,7 @@ public interface TaskDependencyMapper extends BaseMapper<TaskDependency> {
      * @param taskId 任务ID
      * @return 前置任务ID列表
      */
-    @Select("SELECT prerequisite_task_id FROM tb_task_dependency WHERE dependent_task_id = #{taskId}")
+    @Select("SELECT depends_on_task_id FROM tb_task_dependency WHERE task_id = #{taskId}")
     List<Long> findPrerequisiteTaskIds(@Param("taskId") Long taskId);
 
     /**
@@ -34,7 +34,7 @@ public interface TaskDependencyMapper extends BaseMapper<TaskDependency> {
      * @param taskId 任务ID
      * @return 依赖任务ID列表
      */
-    @Select("SELECT dependent_task_id FROM tb_task_dependency WHERE prerequisite_task_id = #{taskId}")
+    @Select("SELECT task_id FROM tb_task_dependency WHERE depends_on_task_id = #{taskId}")
     List<Long> findDependentTaskIds(@Param("taskId") Long taskId);
 
     /**
@@ -44,8 +44,8 @@ public interface TaskDependencyMapper extends BaseMapper<TaskDependency> {
      * @param dependentTaskId 依赖任务ID
      * @return true表示存在依赖关系
      */
-    @Select("SELECT COUNT(*) > 0 FROM tb_task_dependency WHERE prerequisite_task_id = #{prerequisiteTaskId} AND dependent_task_id = #{dependentTaskId}")
-    boolean existsDependency(@Param("prerequisiteTaskId") Long prerequisiteTaskId, 
+    @Select("SELECT COUNT(*) > 0 FROM tb_task_dependency WHERE task_id = #{dependentTaskId} AND depends_on_task_id = #{prerequisiteTaskId}")
+    boolean existsDependency(@Param("prerequisiteTaskId") Long prerequisiteTaskId,
                             @Param("dependentTaskId") Long dependentTaskId);
 
     /**
@@ -55,8 +55,8 @@ public interface TaskDependencyMapper extends BaseMapper<TaskDependency> {
      * @param dependentTaskId 依赖任务ID
      * @return 删除的记录数
      */
-    @Delete("DELETE FROM tb_task_dependency WHERE prerequisite_task_id = #{prerequisiteTaskId} AND dependent_task_id = #{dependentTaskId}")
-    int deleteDependency(@Param("prerequisiteTaskId") Long prerequisiteTaskId, 
+    @Delete("DELETE FROM tb_task_dependency WHERE task_id = #{dependentTaskId} AND depends_on_task_id = #{prerequisiteTaskId}")
+    int deleteDependency(@Param("prerequisiteTaskId") Long prerequisiteTaskId,
                         @Param("dependentTaskId") Long dependentTaskId);
 
     /**
@@ -65,7 +65,7 @@ public interface TaskDependencyMapper extends BaseMapper<TaskDependency> {
      * @param taskId 任务ID
      * @return 删除的记录数
      */
-    @Delete("DELETE FROM tb_task_dependency WHERE prerequisite_task_id = #{taskId} OR dependent_task_id = #{taskId}")
+    @Delete("DELETE FROM tb_task_dependency WHERE task_id = #{taskId} OR depends_on_task_id = #{taskId}")
     int deleteAllDependenciesByTaskId(@Param("taskId") Long taskId);
 }
 

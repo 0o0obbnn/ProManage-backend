@@ -50,7 +50,7 @@ public class PermissionTreeResponse {
     @Schema(description = "图标", example = "icon-user")
     private String icon;
 
-    @Schema(description = "权限状态 (0-正常, 1-禁用)", example = "0")
+    @Schema(description = "权限状态：DISABLED/ACTIVE（0-正常, 1-禁用）。保留 Integer 因 BeanUtils.copyProperties 源为 Integer 实体，待 M2-07b 统一", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

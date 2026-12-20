@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.promanage.service.entity.ProjectMember;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 /**
  * 项目成员Mapper接口
@@ -86,4 +89,20 @@ public interface ProjectMemberMapper extends BaseMapper<ProjectMember> {
      * @return true表示是成员,false表示不是成员
      */
     boolean existsByProjectIdAndUserId(@Param("projectId") Long projectId, @Param("userId") Long userId);
+
+    /**
+     * 查询项目成员，包含已被逻辑删除的记录
+     */
+    @Select("SELECT * FROM tb_project_member WHERE project_id = #{projectId} AND user_id = #{userId} LIMIT 1")
+    ProjectMember selectWithDeleted(@Param("projectId") Long projectId, @Param("userId") Long userId);
+
+    /**
+     * 恢复被逻辑删除的成员
+     */
+    @Update("UPDATE tb_project_member SET deleted = false, role_id = #{roleId}, status = 1, join_time = #{joinTime}, updater_id = #{updaterId}, updated_at = #{updateTime} WHERE id = #{id}")
+    int restoreMember(@Param("id") Long id, 
+                      @Param("roleId") Long roleId, 
+                      @Param("joinTime") LocalDateTime joinTime, 
+                      @Param("updaterId") Long updaterId, 
+                      @Param("updateTime") LocalDateTime updateTime);
 }

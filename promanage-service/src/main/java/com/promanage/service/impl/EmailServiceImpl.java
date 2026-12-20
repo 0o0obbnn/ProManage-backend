@@ -1,6 +1,6 @@
 package com.promanage.service.impl;
 
-import com.promanage.service.service.IEmailService;
+import com.promanage.service.IEmailService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -34,9 +34,10 @@ public class EmailServiceImpl implements IEmailService {
 
     @Override
     @Async
-    public void sendSimpleEmail(String to, String subject, String content) {
+    @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes") // PMD: 原始 RuntimeException 是有意透传给全局处理器的 500 兜底（换 BusinessException 会改变响应语义），附 cause 保留堆栈
+    public void sendSimpleEmail(final String to, final String subject, final String content) {
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
+            final SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(fromEmail);
             message.setTo(to);
             message.setSubject(subject);
@@ -52,10 +53,11 @@ public class EmailServiceImpl implements IEmailService {
 
     @Override
     @Async
-    public void sendHtmlEmail(String to, String subject, String htmlContent) {
+    @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes") // PMD: 原始 RuntimeException 是有意透传给全局处理器的 500 兜底（换 BusinessException 会改变响应语义），附 cause 保留堆栈
+    public void sendHtmlEmail(final String to, final String subject, final String htmlContent) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            final MimeMessage message = mailSender.createMimeMessage();
+            final MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
             helper.setFrom(fromEmail);
             helper.setTo(to);
@@ -71,23 +73,25 @@ public class EmailServiceImpl implements IEmailService {
     }
 
     @Override
-    public void sendPasswordResetCode(String to, String code) {
-        String subject = applicationName + " - 密码重置验证码";
-        String htmlContent = buildPasswordResetEmailHtml(code);
+    public void sendPasswordResetCode(final String to, final String code) {
+        final String subject = applicationName + " - 密码重置验证码";
+        final String htmlContent = buildPasswordResetEmailHtml(code);
         sendHtmlEmail(to, subject, htmlContent);
     }
 
     @Override
-    public void sendWelcomeEmail(String to, String username) {
-        String subject = "欢迎加入 " + applicationName;
-        String htmlContent = buildWelcomeEmailHtml(username);
+    public void sendWelcomeEmail(final String to, final String username) {
+        final String subject = "欢迎加入 " + applicationName;
+        final String htmlContent = buildWelcomeEmailHtml(username);
         sendHtmlEmail(to, subject, htmlContent);
     }
 
     /**
      * 构建密码重置邮件HTML内容
      */
-    private String buildPasswordResetEmailHtml(String code) {
+    private String buildPasswordResetEmailHtml(final String code) {
+        final String safeApplicationName = escapeHtml(applicationName);
+        final String safeCode = escapeHtml(code);
         return """
                 <!DOCTYPE html>
                 <html>
@@ -107,32 +111,36 @@ public class EmailServiceImpl implements IEmailService {
                 <body>
                     <div class="container">
                         <div class="header">
-                            <h1>%s</h1>
+                            <h1>${applicationName}</h1>
                             <p>密码重置验证码</p>
                         </div>
                         <div class="content">
                             <p>您好，</p>
                             <p>您正在进行密码重置操作，您的验证码为：</p>
                             <div class="code-box">
-                                <div class="code">%s</div>
+                                <div class="code">${code}</div>
                             </div>
                             <p>此验证码将在 <strong>5分钟</strong> 内有效，请尽快使用。</p>
                             <p class="warning">⚠️ 如果这不是您本人的操作，请忽略此邮件或立即联系管理员。</p>
                         </div>
                         <div class="footer">
                             <p>此邮件由系统自动发送，请勿直接回复。</p>
-                            <p>&copy; 2025 %s. All rights reserved.</p>
+                            <p>&copy; 2025 ${applicationName}. All rights reserved.</p>
                         </div>
                     </div>
                 </body>
                 </html>
-                """.formatted(applicationName, code, applicationName);
+                """
+                .replace("${applicationName}", safeApplicationName)
+                .replace("${code}", safeCode);
     }
 
     /**
      * 构建欢迎邮件HTML内容
      */
-    private String buildWelcomeEmailHtml(String username) {
+    private String buildWelcomeEmailHtml(final String username) {
+        final String safeApplicationName = escapeHtml(applicationName);
+        final String safeUsername = escapeHtml(username);
         return """
                 <!DOCTYPE html>
                 <html>
@@ -150,11 +158,11 @@ public class EmailServiceImpl implements IEmailService {
                 <body>
                     <div class="container">
                         <div class="header">
-                            <h1>欢迎加入 %s</h1>
+                            <h1>欢迎加入 ${applicationName}</h1>
                         </div>
                         <div class="content">
-                            <p>亲爱的 <strong>%s</strong>，</p>
-                            <p>欢迎加入 %s 智能项目管理系统！</p>
+                            <p>亲爱的 <strong>${username}</strong>，</p>
+                            <p>欢迎加入 ${applicationName} 智能项目管理系统！</p>
                             <p>通过我们的平台，您可以：</p>
                             <ul>
                                 <li>📋 统一知识库管理</li>
@@ -169,11 +177,25 @@ public class EmailServiceImpl implements IEmailService {
                         </div>
                         <div class="footer">
                             <p>如有任何问题，请联系我们的技术支持团队。</p>
-                            <p>&copy; 2025 %s. All rights reserved.</p>
+                            <p>&copy; 2025 ${applicationName}. All rights reserved.</p>
                         </div>
                     </div>
                 </body>
                 </html>
-                """.formatted(applicationName, username, applicationName, applicationName);
+                """
+                .replace("${applicationName}", safeApplicationName)
+                .replace("${username}", safeUsername);
+    }
+
+    private String escapeHtml(final String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }

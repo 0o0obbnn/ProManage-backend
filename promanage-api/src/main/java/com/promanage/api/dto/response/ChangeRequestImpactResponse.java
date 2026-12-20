@@ -50,4 +50,16 @@ public class ChangeRequestImpactResponse {
 
     @Schema(description = "验证时间")
     private LocalDateTime verifiedAt;
+
+    @Schema(description = "分析算法版本", example = "v3.0")
+    private String analysisVersion;
+
+    @Schema(description = "分析详情JSON，包含匹配信号和算法元数据")
+    private String analysisDetails;
+
+    @Schema(description = "影响分析可读解释", example = "基于关键词重叠和任务依赖链分析，该变更对实体的预期影响")
+    private String analysisExplanation;
+
+    @Schema(description = "是否有效（人工验证结果）", example = "true")
+    private Boolean isValid;
 }

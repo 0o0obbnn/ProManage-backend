@@ -1,6 +1,7 @@
 package com.promanage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -19,15 +20,17 @@ import com.promanage.service.IProjectService;
 import com.promanage.service.entity.Project;
 import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.Role;
+import com.promanage.service.entity.Task;
 import com.promanage.service.mapper.ChangeRequestMapper;
 import com.promanage.service.mapper.DocumentMapper;
 import com.promanage.service.mapper.ProjectDtoMapper;
 import com.promanage.service.mapper.ProjectMapper;
 import com.promanage.service.mapper.ProjectMemberMapper;
+import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.TaskMapper;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.IRoleService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.IRoleService;
+import com.promanage.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -38,6 +41,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -59,6 +63,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     private final ProjectMapper projectMapper;
     private final ProjectMemberMapper projectMemberMapper;
+    private final RoleMapper roleMapper;
     private final IUserService userService;
     private final IRoleService roleService;
     private final IPermissionService permissionService;
@@ -68,28 +73,28 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     private final ChangeRequestMapper changeRequestMapper;
     private final IProjectActivityService projectActivityService;
 
-    private Project loadActiveProject(Long projectId) {
-        Project project = projectMapper.selectById(projectId);
+    private Project loadActiveProject(final Long projectId) {
+        final Project project = projectMapper.selectById(projectId);
         if (project == null || project.getDeleted()) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "项目不存在");
         }
         return project;
     }
 
-    private User loadActiveUser(Long userId) {
-        User user = userService.getById(userId);
+    private User loadActiveUser(final Long userId) {
+        final User user = userService.getById(userId);
         if (user == null || user.getDeleted()) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "用户不存在");
         }
         return user;
     }
 
-    private void ensureProjectReadable(Long projectId, Long requesterId) {
+    private void ensureProjectReadable(final Long projectId, final Long requesterId) {
         if (permissionService.isSuperAdmin(requesterId)) {
             return;
         }
-        Project project = loadActiveProject(projectId);
-        boolean allowed = permissionService.isProjectMember(requesterId, projectId)
+        final Project project = loadActiveProject(projectId);
+        final boolean allowed = permissionService.isProjectMember(requesterId, projectId)
                 || permissionService.isProjectAdmin(requesterId, projectId)
                 || (project.getOrganizationId() != null && permissionService.isOrganizationAdmin(requesterId, project.getOrganizationId()));
         if (!allowed) {
@@ -97,11 +102,11 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
     }
 
-    private void ensureProjectWritable(Long projectId, Long operatorId) {
+    private void ensureProjectWritable(final Long projectId, final Long operatorId) {
         if (permissionService.isSuperAdmin(operatorId)) {
             return;
         }
-        Project project = loadActiveProject(projectId);
+        final Project project = loadActiveProject(projectId);
         if (permissionService.isProjectAdmin(operatorId, projectId)) {
             return;
         }
@@ -111,14 +116,14 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         throw new BusinessException(ResultCode.FORBIDDEN, "无权操作该项目");
     }
 
-    private Long resolveOrganizationId(Long requestedOrganizationId, Long userId) {
+    private Long resolveOrganizationId(final Long requestedOrganizationId, final Long userId) {
         if (permissionService.isSuperAdmin(userId)) {
             if (requestedOrganizationId == null) {
                 throw new BusinessException(ResultCode.PARAM_ERROR, "超级管理员创建项目时必须指定组织");
             }
             return requestedOrganizationId;
         }
-        User user = loadActiveUser(userId);
+        final User user = loadActiveUser(userId);
         if (user.getOrganizationId() == null) {
             throw new BusinessException(ResultCode.FORBIDDEN, "当前用户未关联组织，无法创建项目");
         }
@@ -128,11 +133,11 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         return user.getOrganizationId();
     }
 
-    private void ensureProjectCodeUnique(String code, Long organizationId, Long ignoreProjectId) {
+    private void ensureProjectCodeUnique(final String code, final Long organizationId, final Long ignoreProjectId) {
         if (StringUtils.isBlank(code)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目编码不能为空");
         }
-        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Project::getCode, code);
         if (organizationId != null) {
             wrapper.eq(Project::getOrganizationId, organizationId);
@@ -145,44 +150,83 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
     }
 
-    private void validateDates(LocalDate start, LocalDate end) {
+    private void validateDates(final LocalDate start, final LocalDate end) {
         if (start != null && end != null && end.isBefore(start)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "结束日期不能早于开始日期");
         }
     }
 
-    private ProjectMemberDTO toMemberDto(ProjectMember member) {
-        ProjectMemberDTO dto = new ProjectMemberDTO();
+    /**
+     * 单条查询场景的 toMemberDto（不构成 N+1，直接查 user + role）。
+     * 列表场景请使用 {@link #toMemberDto(ProjectMember, Map, Map)} 配合批量预加载。
+     */
+    private ProjectMemberDTO toMemberDto(final ProjectMember member) {
+        final Map<Long, User> userMap = member.getUserId() == null
+                ? Collections.emptyMap()
+                : userService.getByIds(Collections.singletonList(member.getUserId()));
+        final Map<Long, Role> roleMap = member.getRoleId() == null
+                ? Collections.emptyMap()
+                : loadRolesByIds(Collections.singletonList(member.getRoleId()));
+        return toMemberDto(member, userMap, roleMap);
+    }
+
+    private ProjectMemberDTO toMemberDto(final ProjectMember member, final Map<Long, User> userMap, final Map<Long, Role> roleMap) {
+        final ProjectMemberDTO dto = new ProjectMemberDTO();
         dto.setId(member.getId());
         dto.setProjectId(member.getProjectId());
         dto.setUserId(member.getUserId());
         dto.setRoleId(member.getRoleId());
         dto.setJoinTime(member.getJoinTime());
         dto.setStatus(member.getStatus());
-        User user = userService.getById(member.getUserId());
-        if (user != null) {
-            dto.setUsername(user.getUsername());
-            dto.setRealName(user.getRealName());
-            dto.setEmail(user.getEmail());
-            dto.setAvatar(user.getAvatar());
+        if (member.getUserId() != null) {
+            final User user = userMap.get(member.getUserId());
+            if (user != null) {
+                dto.setUsername(user.getUsername());
+                dto.setRealName(user.getRealName());
+                dto.setEmail(user.getEmail());
+                dto.setAvatar(user.getAvatar());
+            }
         }
-        Role role = roleService.getById(member.getRoleId());
-        if (role != null) {
-            dto.setRoleName(role.getRoleName());
-            dto.setRoleCode(role.getRoleCode());
+        if (member.getRoleId() != null) {
+            final Role role = roleMap.get(member.getRoleId());
+            if (role != null) {
+                dto.setRoleName(role.getRoleName());
+                dto.setRoleCode(role.getRoleCode());
+            }
         }
         return dto;
     }
 
-    private void ensureOwnerMembership(Project project, Long operatorId) {
+    /**
+     * 批量查询角色并返回 ID -> Role 映射。
+     * IRoleService 未提供批量查询，这里直接走 RoleMapper（继承 MyBatis-Plus BaseMapper）。
+     */
+    private Map<Long, Role> loadRolesByIds(final List<Long> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        final List<Long> uniqueIds = roleIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (uniqueIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        final List<Role> roles = roleMapper.selectBatchIds(uniqueIds);
+        return roles.stream()
+                .filter(r -> r != null && !r.getDeleted())
+                .collect(Collectors.toMap(Role::getId, r -> r));
+    }
+
+    private void ensureOwnerMembership(final Project project, final Long operatorId) {
         if (project.getOwnerId() == null) {
             return;
         }
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, project.getId())
                .eq(ProjectMember::getUserId, project.getOwnerId());
         if (projectMemberMapper.selectCount(wrapper) == 0) {
-            ProjectMember ownerMember = new ProjectMember();
+            final ProjectMember ownerMember = new ProjectMember();
             ownerMember.setProjectId(project.getId());
             ownerMember.setUserId(project.getOwnerId());
             ownerMember.setRoleId(PROJECT_ADMIN_ROLE_IDS.iterator().next());
@@ -194,10 +238,21 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
     }
 
-    private ProjectDTO enrichDto(Project project) {
-        ProjectDTO dto = projectDtoMapper.toDto(project);
+    /**
+     * 单条查询场景的 enrich（不构成 N+1，直接查 owner）。
+     * 列表场景请使用 {@link #enrichDto(Project, Map)} 配合批量预加载。
+     */
+    private ProjectDTO enrichDto(final Project project) {
+        final Map<Long, User> ownerMap = project.getOwnerId() == null
+                ? Collections.emptyMap()
+                : userService.getByIds(Collections.singletonList(project.getOwnerId()));
+        return enrichDto(project, ownerMap);
+    }
+
+    private ProjectDTO enrichDto(final Project project, final Map<Long, User> ownerMap) {
+        final ProjectDTO dto = projectDtoMapper.toDto(project);
         if (project.getOwnerId() != null) {
-            User owner = userService.getById(project.getOwnerId());
+            final User owner = ownerMap.get(project.getOwnerId());
             if (owner != null) {
                 dto.setOwnerName(owner.getRealName());
             }
@@ -206,13 +261,13 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
-    public PageResult<ProjectDTO> listProjects(Long requesterId, Integer page, Integer pageSize, String keyword, Integer status, Long organizationId) {
-        int currentPage = page == null || page < 1 ? 1 : page;
-        int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
+    public PageResult<ProjectDTO> listProjects(final Long requesterId, final Integer page, final Integer pageSize, final String keyword, final Integer status, final Long organizationId) {
+        final int currentPage = page == null || page < 1 ? 1 : page;
+        final int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
-        Long scopedOrganizationId = resolveOrganizationId(organizationId, requesterId);
+        final Long scopedOrganizationId = resolveOrganizationId(organizationId, requesterId);
 
-        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Project::getOrganizationId, scopedOrganizationId);
 
         if (StringUtils.isNotBlank(keyword)) {
@@ -224,42 +279,54 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
         wrapper.orderByDesc(Project::getUpdateTime);
 
-        IPage<Project> pageResult = projectMapper.selectPage(new Page<>(currentPage, size), wrapper);
-        List<ProjectDTO> dtoList = pageResult.getRecords().stream()
-                .map(this::enrichDto)
+        final IPage<Project> pageResult = projectMapper.selectPage(new Page<>(currentPage, size), wrapper);
+        final List<Project> records = pageResult.getRecords();
+
+        // 批量预加载 owner，避免 N+1 查询
+        final List<Long> ownerIds = records.stream()
+                .map(Project::getOwnerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        final Map<Long, User> ownerMap = ownerIds.isEmpty()
+                ? Collections.emptyMap()
+                : userService.getByIds(ownerIds);
+
+        final List<ProjectDTO> dtoList = records.stream()
+                .map(p -> enrichDto(p, ownerMap))
                 .collect(Collectors.toList());
         return PageResult.of(dtoList, pageResult.getTotal(), currentPage, size);
     }
 
     @Override
-    public Project getProjectById(Long projectId, Long requesterId) {
+    public Project getProjectById(final Long projectId, final Long requesterId) {
         ensureProjectReadable(projectId, requesterId);
         return loadActiveProject(projectId);
     }
 
     @Override
-    public ProjectDTO getProjectDTOById(Long projectId, Long requesterId) {
+    public ProjectDTO getProjectDTOById(final Long projectId, final Long requesterId) {
         ensureProjectReadable(projectId, requesterId);
-        Project project = loadActiveProject(projectId);
+        final Project project = loadActiveProject(projectId);
         return enrichDto(project);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Project createProject(CreateProjectRequestDTO request, Long creatorId) {
-        Long operatorId = Optional.ofNullable(creatorId)
+    public Project createProject(final CreateProjectRequestDTO request, final Long creatorId) {
+        final Long operatorId = Optional.ofNullable(creatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (operatorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
-        Long organizationId = resolveOrganizationId(request.getOrganizationId(), operatorId);
+        final Long organizationId = resolveOrganizationId(request.getOrganizationId(), operatorId);
         ensureProjectCodeUnique(request.getCode(), organizationId, null);
         validateDates(request.getStartDate(), request.getEndDate());
 
-        Project project = projectDtoMapper.toEntity(request);
+        final Project project = projectDtoMapper.toEntity(request);
         project.setOrganizationId(organizationId);
-        project.setStatus(request.getStatus() != null ? request.getStatus() : 1);
+        project.setStatus(request.getStatus() != null ? request.getStatus().getCode() : 1);
         project.setCreatorId(operatorId);
         project.setUpdaterId(operatorId);
         project.setCreateTime(LocalDateTime.now());
@@ -276,15 +343,15 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Project updateProject(Long projectId, UpdateProjectRequestDTO request, Long updaterId) {
-        Long operatorId = Optional.ofNullable(updaterId)
+    public Project updateProject(final Long projectId, final UpdateProjectRequestDTO request, final Long updaterId) {
+        final Long operatorId = Optional.ofNullable(updaterId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (operatorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
 
         ensureProjectWritable(projectId, operatorId);
-        Project existing = loadActiveProject(projectId);
+        final Project existing = loadActiveProject(projectId);
 
         if (StringUtils.isNotBlank(request.getCode()) && !Objects.equals(request.getCode(), existing.getCode())) {
             ensureProjectCodeUnique(request.getCode(), existing.getOrganizationId(), projectId);
@@ -293,7 +360,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
         projectDtoMapper.updateEntity(request, existing);
         if (request.getOrganizationId() != null && !Objects.equals(request.getOrganizationId(), existing.getOrganizationId())) {
-            Long scopedOrganizationId = resolveOrganizationId(request.getOrganizationId(), operatorId);
+            final Long scopedOrganizationId = resolveOrganizationId(request.getOrganizationId(), operatorId);
             existing.setOrganizationId(scopedOrganizationId);
         }
         existing.setUpdaterId(operatorId);
@@ -307,46 +374,52 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteProject(Long projectId, Long deleterId) {
-        Long operatorId = Optional.ofNullable(deleterId)
+    public void deleteProject(final Long projectId, final Long deleterId) {
+        final Long operatorId = Optional.ofNullable(deleterId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (operatorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         ensureProjectWritable(projectId, operatorId);
-        Project project = loadActiveProject(projectId);
-        project.setDeleted(true);
-        project.setDeletedBy(operatorId);
-        project.setUpdaterId(operatorId);
-        projectMapper.updateById(project);
+        loadActiveProject(projectId);
+        final int updated = projectMapper.update(null, new LambdaUpdateWrapper<Project>()
+                .eq(Project::getId, projectId)
+                .eq(Project::getDeleted, false)
+                .set(Project::getDeleted, true)
+                .set(Project::getDeletedBy, operatorId)
+                .set(Project::getUpdaterId, operatorId)
+                .set(Project::getUpdateTime, LocalDateTime.now()));
+        if (updated <= 0) {
+            throw new BusinessException(ResultCode.DATA_NOT_FOUND, "项目不存在");
+        }
         projectActivityService.recordActivity(projectId, operatorId, "PROJECT_DELETED", "删除项目");
     }
 
     @Override
-    public ProjectStatsDTO getProjectStats(Long projectId, Long requesterId) {
+    public ProjectStatsDTO getProjectStats(final Long projectId, final Long requesterId) {
         ensureProjectReadable(projectId, requesterId);
         loadActiveProject(projectId);
 
-        long taskCount = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
+        final long taskCount = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
                 .eq(com.promanage.service.entity.Task::getProjectId, projectId));
-        long documentCount = documentMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Document>()
+        final long documentCount = documentMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Document>()
                 .eq(com.promanage.service.entity.Document::getProjectId, projectId));
-        long memberCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<ProjectMember>()
+        final long memberCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<ProjectMember>()
                 .eq(ProjectMember::getProjectId, projectId));
-        long changeRequestCount = changeRequestMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.ChangeRequest>()
+        final long changeRequestCount = changeRequestMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.ChangeRequest>()
                 .eq(com.promanage.service.entity.ChangeRequest::getProjectId, projectId));
 
-        long completedTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
+        final long completedTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
                 .eq(com.promanage.service.entity.Task::getProjectId, projectId)
                 .eq(com.promanage.service.entity.Task::getStatus, 3));
-        long inProgressTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
+        final long inProgressTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
                 .eq(com.promanage.service.entity.Task::getProjectId, projectId)
                 .eq(com.promanage.service.entity.Task::getStatus, 2));
-        long pendingTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
+        final long pendingTasks = taskMapper.selectCount(new LambdaQueryWrapper<com.promanage.service.entity.Task>()
                 .eq(com.promanage.service.entity.Task::getProjectId, projectId)
                 .eq(com.promanage.service.entity.Task::getStatus, 1));
 
-        ProjectStatsDTO stats = new ProjectStatsDTO();
+        final ProjectStatsDTO stats = new ProjectStatsDTO();
         stats.setProjectId(projectId);
         stats.setTotalTasks((int) taskCount);
         stats.setCompletedTasks((int) completedTasks);
@@ -360,29 +433,48 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
-    public PageResult<ProjectMemberDTO> listProjectMembers(Long projectId, Long requesterId, Integer page, Integer pageSize, Long roleId) {
+    public PageResult<ProjectMemberDTO> listProjectMembers(final Long projectId, final Long requesterId, final Integer page, final Integer pageSize, final Long roleId) {
         ensureProjectReadable(projectId, requesterId);
-        int currentPage = page == null || page < 1 ? 1 : page;
-        int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
+        final int currentPage = page == null || page < 1 ? 1 : page;
+        final int size = pageSize == null || pageSize < 1 ? 20 : pageSize;
 
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId);
         if (roleId != null) {
             wrapper.eq(ProjectMember::getRoleId, roleId);
         }
         wrapper.orderByAsc(ProjectMember::getJoinTime);
 
-        IPage<ProjectMember> memberPage = projectMemberMapper.selectPage(new Page<>(currentPage, size), wrapper);
-        List<ProjectMemberDTO> dtoList = memberPage.getRecords().stream()
-                .map(this::toMemberDto)
+        final IPage<ProjectMember> memberPage = projectMemberMapper.selectPage(new Page<>(currentPage, size), wrapper);
+        final List<ProjectMember> records = memberPage.getRecords();
+
+        // 批量预加载 user + role，避免 N+1 查询
+        final List<Long> userIds = records.stream()
+                .map(ProjectMember::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        final Map<Long, User> userMap = userIds.isEmpty()
+                ? Collections.emptyMap()
+                : userService.getByIds(userIds);
+
+        final List<Long> roleIds = records.stream()
+                .map(ProjectMember::getRoleId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        final Map<Long, Role> roleMap = loadRolesByIds(roleIds);
+
+        final List<ProjectMemberDTO> dtoList = records.stream()
+                .map(m -> toMemberDto(m, userMap, roleMap))
                 .collect(Collectors.toList());
         return PageResult.of(dtoList, memberPage.getTotal(), currentPage, size);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ProjectMemberDTO addProjectMember(Long projectId, Long userId, Long roleId, Long operatorId) {
-        Long actorId = Optional.ofNullable(operatorId)
+    public ProjectMemberDTO addProjectMember(final Long projectId, final Long userId, final Long roleId, final Long operatorId) {
+        final Long actorId = Optional.ofNullable(operatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (actorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
@@ -392,20 +484,26 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         }
         ensureProjectWritable(projectId, actorId);
 
-        Project project = loadActiveProject(projectId);
-        User targetUser = loadActiveUser(userId);
+        final Project project = loadActiveProject(projectId);
+        final User targetUser = loadActiveUser(userId);
         if (project.getOrganizationId() != null && !Objects.equals(project.getOrganizationId(), targetUser.getOrganizationId())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "用户不属于该项目所在组织");
         }
 
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ProjectMember::getProjectId, projectId)
-               .eq(ProjectMember::getUserId, userId);
-        if (projectMemberMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "用户已经是项目成员");
+        final ProjectMember existingMember = projectMemberMapper.selectWithDeleted(projectId, userId);
+        if (existingMember != null) {
+            if (!existingMember.getDeleted()) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "用户已经是项目成员");
+            }
+            final LocalDateTime now = LocalDateTime.now();
+            projectMemberMapper.restoreMember(existingMember.getId(), roleId, now, actorId, now);
+            
+            final ProjectMember restored = projectMemberMapper.selectById(existingMember.getId());
+            projectActivityService.recordActivity(projectId, actorId, "MEMBER_ADDED", "添加项目成员");
+            return toMemberDto(restored);
         }
 
-        ProjectMember member = new ProjectMember();
+        final ProjectMember member = new ProjectMember();
         member.setProjectId(projectId);
         member.setUserId(userId);
         member.setRoleId(roleId);
@@ -421,61 +519,105 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void removeProjectMember(Long projectId, Long userId, Long operatorId) {
-        Long actorId = Optional.ofNullable(operatorId)
+    public ProjectMemberDTO updateProjectMemberRole(final Long projectId, final Long userId, final Long roleId, final Long operatorId) {
+        final Long actorId = Optional.ofNullable(operatorId)
+                .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
+        if (actorId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+        }
+        if (roleId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "角色ID不能为空");
+        }
+
+        ensureProjectWritable(projectId, actorId);
+
+        final Role role = roleService.getById(roleId);
+        if (role == null || role.getDeleted()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
+        }
+
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ProjectMember::getProjectId, projectId)
+               .eq(ProjectMember::getUserId, userId);
+        final ProjectMember member = projectMemberMapper.selectOne(wrapper);
+        if (member == null || member.getDeleted()) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "项目成员不存在");
+        }
+
+        member.setRoleId(roleId);
+        member.setUpdaterId(actorId);
+        member.setUpdateTime(LocalDateTime.now());
+        projectMemberMapper.updateById(member);
+
+        projectActivityService.recordActivity(projectId, actorId, "MEMBER_ROLE_UPDATED", "更新项目成员角色");
+        return toMemberDto(member);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void removeProjectMember(final Long projectId, final Long userId, final Long operatorId) {
+        final Long actorId = Optional.ofNullable(operatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (actorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         ensureProjectWritable(projectId, actorId);
 
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId)
                .eq(ProjectMember::getUserId, userId);
-        ProjectMember member = projectMemberMapper.selectOne(wrapper);
+        final ProjectMember member = projectMemberMapper.selectOne(wrapper);
         if (member == null) {
             throw new BusinessException(ResultCode.DATA_NOT_FOUND, "项目成员不存在");
         }
         if (Objects.equals(member.getUserId(), loadActiveProject(projectId).getOwnerId())) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "不能移除项目负责人");
         }
-        member.setDeleted(true);
-        member.setUpdaterId(actorId);
-        member.setStatus(0);
-        projectMemberMapper.updateById(member);
+        projectMemberMapper.deleteById(member.getId());
         projectActivityService.recordActivity(projectId, actorId, "MEMBER_REMOVED", "移除项目成员");
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void archive(Long projectId, Long operatorId) {
-        Long actorId = Optional.ofNullable(operatorId)
+    public void archive(final Long projectId, final Long operatorId) {
+        final Long actorId = Optional.ofNullable(operatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (actorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         ensureProjectWritable(projectId, actorId);
-        Project project = loadActiveProject(projectId);
+        final Project project = loadActiveProject(projectId);
         project.setStatus(3);
         project.setUpdaterId(actorId);
         project.setUpdateTime(LocalDateTime.now());
         projectMapper.updateById(project);
+        // B3: 级联锁定所有未完成任务（BLOCKED=5，可恢复；不用 CANCELLED=4 因为那是终态）
+        final Task lockUpdate = new Task();
+        lockUpdate.setStatus(com.promanage.common.enums.TaskStatus.BLOCKED.getCode()); // 5=BLOCKED
+        lockUpdate.setUpdaterId(actorId);
+        lockUpdate.setUpdateTime(LocalDateTime.now());
+        taskMapper.update(lockUpdate, new LambdaQueryWrapper<Task>()
+                .eq(Task::getProjectId, projectId)
+                .ne(Task::getStatus, 3) // 排除已完成
+                .eq(Task::getDeleted, false));
+        log.info("项目 {} 归档，已锁定未完成任务", projectId);
         projectActivityService.recordActivity(projectId, actorId, "PROJECT_ARCHIVED", "归档项目");
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void unarchive(Long projectId, Long operatorId) {
-        Long actorId = Optional.ofNullable(operatorId)
+    public void unarchive(final Long projectId, final Long operatorId) {
+        final Long actorId = Optional.ofNullable(operatorId)
                 .orElseGet(() -> SecurityUtils.getCurrentUserId().orElse(null));
         if (actorId == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
         }
         ensureProjectWritable(projectId, actorId);
-        Project project = loadActiveProject(projectId);
+        final Project project = loadActiveProject(projectId);
         if (!Objects.equals(project.getStatus(), 3)) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "项目未处于归档状态");
         }
+        // B3 注意：归档时任务被锁定(status=4)，取消归档不自动恢复——需 PM 手动评估
         project.setStatus(1);
         project.setUpdaterId(actorId);
         project.setUpdateTime(LocalDateTime.now());
@@ -484,44 +626,44 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
-    public boolean isProjectAdmin(Long projectId, Long userId) {
+    public boolean isProjectAdmin(final Long projectId, final Long userId) {
         return permissionService.isProjectAdmin(userId, projectId);
     }
 
     @Override
-    public boolean isProjectMember(Long projectId, Long userId) {
+    public boolean isProjectMember(final Long projectId, final Long userId) {
         return permissionService.isProjectMember(userId, projectId);
     }
 
     @Override
-    public boolean isMemberOrAdmin(Long projectId, Long userId) {
+    public boolean isMemberOrAdmin(final Long projectId, final Long userId) {
         return isProjectMember(projectId, userId) || isProjectAdmin(projectId, userId);
     }
 
     @Override
     @Deprecated
-    public List<ProjectMemberDTO> listMembersByRole(Long projectId, Long userId, Long roleId) {
-        PageResult<ProjectMemberDTO> result = listProjectMembers(projectId, userId, 1, Integer.MAX_VALUE, roleId);
+    public List<ProjectMemberDTO> listMembersByRole(final Long projectId, final Long userId, final Long roleId) {
+        final PageResult<ProjectMemberDTO> result = listProjectMembers(projectId, userId, 1, Integer.MAX_VALUE, roleId);
         return result.getList() == null ? Collections.emptyList() : result.getList();
     }
 
     @Override
     @Deprecated
-    public PageResult<Project> listUserProjects(Long userId, Integer page, Integer pageSize, Integer status, String keyword) {
-        PageResult<ProjectDTO> dtoResult = listProjects(userId, page, pageSize, keyword, status, null);
-        List<Project> projects = dtoResult.getList() == null ? Collections.emptyList() : dtoResult.getList().stream()
+    public PageResult<Project> listUserProjects(final Long userId, final Integer page, final Integer pageSize, final Integer status, final String keyword) {
+        final PageResult<ProjectDTO> dtoResult = listProjects(userId, page, pageSize, keyword, status, null);
+        final List<Project> projects = dtoResult.getList() == null ? Collections.emptyList() : dtoResult.getList().stream()
                 .map(dto -> {
-                    Project project = new Project();
+                    final Project project = new Project();
                     project.setId(dto.getId());
                     project.setName(dto.getName());
                     project.setCode(dto.getCode());
                     project.setDescription(dto.getDescription());
-                    project.setStatus(dto.getStatus());
+                    project.setStatus(dto.getStatus() != null ? dto.getStatus().getCode() : null);
                     project.setOwnerId(dto.getOwnerId());
                     project.setOrganizationId(dto.getOrganizationId());
                     project.setStartDate(dto.getStartDate());
                     project.setEndDate(dto.getEndDate());
-                    project.setPriority(dto.getPriority());
+                    project.setPriority(dto.getPriority() != null ? dto.getPriority().getCode() : null);
                     project.setProgress(dto.getProgress());
                     project.setTags(dto.getTags());
                     project.setIcon(dto.getIcon());
@@ -537,13 +679,33 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     @Deprecated
-    public PageResult<Project> listUserProjects(Long userId, Integer page, Integer pageSize, Integer status) {
+    public PageResult<Project> listUserProjects(final Long userId, final Integer page, final Integer pageSize, final Integer status) {
         return listUserProjects(userId, page, pageSize, status, null);
     }
 
     @Override
+    public boolean checkCodeExists(final String code, final Long requesterId) {
+        if (StringUtils.isBlank(code)) {
+            return false;
+        }
+        Long organizationId = null;
+        try {
+            organizationId = resolveOrganizationId(null, requesterId);
+        } catch (Exception e) {
+            log.warn("检查项目编码时获取组织ID失败, code={}, requesterId={}, err={}", code, requesterId, e.getMessage());
+        }
+
+        final LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Project::getCode, code);
+        if (organizationId != null) {
+            wrapper.eq(Project::getOrganizationId, organizationId);
+        }
+        return projectMapper.selectCount(wrapper) > 0;
+    }
+
+    @Override
     @Transactional(readOnly = true)
-    public List<Project> listByIds(List<Long> projectIds) {
+    public List<Project> listByIds(final java.util.Collection<? extends java.io.Serializable> projectIds) {
         log.info("批量查询项目, projectIds={}", projectIds);
         
         if (projectIds == null || projectIds.isEmpty()) {

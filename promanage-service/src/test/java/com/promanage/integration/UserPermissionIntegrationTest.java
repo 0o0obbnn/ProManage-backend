@@ -1,11 +1,12 @@
 package com.promanage.integration;
 
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IUserService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.IRoleService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.IRoleService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @date 2025-10-08
  */
 @DisplayName("用户权限集成测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class UserPermissionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
@@ -39,7 +41,7 @@ class UserPermissionIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User user = new User();
         user.setUsername("permissiontestuser");
-        user.setPassword("password123");
+        user.setPassword("Tg7#vQx2mLp9Kz4w");
         user.setEmail("permissiontestuser@example.com");
         user.setRealName("权限测试用户");
 

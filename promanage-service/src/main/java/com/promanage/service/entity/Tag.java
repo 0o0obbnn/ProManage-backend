@@ -21,6 +21,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tags")
 @Schema(description = "标签信息")
 public class Tag extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 标签名称

@@ -1,16 +1,18 @@
 package com.promanage.api;
 
+import com.promanage.api.dto.request.AddProjectMemberRequest;
 import com.promanage.api.dto.request.LoginRequest;
+import com.promanage.api.support.IntegrationTestDataSeeder;
 import com.promanage.dto.ProjectRequest;
 import com.promanage.common.domain.Result;
 import com.promanage.common.result.PageResult;
-import com.promanage.service.entity.Project;
 import com.promanage.dto.ProjectStatsDTO;
 import com.promanage.service.entity.ProjectActivity;
 import com.promanage.service.dto.ProjectMemberDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -22,13 +24,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.junit.jupiter.api.AfterEach;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 public class ProjectIntegrationTest {
 
     @LocalServerPort
@@ -37,16 +44,23 @@ public class ProjectIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @Autowired
+    private IntegrationTestDataSeeder testDataSeeder;
+
     private String baseUrl;
     private String token;
+    private IntegrationTestDataSeeder.SeededUsers seededUsers;
+    private final List<Long> createdProjectIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         baseUrl = "http://localhost:" + port + "/api/v1";
+        seededUsers = testDataSeeder.seedUsers();
+
         // 登录获取token
         LoginRequest loginRequest = new LoginRequest();
-        loginRequest.setUsername("admin");
-        loginRequest.setPassword("Test@2024!Abc");
+        loginRequest.setEmail(seededUsers.adminEmail());
+        loginRequest.setPassword(seededUsers.adminPassword());
         ResponseEntity<Result<Map<String, Object>>> response = restTemplate.exchange(
                 baseUrl + "/auth/login",
                 HttpMethod.POST,
@@ -64,21 +78,37 @@ public class ProjectIntegrationTest {
         return headers;
     }
 
+    @AfterEach
+    void cleanup() {
+        for (Long projectId : createdProjectIds) {
+            try {
+                restTemplate.exchange(
+                        baseUrl + "/projects/" + projectId,
+                        HttpMethod.DELETE,
+                        new HttpEntity<>(getHeaders()),
+                        new ParameterizedTypeReference<Result<Void>>() {}
+                );
+            } catch (Exception e) {
+                // best-effort cleanup
+            }
+        }
+        createdProjectIds.clear();
+    }
+
     @Test
     @DisplayName("创建、获取、更新和删除项目")
     void shouldCreateReadUpdateDeleteProject() {
         // 1. 创建项目
-        ProjectRequest createRequest = new ProjectRequest();
-        createRequest.setName("集成测试项目");
-        createRequest.setCode("INT-TEST-001");
+        String projectCode = nextProjectCode("CRUD");
+        ProjectRequest createRequest = newProjectRequest("集成测试项目", projectCode);
         createRequest.setDescription("这是一个集成测试项目");
 
         HttpEntity<ProjectRequest> createEntity = new HttpEntity<>(createRequest, getHeaders());
         ResponseEntity<Result<Map<String, Object>>> createResponse = restTemplate.exchange(baseUrl + "/projects", HttpMethod.POST, createEntity, new ParameterizedTypeReference<Result<Map<String, Object>>>() {});
         assertThat(createResponse.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(createResponse.getBody().getData()).isNotNull();
-        Integer projectIdInt = (Integer) createResponse.getBody().getData().get("id");
-        Long projectId = projectIdInt.longValue();
+        Long projectId = toLong(createResponse.getBody().getData().get("id"));
+        createdProjectIds.add(projectId);
 
 
         // 2. 获取项目
@@ -87,7 +117,7 @@ public class ProjectIntegrationTest {
         assertThat(getResponse.getStatusCode().is2xxSuccessful()).isTrue();
         Map<String, Object> projectMap = getResponse.getBody().getData();
         assertThat(projectMap.get("name")).isEqualTo("集成测试项目");
-        assertThat(projectMap.get("code")).isEqualTo("INT-TEST-001");
+        assertThat(projectMap.get("code")).isEqualTo(projectCode);
 
         // 3. 更新项目
         ProjectRequest updateRequest = new ProjectRequest();
@@ -107,20 +137,18 @@ public class ProjectIntegrationTest {
 
         // 验证删除
         ResponseEntity<Result<Map<String, Object>>> getAfterDeleteResponse = restTemplate.exchange(baseUrl + "/projects/" + projectId, HttpMethod.GET, getEntity, new ParameterizedTypeReference<Result<Map<String, Object>>>() {});
-        assertThat(getAfterDeleteResponse.getStatusCode().is2xxSuccessful()).isTrue();
-        Map<String, Object> deletedProjectMap = getAfterDeleteResponse.getBody().getData();
-        assertThat(deletedProjectMap.get("deleted")).isEqualTo(true);
+        assertThat(getAfterDeleteResponse.getStatusCode().is4xxClientError()
+                || (getAfterDeleteResponse.getBody() != null && !Integer.valueOf(200).equals(getAfterDeleteResponse.getBody().getCode())))
+                .isTrue();
     }
 
     @Test
     @DisplayName("集成测试 - 获取项目统计信息")
     public void testGetProjectStats() {
         // 创建项目以进行测试
-        ProjectRequest createRequest = new ProjectRequest();
-        createRequest.setName("Stats Test Project");
+        ProjectRequest createRequest = newProjectRequest("Stats Test Project", nextProjectCode("STATS"));
         createRequest.setDescription("Project for testing stats");
-        ResponseEntity<Result<Project>> createResponse = createProject(createRequest);
-        Long projectId = createResponse.getBody().getData().getId();
+        Long projectId = createProjectAndGetId(createRequest);
 
         // 调用统计接口
         ResponseEntity<Result<ProjectStatsDTO>> statsResponse = restTemplate.exchange(
@@ -142,10 +170,8 @@ public class ProjectIntegrationTest {
     @DisplayName("集成测试 - 归档和取消归档项目")
     public void testArchiveAndUnarchiveProject() {
         // 创建项目
-        ProjectRequest createRequest = new ProjectRequest();
-        createRequest.setName("Archive Test Project");
-        ResponseEntity<Result<Project>> createResponse = createProject(createRequest);
-        Long projectId = createResponse.getBody().getData().getId();
+        ProjectRequest createRequest = newProjectRequest("Archive Test Project", nextProjectCode("ARCHIVE"));
+        Long projectId = createProjectAndGetId(createRequest);
 
         // 归档项目
         ResponseEntity<Result<Void>> archiveResponse = restTemplate.exchange(
@@ -158,13 +184,13 @@ public class ProjectIntegrationTest {
         assertThat(archiveResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // 验证项目状态是否为已归档 (status=3)
-        ResponseEntity<Result<Project>> getArchivedResponse = getProject(projectId);
-        assertThat(getArchivedResponse.getBody().getData().getStatus()).isEqualTo(3);
+        ResponseEntity<Result<Map<String, Object>>> getArchivedResponse = getProjectMap(projectId);
+        assertThat(getArchivedResponse.getBody().getData().get("status")).isEqualTo("ARCHIVED");
 
 
         // 取消归档项目
         ResponseEntity<Result<Void>> unarchiveResponse = restTemplate.exchange(
-                baseUrl + "/projects/{id}/unarchive",
+                baseUrl + "/projects/{id}/restore",
                 HttpMethod.POST,
                 new HttpEntity<>(getHeaders()),
                 new ParameterizedTypeReference<Result<Void>>() {},
@@ -173,8 +199,8 @@ public class ProjectIntegrationTest {
         assertThat(unarchiveResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // 验证项目状态是否已恢复 (status=0)
-        ResponseEntity<Result<Project>> getUnarchivedResponse = getProject(projectId);
-        assertThat(getUnarchivedResponse.getBody().getData().getStatus()).isEqualTo(0);
+        ResponseEntity<Result<Map<String, Object>>> getUnarchivedResponse = getProjectMap(projectId);
+        assertThat(getUnarchivedResponse.getBody().getData().get("status")).isEqualTo("ACTIVE");
     }
 
 
@@ -182,16 +208,18 @@ public class ProjectIntegrationTest {
     @DisplayName("集成测试 - 获取项目活动")
     public void testGetProjectActivities() {
         // 创建项目
-        ProjectRequest createRequest = new ProjectRequest();
-        createRequest.setName("Activity Test Project");
-        ResponseEntity<Result<Project>> createResponse = createProject(createRequest);
-        Long projectId = createResponse.getBody().getData().getId();
+        ProjectRequest createRequest = newProjectRequest("Activity Test Project", nextProjectCode("ACTIVITY"));
+        Long projectId = createProjectAndGetId(createRequest);
 
         // 添加一个成员以产生活动记录
+        AddProjectMemberRequest memberRequest = new AddProjectMemberRequest();
+        memberRequest.setProjectId(projectId);
+        memberRequest.setUserId(seededUsers.normalUserId());
+        memberRequest.setRoleId(seededUsers.projectMemberRoleId());
         restTemplate.exchange(
-                baseUrl + "/projects/{id}/members?userId=2",
+                baseUrl + "/projects/{id}/members",
                 HttpMethod.POST,
-                new HttpEntity<>(getHeaders()),
+                new HttpEntity<>(memberRequest, getHeaders()),
                 new ParameterizedTypeReference<Result<Void>>() {},
                 projectId
         );
@@ -216,22 +244,19 @@ public class ProjectIntegrationTest {
     @DisplayName("集成测试 - 获取项目成员 - 分页和过滤")
     public void testGetProjectMembersWithFilter() {
         // 创建项目并添加成员
-        ProjectRequest createRequest = new ProjectRequest();
-        createRequest.setName("Member Filter Test Project");
-        ResponseEntity<Result<Project>> createResponse = createProject(createRequest);
-        Long projectId = createResponse.getBody().getData().getId();
+        ProjectRequest createRequest = newProjectRequest("Member Filter Test Project", nextProjectCode("MEMBER"));
+        Long projectId = createProjectAndGetId(createRequest);
 
-        // 添加两个不同角色的成员 (假设用户2和3存在, 角色1和2存在)
-        // 默认添加的成员角色为 4 (Developer)
-        restTemplate.exchange(baseUrl + "/projects/{id}/members?userId=2", HttpMethod.POST, new HttpEntity<>(getHeaders()), Void.class, projectId);
-        // 更新成员角色, 假设有这样一个接口, 如果没有, 这个测试需要调整
-        // 暂时我们只测试默认角色的过滤
-        // restTemplate.exchange("/api/projects/{id}/members/2?roleId=1", HttpMethod.PUT, new HttpEntity<>(getHeaders()), Void.class, projectId);
+        AddProjectMemberRequest memberRequest = new AddProjectMemberRequest();
+        memberRequest.setProjectId(projectId);
+        memberRequest.setUserId(seededUsers.normalUserId());
+        memberRequest.setRoleId(seededUsers.projectMemberRoleId());
+        restTemplate.exchange(baseUrl + "/projects/{id}/members", HttpMethod.POST, new HttpEntity<>(memberRequest, getHeaders()), Void.class, projectId);
 
 
         // 按角色ID过滤获取成员列表
         ResponseEntity<Result<PageResult<ProjectMemberDTO>>> memberResponse = restTemplate.exchange(
-                baseUrl + "/projects/{id}/members?roleId=4", // 过滤 Developer 角色
+                baseUrl + "/projects/{id}/members?roleId=" + seededUsers.projectMemberRoleId(),
                 HttpMethod.GET,
                 new HttpEntity<>(getHeaders()),
                 new ParameterizedTypeReference<Result<PageResult<ProjectMemberDTO>>>() {},
@@ -241,25 +266,51 @@ public class ProjectIntegrationTest {
         assertThat(memberResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(memberResponse.getBody()).isNotNull();
         assertThat(memberResponse.getBody().getData().getList()).isNotEmpty();
-        assertThat(memberResponse.getBody().getData().getList().get(0).getRoleId()).isEqualTo(4L);
+        assertThat(memberResponse.getBody().getData().getList().get(0).getRoleId()).isEqualTo(seededUsers.projectMemberRoleId());
     }
 
 
-    private ResponseEntity<Result<Project>> createProject(ProjectRequest request) {
-        return restTemplate.exchange(
+    private Long createProjectAndGetId(ProjectRequest request) {
+        ResponseEntity<Result<Map<String, Object>>> response = restTemplate.exchange(
                 baseUrl + "/projects",
                 HttpMethod.POST,
                 new HttpEntity<>(request, getHeaders()),
-                new ParameterizedTypeReference<Result<Project>>() {}
+                new ParameterizedTypeReference<Result<Map<String, Object>>>() {}
         );
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getData()).isNotNull();
+        Long projectId = toLong(response.getBody().getData().get("id"));
+        createdProjectIds.add(projectId);
+        return projectId;
     }
 
-    private ResponseEntity<Result<Project>> getProject(Long projectId) {
+    private ProjectRequest newProjectRequest(String name, String code) {
+        ProjectRequest request = new ProjectRequest();
+        request.setName(name);
+        request.setCode(code);
+        request.setOwnerId(seededUsers.adminUserId());
+        request.setStartDate(LocalDate.now());
+        request.setType("WEB");
+        request.setColor("#1890FF");
+        return request;
+    }
+
+    private String nextProjectCode(String prefix) {
+        String suffix = Long.toUnsignedString(System.nanoTime(), 36).toUpperCase();
+        return ("IT_" + prefix + "_" + suffix).substring(0, Math.min(50, ("IT_" + prefix + "_" + suffix).length()));
+    }
+
+    private Long toLong(Object value) {
+        return ((Number) value).longValue();
+    }
+
+    private ResponseEntity<Result<Map<String, Object>>> getProjectMap(Long projectId) {
         return restTemplate.exchange(
                 baseUrl + "/projects/{id}",
                 HttpMethod.GET,
                 new HttpEntity<>(getHeaders()),
-                new ParameterizedTypeReference<Result<Project>>() {},
+                new ParameterizedTypeReference<Result<Map<String, Object>>>() {},
                 projectId
         );
     }

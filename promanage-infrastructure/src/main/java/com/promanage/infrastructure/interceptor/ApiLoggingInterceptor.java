@@ -1,5 +1,6 @@
 package com.promanage.infrastructure.interceptor;
 
+import java.util.Locale;
 import com.promanage.common.util.IpUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -29,27 +30,27 @@ public class ApiLoggingInterceptor implements HandlerInterceptor {
     private static final String REQUEST_ID_ATTRIBUTE = "requestId";
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+    public boolean preHandle(final HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         // 记录请求开始时间
-        long startTime = System.currentTimeMillis();
+        final long startTime = System.currentTimeMillis();
         request.setAttribute(START_TIME_ATTRIBUTE, startTime);
 
         // 生成请求ID
-        String requestId = generateRequestId();
+        final String requestId = generateRequestId();
         request.setAttribute(REQUEST_ID_ATTRIBUTE, requestId);
 
         // 记录请求信息
-        String clientIp = IpUtils.getClientIpAddress(request);
-        String method = request.getMethod();
-        String uri = request.getRequestURI();
-        String queryString = request.getQueryString();
+        final String clientIp = IpUtils.getClientIpAddress(request);
+        final String method = request.getMethod();
+        final String uri = request.getRequestURI();
+        final String queryString = request.getQueryString();
 
         log.info("API请求开始 - RequestId: {}, IP: {}, Method: {}, URI: {}, Params: {}",
                 requestId, clientIp, method, uri, queryString);
 
         // 记录请求头（可选，避免记录敏感信息）
         if (log.isDebugEnabled()) {
-            Map<String, String> headers = getRequestHeaders(request);
+            final Map<String, String> headers = getRequestHeaders(request);
             log.debug("请求头 - RequestId: {}, Headers: {}", requestId, headers);
         }
 
@@ -62,18 +63,18 @@ public class ApiLoggingInterceptor implements HandlerInterceptor {
     }
 
     @Override
-    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
+    public void afterCompletion(final HttpServletRequest request, final HttpServletResponse response, Object handler, final Exception ex) throws Exception {
         // 计算请求处理时间
-        Long startTime = (Long) request.getAttribute(START_TIME_ATTRIBUTE);
-        String requestId = (String) request.getAttribute(REQUEST_ID_ATTRIBUTE);
+        final Long startTime = (Long) request.getAttribute(START_TIME_ATTRIBUTE);
+        final String requestId = (String) request.getAttribute(REQUEST_ID_ATTRIBUTE);
 
         if (startTime != null) {
-            long endTime = System.currentTimeMillis();
-            long duration = endTime - startTime;
+            final long endTime = System.currentTimeMillis();
+            final long duration = endTime - startTime;
 
-            String method = request.getMethod();
-            String uri = request.getRequestURI();
-            int status = response.getStatus();
+            final String method = request.getMethod();
+            final String uri = request.getRequestURI();
+            final int status = response.getStatus();
 
             // 记录请求完成信息
             if (ex != null) {
@@ -90,18 +91,18 @@ public class ApiLoggingInterceptor implements HandlerInterceptor {
      * 生成请求ID
      */
     private String generateRequestId() {
-        return String.format("%d-%d", System.currentTimeMillis(), (int)(Math.random() * 10000));
+        return String.format("%d-%d", System.currentTimeMillis(), (int)(Math.random() * 10_000));
     }
 
     /**
      * 获取请求头信息
      */
-    private Map<String, String> getRequestHeaders(HttpServletRequest request) {
-        Map<String, String> headers = new HashMap<>();
-        Enumeration<String> headerNames = request.getHeaderNames();
+    private Map<String, String> getRequestHeaders(final HttpServletRequest request) {
+        final Map<String, String> headers = new HashMap<>();
+        final Enumeration<String> headerNames = request.getHeaderNames();
 
         while (headerNames.hasMoreElements()) {
-            String headerName = headerNames.nextElement();
+            final String headerName = headerNames.nextElement();
             // 过滤敏感信息
             if (!isSensitiveHeader(headerName)) {
                 headers.put(headerName, request.getHeader(headerName));
@@ -114,8 +115,8 @@ public class ApiLoggingInterceptor implements HandlerInterceptor {
     /**
      * 判断是否为敏感请求头
      */
-    private boolean isSensitiveHeader(String headerName) {
-        String lowerName = headerName.toLowerCase();
+    private boolean isSensitiveHeader(final String headerName) {
+        final String lowerName = headerName.toLowerCase(Locale.ROOT);
         return lowerName.contains("authorization") ||
                lowerName.contains("token") ||
                lowerName.contains("password") ||

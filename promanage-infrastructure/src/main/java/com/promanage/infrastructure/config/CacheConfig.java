@@ -75,7 +75,7 @@ public class CacheConfig implements CachingConfigurer {
      * @return CacheResolver instance
      */
     @Bean
-    public CacheResolver customCacheResolver(CacheManager cacheManager) {
+    public CacheResolver customCacheResolver(final CacheManager cacheManager) {
         return new SimpleCacheResolver(cacheManager);
     }
 
@@ -86,9 +86,9 @@ public class CacheConfig implements CachingConfigurer {
      * Handles different parameter types appropriately.
      * </p>
      */
+    @Slf4j
     public static class CustomKeyGenerator implements KeyGenerator {
 
-        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CustomKeyGenerator.class);
 
         /**
          * Key prefix separator
@@ -110,23 +110,21 @@ public class CacheConfig implements CachingConfigurer {
          */
         @Override
         @NonNull
-        public Object generate(@NonNull Object target, @NonNull Method method, Object... params) {
-            StringBuilder keyBuilder = new StringBuilder();
+        public Object generate(@NonNull final Object target, @NonNull final Method method, final Object... params) {
+            final StringBuilder keyBuilder = new StringBuilder();
 
             // Add class name (simple name for readability)
-            keyBuilder.append(target.getClass().getSimpleName());
-            keyBuilder.append(KEY_SEPARATOR);
-
-            // Add method name
-            keyBuilder.append(method.getName());
+            keyBuilder.append(target.getClass().getSimpleName())
+                      .append(KEY_SEPARATOR)
+                      .append(method.getName());
 
             // Add parameters if present
             if (params != null && params.length > 0) {
-                keyBuilder.append(KEY_SEPARATOR);
-                keyBuilder.append(generateParamsKey(params));
+                keyBuilder.append(KEY_SEPARATOR)
+                          .append(generateParamsKey(params));
             }
 
-            String key = keyBuilder.toString();
+            final String key = keyBuilder.toString();
             log.debug("Generated cache key: {}", key);
             return key;
         }
@@ -137,15 +135,15 @@ public class CacheConfig implements CachingConfigurer {
          * @param params Method parameters
          * @return Parameters key string
          */
-        private String generateParamsKey(Object[] params) {
+        private String generateParamsKey(final Object... params) {
             if (params == null || params.length == 0) {
                 return "";
             }
 
-            StringBuilder paramsBuilder = new StringBuilder();
+            final StringBuilder paramsBuilder = new StringBuilder();
 
             for (int i = 0; i < params.length; i++) {
-                Object param = params[i];
+                final Object param = params[i];
 
                 if (i > 0) {
                     paramsBuilder.append(PARAM_SEPARATOR);
@@ -177,9 +175,9 @@ public class CacheConfig implements CachingConfigurer {
      * failures from breaking the application.
      * </p>
      */
+    @Slf4j
     public static class CustomCacheErrorHandler extends SimpleCacheErrorHandler {
 
-        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CustomCacheErrorHandler.class);
 
         /**
          * Handle cache get errors
@@ -189,9 +187,9 @@ public class CacheConfig implements CachingConfigurer {
          * @param key Cache key
          */
         @Override
-        public void handleCacheGetError(@NonNull RuntimeException exception,
-                                       @NonNull org.springframework.cache.Cache cache,
-                                       @NonNull Object key) {
+        public void handleCacheGetError(@NonNull final RuntimeException exception,
+                                       @NonNull final org.springframework.cache.Cache cache,
+                                       @NonNull final Object key) {
             log.error("Cache GET error - Cache: {}, Key: {}, Error: {}",
                     cache.getName(), key, exception.getMessage(), exception);
             // Don't throw exception - allow fallback to database
@@ -206,9 +204,9 @@ public class CacheConfig implements CachingConfigurer {
          * @param value Cache value
          */
         @Override
-        public void handleCachePutError(@NonNull RuntimeException exception,
-                                       @NonNull org.springframework.cache.Cache cache,
-                                       @NonNull Object key,
+        public void handleCachePutError(@NonNull final RuntimeException exception,
+                                       @NonNull final org.springframework.cache.Cache cache,
+                                       @NonNull final Object key,
                                        Object value) {
             log.error("Cache PUT error - Cache: {}, Key: {}, Error: {}",
                     cache.getName(), key, exception.getMessage(), exception);
@@ -223,9 +221,9 @@ public class CacheConfig implements CachingConfigurer {
          * @param key Cache key
          */
         @Override
-        public void handleCacheEvictError(@NonNull RuntimeException exception,
-                                         @NonNull org.springframework.cache.Cache cache,
-                                         @NonNull Object key) {
+        public void handleCacheEvictError(@NonNull final RuntimeException exception,
+                                         @NonNull final org.springframework.cache.Cache cache,
+                                         @NonNull final Object key) {
             log.error("Cache EVICT error - Cache: {}, Key: {}, Error: {}",
                     cache.getName(), key, exception.getMessage(), exception);
             // Don't throw exception - stale cache is acceptable
@@ -238,8 +236,8 @@ public class CacheConfig implements CachingConfigurer {
          * @param cache Cache instance
          */
         @Override
-        public void handleCacheClearError(@NonNull RuntimeException exception,
-                                         @NonNull org.springframework.cache.Cache cache) {
+        public void handleCacheClearError(@NonNull final RuntimeException exception,
+                                         @NonNull final org.springframework.cache.Cache cache) {
             log.error("Cache CLEAR error - Cache: {}, Error: {}",
                     cache.getName(), exception.getMessage(), exception);
             // Don't throw exception - manual cache cleanup can be done later

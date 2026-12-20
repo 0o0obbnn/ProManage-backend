@@ -1,6 +1,7 @@
 package com.promanage.infrastructure.tenant;
 
 import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.infrastructure.security.TokenBlacklistService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -26,21 +27,30 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class TenantInterceptor implements HandlerInterceptor {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenBlacklistService tokenBlacklistService;
 
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
     @Override
-    public boolean preHandle(@NonNull HttpServletRequest request,
+    public boolean preHandle(@NonNull final HttpServletRequest request,
                             @NonNull HttpServletResponse response,
                             @NonNull Object handler) {
         // Extract token from Authorization header
-        String token = extractToken(request);
+        final String token = extractToken(request);
 
         if (token != null) {
             try {
+                // S3: Skip tenant seeding for blacklisted (logged-out) tokens.
+                // TokenBlacklistService.isBlacklisted fails-safe (returns false) if Redis is down,
+                // so this does not break the request on infrastructure issues.
+                if (tokenBlacklistService.isBlacklisted(token)) {
+                    log.debug("Blacklisted token - skipping tenant context for uri: {}", request.getRequestURI());
+                    return true;
+                }
+
                 // Extract organization ID from JWT token
-                Long organizationId = jwtTokenProvider.getOrganizationIdFromToken(token);
+                final Long organizationId = jwtTokenProvider.getOrganizationIdFromToken(token);
 
                 if (organizationId != null) {
                     TenantContext.setTenantId(organizationId);
@@ -74,8 +84,8 @@ public class TenantInterceptor implements HandlerInterceptor {
      * @param request HttpServletRequest
      * @return JWT token string without Bearer prefix, or null if not present
      */
-    private String extractToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader(AUTHORIZATION_HEADER);
+    private String extractToken(final HttpServletRequest request) {
+        final String bearerToken = request.getHeader(AUTHORIZATION_HEADER);
 
         if (bearerToken != null && bearerToken.startsWith(BEARER_PREFIX)) {
             return bearerToken.substring(BEARER_PREFIX.length());

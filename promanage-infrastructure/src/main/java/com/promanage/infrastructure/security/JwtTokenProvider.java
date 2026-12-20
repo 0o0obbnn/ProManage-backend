@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.stream.Collectors;
 
 /**
  * JWT Token Provider
@@ -87,7 +86,7 @@ public class JwtTokenProvider {
         log.info("Validating JWT configuration...");
 
         // Check if secret is provided
-        if (jwtSecret == null || jwtSecret.trim().isEmpty()) {
+        if (jwtSecret == null || jwtSecret.isBlank()) {
             throw new IllegalStateException(
                 "JWT secret must be configured in application.yml. " +
                 "Set jwt.secret property with a strong random secret (at least 64 characters)."
@@ -107,7 +106,7 @@ public class JwtTokenProvider {
 
         // Check for weak/common secrets using enhanced validation
         if (!JwtSecretGenerator.isStrongSecret(jwtSecret)) {
-            double entropy = JwtSecretGenerator.calculateEntropy(jwtSecret);
+            final double entropy = JwtSecretGenerator.calculateEntropy(jwtSecret);
             log.error("⚠️  SECURITY CRITICAL: JWT secret failed strength validation!");
             log.error("⚠️  Secret entropy: {} bits (minimum required: 256 bits)", String.format("%.2f", entropy));
             log.error("⚠️  Secret length: {} characters (minimum required: 64 characters)", jwtSecret.length());
@@ -139,9 +138,9 @@ public class JwtTokenProvider {
         log.info("✅ JWT configuration validated successfully");
         log.info("   - Secret length: {} characters", jwtSecret.length());
         log.info("   - Access token expiration: {} ms ({} hours)",
-            jwtExpirationMs, jwtExpirationMs / 3600000);
+            jwtExpirationMs, jwtExpirationMs / 3_600_000);
         log.info("   - Refresh token expiration: {} ms ({} days)",
-            jwtRefreshExpirationMs, jwtRefreshExpirationMs / 86400000);
+            jwtRefreshExpirationMs, jwtRefreshExpirationMs / 86_400_000);
         log.info("   - Issuer: {}", jwtIssuer);
     }
 
@@ -151,30 +150,31 @@ public class JwtTokenProvider {
      * @param authentication Spring Security Authentication object
      * @return JWT token string
      */
-    public String generateToken(Authentication authentication) {
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+    public String generateToken(final Authentication authentication) {
+        final UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         return generateToken(userDetails.getUsername(), authentication);
     }
 
     /**
      * Generate JWT token with username and authentication details
      *
+     * <p>NOTE: authorities are NOT embedded in the JWT. The {@link JwtAuthenticationFilter}
+     * reloads authorities from the database on every request via {@code loadUserByUsername}.
+     * This ensures permission changes take effect immediately without token re-issuance,
+     * at the cost of one DB query per request (mitigated by {@code @Cacheable} on
+     * PermissionServiceImpl). Embedding authorities in the JWT would create a stale-permission
+     * window between permission changes and token expiration.</p>
+     *
      * @param username Username
-     * @param authentication Authentication object containing authorities
+     * @param authentication Authentication object (authorities intentionally ignored)
      * @return JWT token string
      */
-    public String generateToken(String username, Authentication authentication) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
-
-        // Extract authorities (roles/permissions)
-        String authorities = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.joining(","));
+    public String generateToken(final String username, Authentication authentication) {
+        final Date now = new Date();
+        final Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
         return Jwts.builder()
                 .subject(username)
-                .claim(CLAIM_KEY_AUTHORITIES, authorities)
                 .issuer(jwtIssuer)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -190,27 +190,30 @@ public class JwtTokenProvider {
      * @param authorities User authorities/roles
      * @return JWT token string
      */
-    public String generateToken(String username, Long userId, String authorities) {
+    public String generateToken(final String username, final Long userId, final String authorities) {
         return generateToken(username, userId, authorities, null);
     }
 
     /**
      * Generate JWT token with username, user ID, and organization ID
      *
+     * <p>NOTE: authorities parameter is accepted for backward compatibility but
+     * intentionally NOT embedded in the token. See {@link #generateToken(String, Authentication)}
+     * for rationale.</p>
+     *
      * @param username Username
      * @param userId User ID
-     * @param authorities User authorities/roles
+     * @param authorities User authorities/roles (ignored — reloaded from DB per request)
      * @param organizationId Organization ID (for multi-tenancy)
      * @return JWT token string
      */
-    public String generateToken(String username, Long userId, String authorities, Long organizationId) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+    public String generateToken(final String username, final Long userId, String authorities, final Long organizationId) {
+        final Date now = new Date();
+        final Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
-        JwtBuilder builder = Jwts.builder()
+        final JwtBuilder builder = Jwts.builder()
                 .subject(username)
                 .claim(CLAIM_KEY_USER_ID, userId)
-                .claim(CLAIM_KEY_AUTHORITIES, authorities)
                 .issuer(jwtIssuer)
                 .issuedAt(now)
                 .expiration(expiryDate);
@@ -231,9 +234,9 @@ public class JwtTokenProvider {
      * @param username Username
      * @return Refresh token string
      */
-    public String generateRefreshToken(String username) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtRefreshExpirationMs);
+    public String generateRefreshToken(final String username) {
+        final Date now = new Date();
+        final Date expiryDate = new Date(now.getTime() + jwtRefreshExpirationMs);
 
         return Jwts.builder()
                 .subject(username)
@@ -250,9 +253,9 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return Username
      */
-    public String getUsernameFromToken(String token) {
+    public String getUsernameFromToken(final String token) {
         try {
-            Claims claims = getClaimsFromToken(token);
+            final Claims claims = getClaimsFromToken(token);
             return claims.getSubject();
         } catch (Exception e) {
             log.error("Failed to extract username from token", e);
@@ -266,10 +269,10 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return User ID
      */
-    public Long getUserIdFromToken(String token) {
+    public Long getUserIdFromToken(final String token) {
         try {
-            Claims claims = getClaimsFromToken(token);
-            Object userId = claims.get(CLAIM_KEY_USER_ID);
+            final Claims claims = getClaimsFromToken(token);
+            final Object userId = claims.get(CLAIM_KEY_USER_ID);
             if (userId instanceof Number) {
                 return ((Number) userId).longValue();
             }
@@ -290,10 +293,10 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return Organization ID, or null if not present in token
      */
-    public Long getOrganizationIdFromToken(String token) {
+    public Long getOrganizationIdFromToken(final String token) {
         try {
-            Claims claims = getClaimsFromToken(token);
-            Object organizationId = claims.get(CLAIM_KEY_ORGANIZATION_ID);
+            final Claims claims = getClaimsFromToken(token);
+            final Object organizationId = claims.get(CLAIM_KEY_ORGANIZATION_ID);
             if (organizationId instanceof Number) {
                 return ((Number) organizationId).longValue();
             }
@@ -307,12 +310,16 @@ public class JwtTokenProvider {
     /**
      * Extract authorities from JWT token
      *
+     * @deprecated Authorities are no longer embedded in the JWT token.
+     *             This method always returns null for newly issued tokens.
+     *             Use {@code UserDetailsService.loadUserByUsername()} to get current authorities.
      * @param token JWT token
-     * @return Comma-separated authorities string
+     * @return Comma-separated authorities string (null for new tokens)
      */
-    public String getAuthoritiesFromToken(String token) {
+    @Deprecated
+    public String getAuthoritiesFromToken(final String token) {
         try {
-            Claims claims = getClaimsFromToken(token);
+            final Claims claims = getClaimsFromToken(token);
             return claims.get(CLAIM_KEY_AUTHORITIES, String.class);
         } catch (Exception e) {
             log.error("Failed to extract authorities from token", e);
@@ -326,9 +333,9 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return Expiration date
      */
-    public Date getExpirationDateFromToken(String token) {
+    public Date getExpirationDateFromToken(final String token) {
         try {
-            Claims claims = getClaimsFromToken(token);
+            final Claims claims = getClaimsFromToken(token);
             return claims.getExpiration();
         } catch (Exception e) {
             log.error("Failed to extract expiration date from token", e);
@@ -342,9 +349,10 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return Claims object
      */
-    private Claims getClaimsFromToken(String token) {
+    private Claims getClaimsFromToken(final String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
+                .requireIssuer(jwtIssuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -356,10 +364,11 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return true if token is valid, false otherwise
      */
-    public boolean validateToken(String token) {
+    public boolean validateToken(final String token) {
         try {
             Jwts.parser()
                     .verifyWith(getSigningKey())
+                    .requireIssuer(jwtIssuer)
                     .build()
                     .parseSignedClaims(token);
             return true;
@@ -373,6 +382,8 @@ public class JwtTokenProvider {
             log.error("JWT token is unsupported: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
             log.error("JWT claims string is empty: {}", e.getMessage());
+        } catch (io.jsonwebtoken.IncorrectClaimException e) {
+            log.error("JWT claim validation failed (issuer/subject mismatch): {}", e.getMessage());
         } catch (Exception e) {
             log.error("JWT token validation failed: {}", e.getMessage());
         }
@@ -385,9 +396,9 @@ public class JwtTokenProvider {
      * @param token JWT token
      * @return true if token is expired, false otherwise
      */
-    public boolean isTokenExpired(String token) {
+    public boolean isTokenExpired(final String token) {
         try {
-            Date expiration = getExpirationDateFromToken(token);
+            final Date expiration = getExpirationDateFromToken(token);
             return expiration != null && expiration.before(new Date());
         } catch (Exception e) {
             log.error("Failed to check token expiration", e);
@@ -401,7 +412,7 @@ public class JwtTokenProvider {
      * @return SecretKey for JWT signing
      */
     private SecretKey getSigningKey() {
-        byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+        final byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 

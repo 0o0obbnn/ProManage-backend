@@ -1,7 +1,7 @@
 package com.promanage.api.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.promanage.infrastructure.security.JwtTokenProvider;
+import com.promanage.service.IAuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -14,16 +14,16 @@ import static org.mockito.Mockito.*;
 class NotificationWebSocketHandlerTest {
 
     private NotificationWebSocketHandler handler;
-    private JwtTokenProvider jwtTokenProvider;
+    private IAuthService authService;
     private WebSocketSessionManager sessionManager;
     private WebSocketSession session;
     private HttpHeaders handshakeHeaders;
 
     @BeforeEach
     void setUp() {
-        jwtTokenProvider = mock(JwtTokenProvider.class);
+        authService = mock(IAuthService.class);
         sessionManager = mock(WebSocketSessionManager.class);
-        handler = new NotificationWebSocketHandler(new ObjectMapper(), sessionManager, jwtTokenProvider);
+        handler = new NotificationWebSocketHandler(new ObjectMapper(), sessionManager, authService);
         
         session = mock(WebSocketSession.class);
         handshakeHeaders = new HttpHeaders();
@@ -36,8 +36,8 @@ class NotificationWebSocketHandlerTest {
         String token = "valid-token";
         handshakeHeaders.set("Sec-WebSocket-Protocol", "promanage-auth, " + token);
         
-        when(jwtTokenProvider.validateToken(token)).thenReturn(true);
-        when(jwtTokenProvider.getUserIdFromToken(token)).thenReturn(1L);
+        when(authService.isTokenValid(token)).thenReturn(true);
+        when(authService.extractUserId(token)).thenReturn(1L);
         when(session.getId()).thenReturn("session-1");
 
         handler.afterConnectionEstablished(session);
@@ -50,8 +50,8 @@ class NotificationWebSocketHandlerTest {
     void whenInvalidSubProtocol_thenRejectConnection() throws Exception {
         String token = "invalid-token";
         handshakeHeaders.set("Sec-WebSocket-Protocol", "promanage-auth, " + token);
-        
-        when(jwtTokenProvider.validateToken(token)).thenReturn(false);
+
+        when(authService.isTokenValid(token)).thenReturn(false);
 
         handler.afterConnectionEstablished(session);
 
@@ -64,8 +64,8 @@ class NotificationWebSocketHandlerTest {
         String token = "valid-token";
         when(session.getUri()).thenReturn(URI.create("ws://localhost/ws?token=" + token));
         
-        when(jwtTokenProvider.validateToken(token)).thenReturn(true);
-        when(jwtTokenProvider.getUserIdFromToken(token)).thenReturn(1L);
+        when(authService.isTokenValid(token)).thenReturn(true);
+        when(authService.extractUserId(token)).thenReturn(1L);
         when(session.getId()).thenReturn("session-1");
 
         handler.afterConnectionEstablished(session);

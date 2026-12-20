@@ -4,27 +4,41 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.common.result.PageResult;
+import com.promanage.api.support.MyBatisMapperScanTestConfig;
+import com.promanage.infrastructure.security.SecurityConfig;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.dto.OrganizationSettingsDTO;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
+import com.promanage.dto.mapper.OrganizationDtoMapper;
 import com.promanage.service.IOrganizationService;
+import com.promanage.service.mapper.AuditLogMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.http.MediaType;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.mybatis.spring.mapper.MapperFactoryBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -43,7 +57,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author ProManage Team
  * @date 2025-10-12
  */
-@WebMvcTest(OrganizationController.class)
+@WebMvcTest(
+        value = OrganizationController.class,
+        excludeFilters = @Filter(type = FilterType.ASSIGNABLE_TYPE, classes = MapperFactoryBean.class),
+        properties = "spring.main.lazy-initialization=true"
+)
+@Import({MyBatisMapperScanTestConfig.class, SecurityConfig.class})
 @DisplayName("管理员/成员权限分支回归测试")
 class RoleBasedPermissionTest {
 
@@ -57,6 +76,9 @@ class RoleBasedPermissionTest {
     private IOrganizationService organizationService;
 
     @MockitoBean
+    private OrganizationDtoMapper organizationDtoMapper;
+
+    @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
@@ -66,7 +88,10 @@ class RoleBasedPermissionTest {
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
     @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    private RedisTemplate<String, String> redisTemplate;
+
+    @MockitoBean
+    private AuditLogMapper auditLogMapper;
 
     private User orgAdmin;
     private User orgMember;
@@ -138,7 +163,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+                        .with(authentication(authenticatedUser(100L, "org:update"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.security.passwordMinLength").value(10));
@@ -149,8 +174,8 @@ class RoleBasedPermissionTest {
     void admin_canActivateOrganization() throws Exception {
         doNothing().when(organizationService).activateOrganization(eq(1L), eq(100L));
 
-        mockMvc.perform(put("/api/v1/organizations/{id}/activate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+        mockMvc.perform(post("/api/v1/organizations/{id}/activate", 1L)
+                        .with(authentication(authenticatedUser(100L, "org:update"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -160,29 +185,8 @@ class RoleBasedPermissionTest {
     void admin_canDeactivateOrganization() throws Exception {
         doNothing().when(organizationService).deactivateOrganization(eq(1L), eq(100L));
 
-        mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-    }
-
-    @Test
-    @DisplayName("管理员可以更新订阅计划")
-    void admin_canUpdateSubscriptionPlan() throws Exception {
-        String subscriptionJson = """
-                {
-                    "plan": "ENTERPRISE",
-                    "expiresAt": "2025-12-31T23:59:59"
-                }
-                """;
-
-        doNothing().when(organizationService).updateSubscriptionPlan(eq(1L), eq("ENTERPRISE"), any(LocalDateTime.class), eq(100L));
-
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 1L)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_UPDATE")).password("password")))
+        mockMvc.perform(post("/api/v1/organizations/{id}/deactivate", 1L)
+                        .with(authentication(authenticatedUser(100L, "org:update"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -201,13 +205,10 @@ class RoleBasedPermissionTest {
                         .build())
                 .build();
 
-        when(organizationService.updateOrganizationSettings(eq(1L), any(OrganizationSettingsDTO.class), eq(200L)))
-                .thenThrow(new RuntimeException("无权操作"));
-
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -215,11 +216,8 @@ class RoleBasedPermissionTest {
     @Test
     @DisplayName("成员不能激活组织应返回403")
     void member_cannotActivateOrganization_shouldReturn403() throws Exception {
-        doThrow(new RuntimeException("无权操作")).when(organizationService).activateOrganization(eq(1L), eq(200L));
-
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/activate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+        mockMvc.perform(post("/api/v1/organizations/{id}/activate", 1L)
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -227,32 +225,8 @@ class RoleBasedPermissionTest {
     @Test
     @DisplayName("成员不能停用组织应返回403")
     void member_cannotDeactivateOrganization_shouldReturn403() throws Exception {
-        doThrow(new RuntimeException("无权操作")).when(organizationService).deactivateOrganization(eq(1L), eq(200L));
-
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/deactivate", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403));
-    }
-
-    @Test
-    @DisplayName("成员不能更新订阅计划应返回403")
-    void member_cannotUpdateSubscriptionPlan_shouldReturn403() throws Exception {
-        String subscriptionJson = """
-                {
-                    "plan": "ENTERPRISE",
-                    "expiresAt": "2025-12-31T23:59:59"
-                }
-                """;
-
-        doThrow(new RuntimeException("无权操作")).when(organizationService).updateSubscriptionPlan(eq(1L), eq("ENTERPRISE"), any(LocalDateTime.class), eq(200L));
-
-
-        mockMvc.perform(put("/api/v1/organizations/{id}/subscription", 1L)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(subscriptionJson)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+        mockMvc.perform(post("/api/v1/organizations/{id}/deactivate", 1L)
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -269,7 +243,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(100L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -278,7 +252,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(pageResult);
 
         mockMvc.perform(get("/api/v1/organizations")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -291,7 +265,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(organization);
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(100L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -300,7 +274,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(organization);
 
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -324,7 +298,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(100L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -335,7 +309,7 @@ class RoleBasedPermissionTest {
         mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -370,7 +344,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(settings);
 
         mockMvc.perform(get("/api/v1/organizations/{id}/settings", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(100L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -379,7 +353,7 @@ class RoleBasedPermissionTest {
                 .thenReturn(settings);
 
         mockMvc.perform(get("/api/v1/organizations/{id}/settings", 1L)
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authentication(authenticatedUser(200L, "org:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
@@ -389,20 +363,32 @@ class RoleBasedPermissionTest {
     @Test
     @DisplayName("管理员缺少ORGANIZATION_UPDATE权限不能执行管理操作")
     void admin_withoutUpdatePermission_cannotPerformAdminActions() throws Exception {
-        // 即使是管理员，如果没有ORGANIZATION_UPDATE权限也不能执行管理操作
-        when(organizationService.updateOrganizationSettings(eq(1L), any(OrganizationSettingsDTO.class), eq(100L)))
-                .thenThrow(new RuntimeException("无权操作"));
-
         OrganizationSettingsDTO settings = OrganizationSettingsDTO.builder()
                 .notification(OrganizationSettingsDTO.NotificationSettings.builder()
                         .emailEnabled(true)
+                        .inAppEnabled(true)
+                        .websocketEnabled(true)
+                        .digestFrequencyDays(1)
+                        .build())
+                .security(OrganizationSettingsDTO.SecuritySettings.builder()
+                        .passwordMinLength(8)
+                        .passwordRequireSpecialChar(true)
+                        .sessionTimeoutMinutes(60)
+                        .twoFactorAuthEnabled(false)
+                        .build())
+                .project(OrganizationSettingsDTO.ProjectSettings.builder()
+                        .defaultVisibility("PRIVATE")
+                        .allowPublicProjects(true)
+                        .maxProjects(100)
+                        .maxMembersPerProject(50)
+                        .storageLimitMb(10240L)
                         .build())
                 .build();
 
         mockMvc.perform(put("/api/v1/organizations/{id}/settings", 1L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(settings))
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password"))) // 只有查看权限
+                        .with(authentication(authenticatedUser(100L, "org:view"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
     }
@@ -410,12 +396,22 @@ class RoleBasedPermissionTest {
     @Test
     @DisplayName("成员缺少ORGANIZATION_VIEW权限不能查看组织信息")
     void member_withoutViewPermission_cannotViewOrganization() throws Exception {
-        when(organizationService.getOrganizationById(eq(1L), eq(200L)))
-                .thenThrow(new RuntimeException("无权访问"));
-
         mockMvc.perform(get("/api/v1/organizations/{id}", 1L)
-                        .with(user("mockUser").password("password"))) // 没有任何权限
+                        .with(authentication(authenticatedUser(200L))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
+    }
+
+    private Authentication authenticatedUser(Long userId, String... authorities) {
+        List<GrantedAuthority> grantedAuthorities = new java.util.ArrayList<>();
+        for (String authority : authorities) {
+            grantedAuthorities.add(new SimpleGrantedAuthority(authority));
+        }
+        UsernamePasswordAuthenticationToken authenticationToken =
+                new UsernamePasswordAuthenticationToken("mockUser", "password", grantedAuthorities);
+        Map<String, Object> details = new HashMap<>();
+        details.put("userId", userId);
+        authenticationToken.setDetails(details);
+        return authenticationToken;
     }
 }

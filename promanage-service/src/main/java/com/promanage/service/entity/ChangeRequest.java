@@ -1,7 +1,9 @@
 package com.promanage.service.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.promanage.common.entity.BaseEntity;
+import com.promanage.common.typehandler.ChangeRequestStatusTypeHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -17,9 +19,10 @@ import java.time.LocalDate;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("tb_change_request")
+@TableName(value = "tb_change_request", autoResultMap = true)
 @Schema(description = "变更请求信息")
 public class ChangeRequest extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 变更标题
@@ -44,6 +47,7 @@ public class ChangeRequest extends BaseEntity {
      * DRAFT-草稿, SUBMITTED-已提交, UNDER_REVIEW-审核中, APPROVED-已批准, REJECTED-已拒绝, IMPLEMENTED-已实施, CLOSED-已关闭
      */
     @Schema(description = "变更状态 (DRAFT-草稿, SUBMITTED-已提交, UNDER_REVIEW-审核中, APPROVED-已批准, REJECTED-已拒绝, IMPLEMENTED-已实施, CLOSED-已关闭)", example = "DRAFT")
+    @TableField(value = "status", typeHandler = ChangeRequestStatusTypeHandler.class)
     private String status;
 
     /**
@@ -88,12 +92,14 @@ public class ChangeRequest extends BaseEntity {
      * 预估工时（小时）
      */
     @Schema(description = "预估工时（小时）", example = "16")
+    @TableField("estimated_effort_hours")
     private Integer estimatedEffort;
 
     /**
      * 实际工时（小时）
      */
     @Schema(description = "实际工时（小时）", example = "20")
+    @TableField("actual_effort_hours")
     private Integer actualEffort;
 
     /**
@@ -107,6 +113,30 @@ public class ChangeRequest extends BaseEntity {
      */
     @Schema(description = "标签，多个标签用逗号分隔", example = "UI,用户体验,前端")
     private String tags;
+
+    /**
+     * 回滚计划
+     */
+    @Schema(description = "回滚计划", example = "1.恢复数据库备份 2.切回旧版本镜像")
+    private String rollbackPlan;
+
+    /**
+     * 测试策略
+     */
+    @Schema(description = "测试策略", example = "在预发环境演练升级+回滚全流程")
+    private String testStrategy;
+
+    /**
+     * 影响分析
+     */
+    @Schema(description = "影响分析", example = "影响核心交易链路，需低峰期执行")
+    private String impactAnalysis;
+
+    /**
+     * 变更类型
+     */
+    @Schema(description = "变更类型", example = "DATABASE")
+    private String changeType;
 
     /**
      * 提交时间

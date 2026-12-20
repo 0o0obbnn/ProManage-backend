@@ -4,16 +4,14 @@ import com.promanage.api.exception.GlobalExceptionHandler;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.dto.response.DocumentDownloadInfo;
 import com.promanage.service.entity.Document;
-import com.promanage.service.entity.DocumentAttachment;
-import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.mapper.DocumentAttachmentMapper;
-import com.promanage.service.service.IDocumentFolderService;
-import com.promanage.service.service.IDocumentRelationService;
-import com.promanage.service.service.IDocumentService;
-import com.promanage.service.service.IDocumentVersionService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.ITagService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IDocumentFolderService;
+import com.promanage.service.IDocumentService;
+import com.promanage.service.IDocumentVersionService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.ITagService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IAnalyticsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,7 +23,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +31,6 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,22 +48,23 @@ class DocumentControllerContractTest {
     @Mock
     private IUserService userService;
     @Mock
-    private CommentMapper commentMapper;
+    private IDocumentCommentService documentCommentService;
     @Mock
     private ITagService tagService;
     @Mock
     private IPermissionService permissionService;
     @Mock
-    private IDocumentRelationService documentRelationService;
-    @Mock
-    private DocumentAttachmentMapper documentAttachmentMapper;
+    private IAnalyticsService analyticsService;
 
     @InjectMocks
-    private DocumentController documentController;
+    private DocumentActionController documentActionController;
+
+    @InjectMocks
+    private DocumentQueryController documentQueryController;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(documentController)
+        mockMvc = MockMvcBuilders.standaloneSetup(documentActionController, documentQueryController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -116,118 +113,4 @@ class DocumentControllerContractTest {
         }
     }
 
-    @Test
-    void shouldReturnRelations_whenRequestingDocumentRelations() throws Exception {
-        Document source = new Document();
-        source.setId(100L);
-        source.setProjectId(10L);
-        source.setTitle("源文档");
-
-        Document target = new Document();
-        target.setId(101L);
-        target.setProjectId(10L);
-        target.setTitle("关联文档");
-
-        when(documentService.getById(100L, 99L, false)).thenReturn(source);
-        when(documentRelationService.findRelatedByTags(100L, 5)).thenReturn(List.of(target));
-
-        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-            securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
-
-            mockMvc.perform(get("/api/v1/documents/100/relations").param("limit", "5"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value(200))
-                    .andExpect(jsonPath("$.data.length()").value(1))
-                    .andExpect(jsonPath("$.data[0].target_document.id").value(101));
-        }
-    }
-
-    @Test
-    void shouldCreateRelation_whenValidRequest() throws Exception {
-        Document source = new Document();
-        source.setId(100L);
-        source.setProjectId(10L);
-        source.setTitle("源文档");
-
-        Document target = new Document();
-        target.setId(101L);
-        target.setProjectId(10L);
-        target.setTitle("目标文档");
-
-        when(documentService.getById(100L, 99L, false)).thenReturn(source);
-        when(documentService.getById(101L, 99L, false)).thenReturn(target);
-
-        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-            securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
-
-            mockMvc.perform(post("/api/v1/documents/100/relations")
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {
-                                      "targetDocumentId": 101,
-                                      "relationType": "REFERENCES",
-                                      "description": "参考文档"
-                                    }
-                                    """))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value(200))
-                    .andExpect(jsonPath("$.data.target_document.id").value(101))
-                    .andExpect(jsonPath("$.data.relation_type").value("REFERENCES"));
-        }
-    }
-
-    @Test
-    void shouldListAttachments_whenDocumentExists() throws Exception {
-        Document document = new Document();
-        document.setId(200L);
-        document.setProjectId(10L);
-        document.setTitle("带附件的文档");
-        when(documentService.getById(200L, 99L, false)).thenReturn(document);
-
-        DocumentAttachment attachment = new DocumentAttachment();
-        attachment.setId(1L);
-        attachment.setDocumentId(200L);
-        attachment.setFileName("report.pdf");
-        attachment.setFilePath("/uploads/report.pdf");
-        attachment.setFileSize(204800L);
-        attachment.setMimeType("application/pdf");
-        attachment.setUploaderId(99L);
-        when(documentAttachmentMapper.selectList(any(com.baomidou.mybatisplus.core.conditions.query.QueryWrapper.class)))
-                .thenReturn(List.of(attachment));
-
-        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-            securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
-
-            mockMvc.perform(get("/api/v1/documents/200/attachments"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value(200))
-                    .andExpect(jsonPath("$.data.length()").value(1))
-                    .andExpect(jsonPath("$.data[0].filename").value("report.pdf"))
-                    .andExpect(jsonPath("$.data[0].file_size").value(204800))
-                    .andExpect(jsonPath("$.data[0].content_type").value("application/pdf"));
-        }
-    }
-
-    @Test
-    void shouldUploadAttachment_whenValidFile() throws Exception {
-        Document document = new Document();
-        document.setId(300L);
-        document.setProjectId(10L);
-        document.setTitle("上传附件的文档");
-        when(documentService.getById(300L, 99L, false)).thenReturn(document);
-        when(documentAttachmentMapper.insert(any(DocumentAttachment.class))).thenReturn(1);
-
-        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
-            securityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
-
-            MockMultipartFile file = new MockMultipartFile("file", "notes.txt", "text/plain", "hello".getBytes());
-
-            mockMvc.perform(multipart("/api/v1/documents/300/attachments")
-                            .file(file))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.code").value(200))
-                    .andExpect(jsonPath("$.data.filename").value("notes.txt"))
-                    .andExpect(jsonPath("$.data.content_type").value("text/plain"));
-        }
-    }
 }

@@ -9,6 +9,8 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.promanage.common.enums.Priority;
+
 /**
  * 变更请求响应DTO
  *
@@ -38,8 +40,8 @@ public class ChangeRequestResponse {
     @Schema(description = "变更状态 (DRAFT-草稿, SUBMITTED-已提交, UNDER_REVIEW-审核中, APPROVED-已批准, REJECTED-已拒绝, IMPLEMENTED-已实施, CLOSED-已关闭)", example = "UNDER_REVIEW")
     private String status;
 
-    @Schema(description = "变更优先级 (1-低, 2-中, 3-高, 4-紧急)", example = "2")
-    private Integer priority;
+    @Schema(description = "变更优先级 (LOW/MEDIUM/HIGH/URGENT)", example = "MEDIUM")
+    private Priority priority;
 
     @Schema(description = "影响程度 (LOW-低, MEDIUM-中, HIGH-高, CRITICAL-关键)", example = "MEDIUM")
     private String impactLevel;
@@ -88,6 +90,18 @@ public class ChangeRequestResponse {
 
     @Schema(description = "标签，多个标签用逗号分隔", example = "UI,用户体验,前端")
     private String tags;
+
+    @Schema(description = "回滚计划", example = "1.恢复数据库备份 2.切回旧版本镜像")
+    private String rollbackPlan;
+
+    @Schema(description = "测试策略", example = "在预发环境演练升级+回滚全流程")
+    private String testStrategy;
+
+    @Schema(description = "影响分析", example = "影响核心交易链路，需低峰期执行")
+    private String impactAnalysis;
+
+    @Schema(description = "变更类型", example = "DATABASE")
+    private String changeType;
 
     @Schema(description = "提交时间", example = "2025-10-01T09:00:00")
     private LocalDateTime submittedAt;

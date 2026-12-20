@@ -1,5 +1,6 @@
 package com.promanage.dto;
 
+import com.promanage.common.enums.ProjectStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
@@ -53,8 +54,8 @@ public class CreateProjectRequestDTO {
     @Schema(description = "项目类型", example = "SOFTWARE")
     private String type;
 
-    @Schema(description = "项目状态 (0-规划中,1-进行中,2-已完成,3-已归档)", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态 (PLANNING/ACTIVE/COMPLETED/ARCHIVED/SUSPENDED)", example = "ACTIVE")
+    private ProjectStatus status;
 
     @Schema(description = "项目主题色", example = "#1890FF")
     private String color;

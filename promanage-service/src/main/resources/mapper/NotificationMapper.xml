@@ -68,8 +68,60 @@
     <!-- 根据相关数据查找通知 -->
     <select id="findByRelatedData" resultType="com.promanage.service.entity.Notification">
         SELECT * FROM tb_notification
-        WHERE related_id = #{relatedId} AND related_type = #{relatedType} AND deleted = false
+        WHERE related_id = #{relatedId} AND related_type = #{relatedType}
+              AND user_id = #{userId} AND deleted = false
         ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询达到摘要窗口的通知分发候选 -->
+    <select id="findDispatchableDigestCandidates"
+            resultType="com.promanage.service.dto.response.NotificationDigestDispatchCandidate">
+        SELECT
+            n.user_id AS userId,
+            n.type AS eventType,
+            r.digest_mode AS digestMode,
+            COALESCE(r.digest_window_minutes, 0) AS digestWindowMinutes,
+            COUNT(*) AS pendingCount,
+            MAX(n.create_time) AS lastCreateTime
+        FROM tb_notification n
+        JOIN tb_notification_rules r
+            ON r.user_id = n.user_id
+           AND r.event_type = n.type
+           AND r.channel = 'IN_APP'
+           AND r.enabled = true
+        WHERE n.deleted = false
+          AND n.digest_dispatched = false
+          AND r.digest_mode &lt;&gt; 'INSTANT'
+        GROUP BY n.user_id, n.type, r.digest_mode, r.digest_window_minutes
+        HAVING MIN(n.create_time) &lt;= CURRENT_TIMESTAMP - (COALESCE(r.digest_window_minutes, 0) * INTERVAL '1' MINUTE)
+    </select>
+
+    <!-- 标记摘要通知已分发 -->
+    <update id="markDigestDispatched">
+        UPDATE tb_notification
+        SET digest_dispatched = true,
+            digest_dispatch_time = CURRENT_TIMESTAMP,
+            update_time = CURRENT_TIMESTAMP
+        WHERE user_id = #{userId}
+          AND type = #{eventType}
+          AND deleted = false
+          AND digest_dispatched = false
+          AND create_time &lt;= #{cutoffTime}
+    </update>
+
+    <!-- 查询用户待摘要分发通知总数 -->
+    <select id="countPendingDigestByUserId" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_notification n
+        JOIN tb_notification_rules r
+            ON r.user_id = n.user_id
+           AND r.event_type = n.type
+           AND r.channel = 'IN_APP'
+           AND r.enabled = true
+        WHERE n.user_id = #{userId}
+          AND n.deleted = false
+          AND n.digest_dispatched = false
+          AND r.digest_mode &lt;&gt; 'INSTANT'
     </select>
 
 </mapper>

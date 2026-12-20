@@ -57,10 +57,6 @@ class WebSocketMessageServiceTest {
 
     @Test
     void testSendNotificationToUsers() {
-        // 模拟返回true
-        when(sessionManager.sendMessageToUser(any(Long.class), any(WebSocketMessage.class)))
-                .thenReturn(true);
-
         List<Long> userIds = Arrays.asList(1L, 2L, 3L);
 
         // 批量发送通知

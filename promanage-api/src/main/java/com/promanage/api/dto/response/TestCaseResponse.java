@@ -7,6 +7,12 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
+import com.promanage.common.enums.EngineType;
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ReviewStatus;
+import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TestCaseSource;
+import com.promanage.common.enums.TestCaseStatus;
 
 /**
  * 测试用例响应DTO
@@ -49,11 +55,11 @@ public class TestCaseResponse {
     @Schema(description = "测试用例类型 (FUNCTIONAL/PERFORMANCE/SECURITY/UI/INTEGRATION/REGRESSION/ACCEPTANCE)", example = "FUNCTIONAL")
     private String type;
 
-    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "3")
-    private Integer status;
+    @Schema(description = "测试用例状态", example = "PASSED")
+    private TestCaseStatus status;
 
-    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "2")
-    private Integer priority;
+    @Schema(description = "优先级", example = "MEDIUM")
+    private Priority priority;
 
     @Schema(description = "所属项目ID", example = "1")
     private Long projectId;
@@ -118,8 +124,8 @@ public class TestCaseResponse {
     @Schema(description = "失败原因", example = "登录按钮点击无响应")
     private String failureReason;
 
-    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "2")
-    private Integer severity;
+    @Schema(description = "严重程度 (TRIVIAL/MINOR/MAJOR/CRITICAL/BLOCKER)", example = "MINOR")
+    private Severity severity;
 
     @Schema(description = "最后执行时间", example = "2025-10-08T14:30:00")
     private LocalDateTime lastExecutedAt;
@@ -144,4 +150,16 @@ public class TestCaseResponse {
 
     @Schema(description = "执行历史数量", example = "5")
     private Integer executionCount;
+
+    @Schema(description = "来源", example = "AI")
+    private TestCaseSource source;
+
+    @Schema(description = "审核状态", example = "APPROVED")
+    private ReviewStatus reviewStatus;
+
+    @Schema(description = "生成引擎", example = "API")
+    private EngineType engineType;
+
+    @Schema(description = "AI置信度", example = "0.95")
+    private Double aiConfidence;
 }

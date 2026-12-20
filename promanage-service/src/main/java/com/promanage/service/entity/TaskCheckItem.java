@@ -21,6 +21,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tb_task_check_item")
 @Schema(description = "任务检查项信息")
 public class TaskCheckItem extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 任务ID

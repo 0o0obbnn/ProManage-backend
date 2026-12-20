@@ -25,13 +25,13 @@ public class ProjectNotificationStrategy implements NotificationStrategy {
     private final ProjectMemberMapper projectMemberMapper;
 
     @Override
-    public List<Long> getRecipients(Long relatedId, String relatedType, Long operatorId) {
+    public List<Long> getRecipients(final Long relatedId, String relatedType, final Long operatorId) {
         try {
             // 获取项目所有成员
-            QueryWrapper<ProjectMember> wrapper = new QueryWrapper<>();
+            final QueryWrapper<ProjectMember> wrapper = new QueryWrapper<>();
             wrapper.eq("project_id", relatedId)
                    .eq("deleted", false);
-            List<ProjectMember> members = projectMemberMapper.selectList(wrapper);
+            final List<ProjectMember> members = projectMemberMapper.selectList(wrapper);
             
             // 排除操作者自己
             return members.stream()
@@ -45,9 +45,9 @@ public class ProjectNotificationStrategy implements NotificationStrategy {
     }
 
     @Override
-    public String generateTitle(Long relatedId, String relatedType, Long operatorId) {
+    public String generateTitle(final Long relatedId, final String relatedType, Long operatorId) {
         try {
-            Project project = projectService.getById(relatedId);
+            final Project project = projectService.getById(relatedId);
             if (project == null) {
                 return "项目通知";
             }
@@ -66,9 +66,9 @@ public class ProjectNotificationStrategy implements NotificationStrategy {
     }
 
     @Override
-    public String generateContent(Long relatedId, String relatedType, Long operatorId) {
+    public String generateContent(final Long relatedId, final String relatedType, Long operatorId) {
         try {
-            Project project = projectService.getById(relatedId);
+            final Project project = projectService.getById(relatedId);
             if (project == null) {
                 return "项目相关通知";
             }

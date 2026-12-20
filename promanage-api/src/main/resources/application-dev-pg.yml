@@ -1,0 +1,35 @@
+# ProManage Dev-PG 子 Profile（TD-08）
+# <p>
+# 与 dev profile 组合使用（spring.profiles.active=dev,dev-pg），
+# 将 datasource 切换到 PostgreSQL 并启用 Flyway 真实迁移。
+# 适用于本地需要验证迁移正确性的场景。
+# </p>
+# <p>
+# 前置条件：本地启动 PostgreSQL（如 docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=promanage postgres:15）
+# 并设置环境变量 DB_HOST=localhost, DB_PASSWORD=test
+# </p>
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:promanage}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    type: com.zaxxer.hikari.HikariDataSource
+
+  # TD-08: 启用 Flyway 跑真实迁移（与 prod/integration 一致）
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 2.0.0
+    clean-disabled: false
+
+  # PG 模式下禁用 H2 bootstrap SQL
+  sql:
+    init:
+      mode: never
+
+  h2:
+    console:
+      enabled: false

@@ -1,12 +1,18 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.enums.UserStatus;
+import com.promanage.common.sensitive.Sensitive;
+import com.promanage.common.sensitive.SensitiveType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import lombok.Builder;
+
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -33,9 +39,11 @@ public class UserResponse {
     private String username;
 
     @Schema(description = "电子邮箱", example = "admin@example.com")
+    @Sensitive(type = SensitiveType.EMAIL)
     private String email;
 
     @Schema(description = "手机号码", example = "13800138000")
+    @Sensitive(type = SensitiveType.PHONE)
     private String phone;
 
     @Schema(description = "真实姓名", example = "张三")
@@ -44,8 +52,8 @@ public class UserResponse {
     @Schema(description = "用户头像URL", example = "https://example.com/avatar/user1.jpg")
     private String avatar;
 
-    @Schema(description = "用户状态：0-禁用，1-正常，2-锁定", example = "1")
-    private Integer status;
+    @Schema(description = "用户状态 (DISABLED/ACTIVE/LOCKED)", example = "ACTIVE")
+    private UserStatus status;
 
     @Schema(description = "组织ID", example = "1")
     private Long organizationId;
@@ -66,6 +74,7 @@ public class UserResponse {
     private LocalDateTime lastLoginTime;
 
     @Schema(description = "最后登录IP", example = "192.168.1.100")
+    @Sensitive(type = SensitiveType.IP_ADDRESS)
     private String lastLoginIp;
 
     @Schema(description = "创建时间", example = "2025-01-01T00:00:00")
@@ -76,4 +85,8 @@ public class UserResponse {
 
     @Schema(description = "用户角色列表")
     private List<RoleResponse> roles;
+
+    @Schema(description = "权限码集合", example = "[\"user:list\",\"project:update\"]")
+    @Builder.Default
+    private List<String> authorities = Collections.emptyList();
 }

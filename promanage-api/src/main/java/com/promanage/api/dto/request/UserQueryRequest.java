@@ -1,5 +1,6 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.UserStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -29,11 +30,11 @@ public class UserQueryRequest {
     /**
      * 用户状态
      * <p>
-     * 可选项，0-禁用，1-正常，2-锁定
+     * 可选项，DISABLED/ACTIVE/LOCKED
      * </p>
      */
-    @Schema(description = "用户状态：0-禁用，1-正常，2-锁定", example = "1")
-    private Integer status;
+    @Schema(description = "用户状态：DISABLED/ACTIVE/LOCKED", example = "ACTIVE")
+    private UserStatus status;
 
     /**
      * 角色ID

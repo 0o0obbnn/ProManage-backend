@@ -51,7 +51,7 @@ public enum NotificationType {
     private final String code;
     private final String description;
     
-    NotificationType(String code, String description) {
+    NotificationType(final String code, final String description) {
         this.code = code;
         this.description = description;
     }
@@ -64,8 +64,8 @@ public enum NotificationType {
         return description;
     }
     
-    public static NotificationType fromCode(String code) {
-        for (NotificationType type : values()) {
+    public static NotificationType fromCode(final String code) {
+        for (final NotificationType type : values()) {
             if (type.getCode().equals(code)) {
                 return type;
             }

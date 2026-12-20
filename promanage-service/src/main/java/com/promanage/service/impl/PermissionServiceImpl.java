@@ -3,6 +3,7 @@ package com.promanage.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.promanage.common.entity.Organization;
+import com.promanage.common.domain.ResultCode;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.dto.request.AssignPermissionsRequest;
@@ -32,7 +33,7 @@ import com.promanage.service.mapper.TaskMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.RolePermissionMapper;
 import com.promanage.service.mapper.UserRoleMapper;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.IPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -73,6 +74,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
     private static final Set<String> SUPER_ADMIN_ROLE_CODES = Set.of("ROLE_SUPER_ADMIN", "SUPER_ADMIN", "SYSTEM_ADMIN");
     private static final Set<Long> PROJECT_ADMIN_ROLE_IDS = Set.of(1L);
+    private static final int PROJECT_MEMBER_STATUS_ACTIVE = 1;
 
     private final PermissionMapper permissionMapper;
     private final RolePermissionMapper rolePermissionMapper;
@@ -89,7 +91,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "permissions", allEntries = true)
-    public Long createPermission(CreatePermissionRequest request) {
+    @Override
+    public Long createPermission(final CreatePermissionRequest request) {
         log.info("创建权限, permissionName={}, permissionCode={}", request.getPermissionName(), request.getPermissionCode());
 
         // 验证权限编码唯一性
@@ -101,7 +104,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         }
 
         // 创建权限实体
-        Permission permission = new Permission();
+        final Permission permission = new Permission();
         BeanUtils.copyProperties(request, permission);
         
         // 设置默认值
@@ -125,12 +128,13 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Override
     @CacheEvict(value = "permissions", allEntries = true)
-    public Boolean updatePermission(Long id, UpdatePermissionRequest request) {
+    public Boolean updatePermission(final Long id, final UpdatePermissionRequest request) {
         log.info("更新权限, permissionId={}", id);
 
         // 验证权限存在
-        Permission existingPermission = validatePermissionExists(id);
+        final Permission existingPermission = validatePermissionExists(id);
 
         // 验证权限编码唯一性（如果修改了编码）
         if (StringUtils.hasText(request.getPermissionCode()) && 
@@ -141,81 +145,87 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         // 验证父级权限（不能将权限设置为自己的子权限）
         if (request.getParentId() != null && request.getParentId() > 0) {
             if (request.getParentId().equals(id)) {
-                throw new BusinessException("权限不能设置为自己的子权限");
+                throw new BusinessException(ResultCode.INVALID_STATUS, "权限不能设置为自己的子权限");
             }
             validatePermissionExists(request.getParentId());
             
             // 检查是否会形成循环引用
             if (wouldCreateCircularReference(id, request.getParentId())) {
-                throw new BusinessException("不能设置此父级权限，会形成循环引用");
+                throw new BusinessException(ResultCode.INVALID_STATUS, "不能设置此父级权限，会形成循环引用");
             }
         }
 
         // 更新权限信息
-        Permission permission = new Permission();
+        final Permission permission = new Permission();
         permission.setId(id);
         BeanUtils.copyProperties(request, permission);
         permission.setUpdateTime(LocalDateTime.now());
 
-        int updated = permissionMapper.updateById(permission);
+        final int updated = permissionMapper.updateById(permission);
 
         log.info("权限更新成功, permissionId={}", id);
         return updated > 0;
     }
 
+    @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "permissions", allEntries = true)
-    public Boolean deletePermission(Long id) {
+    public Boolean deletePermission(final Long id) {
         log.info("删除权限, permissionId={}", id);
 
         // 验证权限存在
         validatePermissionExists(id);
 
         // 检查是否有子权限
-        List<Permission> children = permissionMapper.findByParentId(id);
+        final List<Permission> children = permissionMapper.findByParentId(id);
         if (!CollectionUtils.isEmpty(children)) {
-            throw new BusinessException("存在子权限，无法删除");
+            throw new BusinessException(ResultCode.PERMISSION_HAS_CHILDREN, "存在子权限，无法删除");
         }
 
         // 检查是否有角色正在使用此权限
-        LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
+        final LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
                 .eq(RolePermission::getPermissionId, id);
-        Long count = rolePermissionMapper.selectCount(wrapper);
+        final Long count = rolePermissionMapper.selectCount(wrapper);
         if (count > 0) {
-            throw new BusinessException("权限正在被角色使用，无法删除");
+            throw new BusinessException(ResultCode.OPERATION_FAILED, "权限正在被角色使用，无法删除");
         }
 
         // 软删除
-        Permission permission = new Permission();
+        final Permission permission = new Permission();
         permission.setId(id);
         permission.setDeleted(true);
         permission.setUpdateTime(LocalDateTime.now());
         
-        int deleted = permissionMapper.updateById(permission);
+        final int deleted = permissionMapper.updateById(permission);
 
         log.info("权限删除成功, permissionId={}", id);
         return deleted > 0;
     }
 
+    // SP-2(NEW-2) 核实: tb_permission 无 organization_id 列(权限码为系统级全局定义),
+    // 本类 @Cacheable 的 key=#id/'all'/'type:'/'tree'/#roleId/#userId 均基于全局唯一主键或系统级全集合,
+    // 不跨租户越权,无需叠加 organizationId。若未来 Permission 改为租户级,需复审。
     @Cacheable(value = "permissions", key = "#id")
-    public PermissionResponse getPermissionById(Long id) {
+    @Override
+    public PermissionResponse getPermissionById(final Long id) {
         log.debug("根据ID获取权限, permissionId={}", id);
 
-        Permission permission = validatePermissionExists(id);
+        final Permission permission = validatePermissionExists(id);
         
         return convertToResponse(permission);
     }
 
     @Cacheable(value = "permissions", key = "'all'")
+    @Override
     public List<PermissionResponse> listAllPermissions() {
         log.debug("获取所有权限列表");
 
-        LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getDeleted, false)
                 .orderByAsc(Permission::getSort)
                 .orderByAsc(Permission::getCreateTime);
 
-        List<Permission> permissions = permissionMapper.selectList(wrapper);
+        final List<Permission> permissions = permissionMapper.selectList(wrapper);
 
         return permissions.stream()
                 .map(this::convertToResponse)
@@ -223,16 +233,17 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Cacheable(value = "permissions", key = "'type:' + #type")
-    public List<PermissionResponse> listPermissionsByType(String type) {
+    @Override
+    public List<PermissionResponse> listPermissionsByType(final String type) {
         log.debug("根据类型获取权限列表, type={}", type);
 
-        LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getType, type)
                 .eq(Permission::getDeleted, false)
                 .orderByAsc(Permission::getSort)
                 .orderByAsc(Permission::getCreateTime);
 
-        List<Permission> permissions = permissionMapper.selectList(wrapper);
+        final List<Permission> permissions = permissionMapper.selectList(wrapper);
 
         return permissions.stream()
                 .map(this::convertToResponse)
@@ -240,11 +251,12 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Cacheable(value = "permissions", key = "'tree'")
+    @Override
     public List<PermissionTreeResponse> getPermissionTree() {
         log.debug("获取权限树形结构");
 
         // 查询所有权限
-        List<Permission> allPermissions = listAllPermissionsInternal();
+        final List<Permission> allPermissions = listAllPermissionsInternal();
 
         // 构建权限树
         return buildPermissionTree(allPermissions, 0L);
@@ -252,16 +264,17 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = {"permissions", "rolePermissions"}, allEntries = true)
-    public Boolean assignPermissionsToRole(AssignPermissionsRequest request) {
+    @Override
+    public Boolean assignPermissionsToRole(final AssignPermissionsRequest request) {
         log.info("为角色分配权限, roleId={}, permissionIds={}", request.getRoleId(), request.getPermissionIds());
 
-        Long roleId = request.getRoleId();
-        List<Long> permissionIds = request.getPermissionIds();
+        final Long roleId = request.getRoleId();
+        final List<Long> permissionIds = request.getPermissionIds();
 
         // 验证权限ID列表
         if (CollectionUtils.isEmpty(permissionIds)) {
             // 清空角色的所有权限
-            LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
+            final LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
                     .eq(RolePermission::getRoleId, roleId);
             rolePermissionMapper.delete(wrapper);
             
@@ -270,19 +283,19 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         }
 
         // 验证所有权限是否存在
-        for (Long permissionId : permissionIds) {
+        for (final Long permissionId : permissionIds) {
             validatePermissionExists(permissionId);
         }
 
         // 删除角色原有的所有权限关联
-        LambdaQueryWrapper<RolePermission> deleteWrapper = new LambdaQueryWrapper<RolePermission>()
+        final LambdaQueryWrapper<RolePermission> deleteWrapper = new LambdaQueryWrapper<RolePermission>()
                 .eq(RolePermission::getRoleId, roleId);
         rolePermissionMapper.delete(deleteWrapper);
 
         // 批量插入新的权限关联
-        List<RolePermission> rolePermissions = permissionIds.stream()
+        final List<RolePermission> rolePermissions = permissionIds.stream()
                 .map(permissionId -> {
-                    RolePermission rolePermission = new RolePermission();
+                    final RolePermission rolePermission = new RolePermission();
                     rolePermission.setRoleId(roleId);
                     rolePermission.setPermissionId(permissionId);
                     rolePermission.setCreateTime(LocalDateTime.now());
@@ -291,7 +304,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
                 .collect(Collectors.toList());
 
         // 使用 MyBatis-Plus 的批量插入
-        for (RolePermission rolePermission : rolePermissions) {
+        for (final RolePermission rolePermission : rolePermissions) {
             rolePermissionMapper.insert(rolePermission);
         }
 
@@ -300,30 +313,31 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Cacheable(value = "rolePermissions", key = "#roleId")
-    public List<PermissionResponse> getRolePermissions(Long roleId) {
+    @Override
+    public List<PermissionResponse> getRolePermissions(final Long roleId) {
         log.debug("获取角色权限列表, roleId={}", roleId);
 
         // 查询角色关联的权限ID列表
-        LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
+        final LambdaQueryWrapper<RolePermission> wrapper = new LambdaQueryWrapper<RolePermission>()
                 .eq(RolePermission::getRoleId, roleId);
-        List<RolePermission> rolePermissions = rolePermissionMapper.selectList(wrapper);
+        final List<RolePermission> rolePermissions = rolePermissionMapper.selectList(wrapper);
 
         if (CollectionUtils.isEmpty(rolePermissions)) {
             return new ArrayList<>();
         }
 
         // 提取权限ID列表
-        List<Long> permissionIds = rolePermissions.stream()
+        final List<Long> permissionIds = rolePermissions.stream()
                 .map(RolePermission::getPermissionId)
                 .collect(Collectors.toList());
 
         // 批量查询权限详情
-        LambdaQueryWrapper<Permission> permissionWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> permissionWrapper = new LambdaQueryWrapper<Permission>()
                 .in(Permission::getId, permissionIds)
                 .eq(Permission::getDeleted, false)
                 .eq(Permission::getStatus, 0); // 只返回正常状态的权限
 
-        List<Permission> permissions = permissionMapper.selectList(permissionWrapper);
+        final List<Permission> permissions = permissionMapper.selectList(permissionWrapper);
 
         return permissions.stream()
                 .map(this::convertToResponse)
@@ -331,46 +345,47 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Cacheable(value = "userPermissions", key = "#userId")
-    public List<PermissionResponse> getUserPermissions(Long userId) {
+    @Override
+    public List<PermissionResponse> getUserPermissions(final Long userId) {
         log.debug("获取用户权限列表, userId={}", userId);
 
         // 查询用户的所有角色
-        LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<UserRole>()
+        final LambdaQueryWrapper<UserRole> userRoleWrapper = new LambdaQueryWrapper<UserRole>()
                 .eq(UserRole::getUserId, userId);
-        List<UserRole> userRoles = userRoleMapper.selectList(userRoleWrapper);
+        final List<UserRole> userRoles = userRoleMapper.selectList(userRoleWrapper);
 
         if (CollectionUtils.isEmpty(userRoles)) {
             return new ArrayList<>();
         }
 
         // 提取角色ID列表
-        List<Long> roleIds = userRoles.stream()
+        final List<Long> roleIds = userRoles.stream()
                 .map(UserRole::getRoleId)
                 .distinct()
                 .collect(Collectors.toList());
 
         // 查询所有角色关联的权限（去重）
-        LambdaQueryWrapper<RolePermission> rolePermissionWrapper = new LambdaQueryWrapper<RolePermission>()
+        final LambdaQueryWrapper<RolePermission> rolePermissionWrapper = new LambdaQueryWrapper<RolePermission>()
                 .in(RolePermission::getRoleId, roleIds);
-        List<RolePermission> rolePermissions = rolePermissionMapper.selectList(rolePermissionWrapper);
+        final List<RolePermission> rolePermissions = rolePermissionMapper.selectList(rolePermissionWrapper);
 
         if (CollectionUtils.isEmpty(rolePermissions)) {
             return new ArrayList<>();
         }
 
         // 提取权限ID列表（去重）
-        List<Long> permissionIds = rolePermissions.stream()
+        final List<Long> permissionIds = rolePermissions.stream()
                 .map(RolePermission::getPermissionId)
                 .distinct()
                 .collect(Collectors.toList());
 
         // 批量查询权限详情
-        LambdaQueryWrapper<Permission> permissionWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> permissionWrapper = new LambdaQueryWrapper<Permission>()
                 .in(Permission::getId, permissionIds)
                 .eq(Permission::getDeleted, false)
                 .eq(Permission::getStatus, 0); // 只返回正常状态的权限
 
-        List<Permission> permissions = permissionMapper.selectList(permissionWrapper);
+        final List<Permission> permissions = permissionMapper.selectList(permissionWrapper);
 
         return permissions.stream()
                 .map(this::convertToResponse)
@@ -380,11 +395,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     @Override
     @Transactional(readOnly = true)
     @Cacheable(value = "userPermissionCheck", key = "#userId + ':' + #permissionCode")
-    public Boolean checkUserPermission(Long userId, String permissionCode) {
+    public Boolean checkUserPermission(final Long userId, final String permissionCode) {
         log.debug("检查用户权限, userId={}, permissionCode={}", userId, permissionCode);
 
         // 获取用户的所有权限
-        List<PermissionResponse> userPermissions = getUserPermissions(userId);
+        final List<PermissionResponse> userPermissions = getUserPermissions(userId);
 
         // 检查是否包含指定权限编码
         return userPermissions.stream()
@@ -393,31 +408,31 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasPermissionViewPermission(Long userId) {
+    public boolean hasPermissionViewPermission(final Long userId) {
         return checkUserPermission(userId, "permission:view");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasPermissionCreatePermission(Long userId) {
+    public boolean hasPermissionCreatePermission(final Long userId) {
         return checkUserPermission(userId, "permission:create");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasPermissionEditPermission(Long userId) {
+    public boolean hasPermissionEditPermission(final Long userId) {
         return checkUserPermission(userId, "permission:edit");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasPermissionDeletePermission(Long userId) {
+    public boolean hasPermissionDeletePermission(final Long userId) {
         return checkUserPermission(userId, "permission:delete");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasPermissionAssignPermission(Long userId) {
+    public boolean hasPermissionAssignPermission(final Long userId) {
         return checkUserPermission(userId, "permission:assign");
     }
 
@@ -426,28 +441,28 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     public Object getPermissionStatistics() {
         log.debug("获取权限统计信息");
 
-        Map<String, Object> statistics = new HashMap<>();
+        final Map<String, Object> statistics = new HashMap<>();
 
         // 统计总权限数
-        LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getDeleted, false);
-        Long totalCount = permissionMapper.selectCount(wrapper);
+        final Long totalCount = permissionMapper.selectCount(wrapper);
         statistics.put("totalCount", totalCount);
 
         // 统计各类型权限数量
-        Map<String, Long> typeCount = new HashMap<>();
+        final Map<String, Long> typeCount = new HashMap<>();
         
-        LambdaQueryWrapper<Permission> menuWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> menuWrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getType, "menu")
                 .eq(Permission::getDeleted, false);
         typeCount.put("menu", permissionMapper.selectCount(menuWrapper));
         
-        LambdaQueryWrapper<Permission> buttonWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> buttonWrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getType, "button")
                 .eq(Permission::getDeleted, false);
         typeCount.put("button", permissionMapper.selectCount(buttonWrapper));
         
-        LambdaQueryWrapper<Permission> apiWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> apiWrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getType, "api")
                 .eq(Permission::getDeleted, false);
         typeCount.put("api", permissionMapper.selectCount(apiWrapper));
@@ -455,12 +470,12 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
         statistics.put("typeCount", typeCount);
 
         // 统计启用/禁用状态
-        LambdaQueryWrapper<Permission> activeWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> activeWrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getStatus, 0)
                 .eq(Permission::getDeleted, false);
         statistics.put("activeCount", permissionMapper.selectCount(activeWrapper));
         
-        LambdaQueryWrapper<Permission> disabledWrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> disabledWrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getStatus, 1)
                 .eq(Permission::getDeleted, false);
         statistics.put("disabledCount", permissionMapper.selectCount(disabledWrapper));
@@ -469,11 +484,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean isOrganizationMember(Long userId, Long organizationId) {
+    public boolean isOrganizationMember(final Long userId, final Long organizationId) {
         if (userId == null || organizationId == null) {
             return false;
         }
-        User user = userMapper.selectById(userId);
+        final User user = userMapper.selectById(userId);
         if (user == null || user.getDeleted()) {
             return false;
         }
@@ -481,20 +496,20 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean isProjectMember(Long userId, Long projectId) {
+    public boolean isProjectMember(final Long userId, final Long projectId) {
         if (userId == null || projectId == null) {
             return false;
         }
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId)
                .eq(ProjectMember::getUserId, userId)
-               .eq(ProjectMember::getStatus, 1)
-               .isNull(ProjectMember::getDeleted);
+               .eq(ProjectMember::getStatus, PROJECT_MEMBER_STATUS_ACTIVE)
+               .eq(ProjectMember::getDeleted, false);
         return projectMemberMapper.selectCount(wrapper) > 0;
     }
 
     @Override
-    public boolean isProjectAdmin(Long userId, Long projectId) {
+    public boolean isProjectAdmin(final Long userId, final Long projectId) {
         if (userId == null || projectId == null) {
             return false;
         }
@@ -502,16 +517,16 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
             return true;
         }
 
-        Project project = projectMapper.selectById(projectId);
+        final Project project = projectMapper.selectById(projectId);
         if (project != null && !project.getDeleted() && Objects.equals(project.getOwnerId(), userId)) {
             return true;
         }
 
-        LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<ProjectMember> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProjectMember::getProjectId, projectId)
                .eq(ProjectMember::getUserId, userId)
-               .eq(ProjectMember::getStatus, 1)
-               .isNull(ProjectMember::getDeleted);
+               .eq(ProjectMember::getStatus, PROJECT_MEMBER_STATUS_ACTIVE)
+               .eq(ProjectMember::getDeleted, false);
         if (!PROJECT_ADMIN_ROLE_IDS.isEmpty()) {
             wrapper.in(ProjectMember::getRoleId, PROJECT_ADMIN_ROLE_IDS);
         }
@@ -519,11 +534,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canAccessTask(Long userId, Long taskId) {
+    public boolean canAccessTask(final Long userId, final Long taskId) {
         if (userId == null || taskId == null) {
             return false;
         }
-        Task task = taskMapper.selectById(taskId);
+        final Task task = taskMapper.selectById(taskId);
         if (task == null || task.getDeleted() || task.getProjectId() == null) {
             return false;
         }
@@ -531,11 +546,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canAccessDocument(Long userId, Long documentId) {
+    public boolean canAccessDocument(final Long userId, final Long documentId) {
         if (userId == null || documentId == null) {
             return false;
         }
-        Document document = documentMapper.selectById(documentId);
+        final Document document = documentMapper.selectById(documentId);
         if (document == null || document.getDeleted() || document.getProjectId() == null) {
             return false;
         }
@@ -543,11 +558,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canAccessNotification(Long userId, Long notificationId) {
+    public boolean canAccessNotification(final Long userId, final Long notificationId) {
         if (userId == null || notificationId == null) {
             return false;
         }
-        Notification notification = notificationMapper.selectById(notificationId);
+        final Notification notification = notificationMapper.selectById(notificationId);
         if (notification == null || Boolean.TRUE.equals(notification.getDeleted())) {
             return false;
         }
@@ -555,14 +570,14 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean isOrganizationAdmin(Long userId, Long organizationId) {
+    public boolean isOrganizationAdmin(final Long userId, final Long organizationId) {
         if (userId == null || organizationId == null) {
             return false;
         }
         if (isSuperAdmin(userId)) {
             return true;
         }
-        Organization organization = organizationMapper.selectById(organizationId);
+        final Organization organization = organizationMapper.selectById(organizationId);
         if (organization == null || organization.getDeleted()) {
             return false;
         }
@@ -570,11 +585,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canAccessChangeRequest(Long userId, Long changeRequestId) {
+    public boolean canAccessChangeRequest(final Long userId, final Long changeRequestId) {
         if (userId == null || changeRequestId == null) {
             return false;
         }
-        ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
         if (changeRequest == null || changeRequest.getDeleted() || changeRequest.getProjectId() == null) {
             return false;
         }
@@ -582,11 +597,11 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canApproveChangeRequest(Long userId, Long changeRequestId) {
+    public boolean canApproveChangeRequest(final Long userId, final Long changeRequestId) {
         if (userId == null || changeRequestId == null) {
             return false;
         }
-        ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
+        final ChangeRequest changeRequest = changeRequestMapper.selectById(changeRequestId);
         if (changeRequest == null || changeRequest.getDeleted() || changeRequest.getProjectId() == null) {
             return false;
         }
@@ -594,30 +609,27 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
     }
 
     @Override
-    public boolean canModifyUser(Long actorId, Long targetUserId) {
+    public boolean canModifyUser(final Long actorId, final Long targetUserId) {
         if (actorId == null || targetUserId == null) {
             return false;
         }
-        if (Objects.equals(actorId, targetUserId)) {
-            return true;
-        }
-        return isSuperAdmin(actorId);
+        return Objects.equals(actorId, targetUserId) || isSuperAdmin(actorId);
     }
 
     @Override
-    public boolean isSuperAdmin(Long userId) {
+    public boolean isSuperAdmin(final Long userId) {
         if (userId == null) {
             return false;
         }
 
-        LambdaQueryWrapper<UserRole> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<UserRole> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(UserRole::getUserId, userId);
-        List<UserRole> relations = userRoleMapper.selectList(wrapper);
+        final List<UserRole> relations = userRoleMapper.selectList(wrapper);
         if (CollectionUtils.isEmpty(relations)) {
             return false;
         }
 
-        List<Long> roleIds = relations.stream()
+        final List<Long> roleIds = relations.stream()
                 .map(UserRole::getRoleId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
@@ -625,12 +637,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
             return false;
         }
 
-        List<Role> roles = roleMapper.selectList(new LambdaQueryWrapper<Role>().in(Role::getId, roleIds));
-        if (CollectionUtils.isEmpty(roles)) {
-            return false;
-        }
-
-        return roles.stream()
+        final List<Role> roles = roleMapper.selectList(new LambdaQueryWrapper<Role>().in(Role::getId, roleIds));
+        return !CollectionUtils.isEmpty(roles) && roles.stream()
                 .filter(Objects::nonNull)
                 .filter(role -> !role.getDeleted())
                 .map(Role::getRoleCode)
@@ -647,8 +655,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param permissionCode 权限编码
      * @param excludeId 排除的权限ID（更新时使用）
      */
-    private void validatePermissionCodeUnique(String permissionCode, Long excludeId) {
-        LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
+    private void validatePermissionCodeUnique(final String permissionCode, final Long excludeId) {
+        final LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getPermissionCode, permissionCode)
                 .eq(Permission::getDeleted, false);
         
@@ -656,9 +664,9 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
             wrapper.ne(Permission::getId, excludeId);
         }
 
-        Long count = permissionMapper.selectCount(wrapper);
+        final Long count = permissionMapper.selectCount(wrapper);
         if (count > 0) {
-            throw new BusinessException("权限编码已存在: " + permissionCode);
+            throw new BusinessException(ResultCode.PERMISSION_CODE_ALREADY_EXISTS, "权限编码已存在: " + permissionCode);
         }
     }
 
@@ -668,10 +676,10 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param permissionId 权限ID
      * @return 权限实体
      */
-    private Permission validatePermissionExists(Long permissionId) {
-        Permission permission = permissionMapper.selectById(permissionId);
+    private Permission validatePermissionExists(final Long permissionId) {
+        final Permission permission = permissionMapper.selectById(permissionId);
         if (permission == null || permission.getDeleted()) {
-            throw new BusinessException("权限不存在, permissionId=" + permissionId);
+            throw new BusinessException(ResultCode.PERMISSION_NOT_FOUND, "权限不存在, permissionId=" + permissionId);
         }
         return permission;
     }
@@ -683,7 +691,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param parentId 父级权限ID
      * @return 是否会形成循环引用
      */
-    private boolean wouldCreateCircularReference(Long permissionId, Long parentId) {
+    private boolean wouldCreateCircularReference(final Long permissionId, final Long parentId) {
         // 从parentId开始向上查找，看是否会遇到permissionId
         Long currentId = parentId;
         while (currentId != null && currentId > 0) {
@@ -691,7 +699,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
                 return true; // 找到了循环引用
             }
             
-            Permission parent = permissionMapper.selectById(currentId);
+            final Permission parent = permissionMapper.selectById(currentId);
             if (parent == null || parent.getDeleted()) {
                 break;
             }
@@ -708,7 +716,7 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @return 权限列表
      */
     private List<Permission> listAllPermissionsInternal() {
-        LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
+        final LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<Permission>()
                 .eq(Permission::getDeleted, false)
                 .orderByAsc(Permission::getSort)
                 .orderByAsc(Permission::getCreateTime);
@@ -723,15 +731,15 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param parentId 父级权限ID
      * @return 权限树节点列表
      */
-    private List<PermissionTreeResponse> buildPermissionTree(List<Permission> allPermissions, Long parentId) {
-        List<PermissionTreeResponse> tree = new ArrayList<>();
+    private List<PermissionTreeResponse> buildPermissionTree(final List<Permission> allPermissions, final Long parentId) {
+        final List<PermissionTreeResponse> tree = new ArrayList<>();
 
-        for (Permission permission : allPermissions) {
+        for (final Permission permission : allPermissions) {
             if (permission.getParentId().equals(parentId)) {
-                PermissionTreeResponse node = convertToTreeResponse(permission);
+                final PermissionTreeResponse node = convertToTreeResponse(permission);
                 
                 // 递归构建子节点
-                List<PermissionTreeResponse> children = buildPermissionTree(allPermissions, permission.getId());
+                final List<PermissionTreeResponse> children = buildPermissionTree(allPermissions, permission.getId());
                 if (!CollectionUtils.isEmpty(children)) {
                     node.setChildren(children);
                 }
@@ -749,8 +757,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param permission 权限实体
      * @return 权限响应DTO
      */
-    private PermissionResponse convertToResponse(Permission permission) {
-        PermissionResponse response = new PermissionResponse();
+    private PermissionResponse convertToResponse(final Permission permission) {
+        final PermissionResponse response = new PermissionResponse();
         BeanUtils.copyProperties(permission, response);
         return response;
     }
@@ -761,8 +769,8 @@ public class PermissionServiceImpl extends ServiceImpl<PermissionMapper, Permiss
      * @param permission 权限实体
      * @return 权限树形结构响应DTO
      */
-    private PermissionTreeResponse convertToTreeResponse(Permission permission) {
-        PermissionTreeResponse response = new PermissionTreeResponse();
+    private PermissionTreeResponse convertToTreeResponse(final Permission permission) {
+        final PermissionTreeResponse response = new PermissionTreeResponse();
         BeanUtils.copyProperties(permission, response);
         return response;
     }

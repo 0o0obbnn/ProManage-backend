@@ -14,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
  * @since 2025-10-04
  */
 @Slf4j
-public class IpUtils {
+public final class IpUtils {
     
     private static final String UNKNOWN = "unknown";
     private static final String LOCALHOST_IPV4 = "127.0.0.1";
@@ -37,16 +37,14 @@ public class IpUtils {
      * @param request HTTP请求对象
      * @return 客户端IP地址
      */
-    public static String getClientIpAddress(HttpServletRequest request) {
+    public static String getClientIpAddress(final HttpServletRequest request) {
         if (request == null) {
             log.warn("HttpServletRequest is null, cannot get IP address");
             return UNKNOWN;
         }
         
-        String ip = null;
-        
         // 1. X-Forwarded-For: 经过多个代理时，第一个IP为真实IP
-        ip = request.getHeader("X-Forwarded-For");
+        String ip = request.getHeader("X-Forwarded-For");
         if (isValidIp(ip)) {
             // 多次反向代理后会有多个IP值，第一个为真实IP
             if (ip.contains(",")) {
@@ -101,7 +99,7 @@ public class IpUtils {
      * @param ip IP地址
      * @return true表示有效，false表示无效
      */
-    private static boolean isValidIp(String ip) {
+    private static boolean isValidIp(final String ip) {
         return ip != null 
                 && !ip.isEmpty() 
                 && !UNKNOWN.equalsIgnoreCase(ip);
@@ -113,7 +111,7 @@ public class IpUtils {
      * @param ip IP地址
      * @return true表示是本地IP
      */
-    public static boolean isLocalhost(String ip) {
+    public static boolean isLocalhost(final String ip) {
         return LOCALHOST_IPV4.equals(ip) || LOCALHOST_IPV6.equals(ip);
     }
     
@@ -123,7 +121,7 @@ public class IpUtils {
      * @param ip IP地址
      * @return true表示是内网IP
      */
-    public static boolean isInternalIp(String ip) {
+    public static boolean isInternalIp(final String ip) {
         if (ip == null || ip.isEmpty()) {
             return false;
         }
@@ -137,11 +135,11 @@ public class IpUtils {
         // 10.0.0.0 - 10.255.255.255
         // 172.16.0.0 - 172.31.255.255
         // 192.168.0.0 - 192.168.255.255
-        String[] parts = ip.split("\\.");
+        final String[] parts = ip.split("\\.");
         if (parts.length == 4) {
             try {
-                int first = Integer.parseInt(parts[0]);
-                int second = Integer.parseInt(parts[1]);
+                final int first = Integer.parseInt(parts[0]);
+                final int second = Integer.parseInt(parts[1]);
                 
                 // 10.x.x.x
                 if (first == 10) {
@@ -171,12 +169,12 @@ public class IpUtils {
      * @param ip IP地址
      * @return 长整型表示的IP
      */
-    public static Long ipToLong(String ip) {
+    public static Long ipToLong(final String ip) {
         if (ip == null || ip.isEmpty()) {
             return null;
         }
         
-        String[] parts = ip.split("\\.");
+        final String[] parts = ip.split("\\.");
         if (parts.length != 4) {
             return null;
         }
@@ -184,7 +182,7 @@ public class IpUtils {
         try {
             long result = 0;
             for (int i = 0; i < 4; i++) {
-                int part = Integer.parseInt(parts[i]);
+                final int part = Integer.parseInt(parts[i]);
                 if (part < 0 || part > 255) {
                     return null;
                 }
@@ -203,7 +201,7 @@ public class IpUtils {
      * @param ipLong 长整型表示的IP
      * @return IP地址字符串
      */
-    public static String longToIp(Long ipLong) {
+    public static String longToIp(final Long ipLong) {
         if (ipLong == null) {
             return null;
         }

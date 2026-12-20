@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.*;
 
 /**
@@ -25,6 +26,7 @@ class WebSocketSessionManagerTest {
     @BeforeEach
     void setUp() {
         sessionManager = new WebSocketSessionManager();
+        lenient().when(sessionHandler.isActive()).thenReturn(true);
     }
 
     @Test

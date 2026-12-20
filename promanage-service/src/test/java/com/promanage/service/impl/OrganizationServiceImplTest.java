@@ -5,13 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.dto.OrganizationSettingsDTO;
+import com.promanage.service.ILicenseService;
 import com.promanage.service.mapper.OrganizationMapper;
 import com.promanage.service.mapper.ProjectMapper;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.MockedStatic;
 import org.mockito.quality.Strictness;
 
 import java.time.LocalDateTime;
@@ -61,6 +64,9 @@ class OrganizationServiceImplTest {
 
     @Mock
     private IPermissionService permissionService;
+
+    @Mock
+    private ILicenseService licenseService;
 
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
@@ -130,6 +136,7 @@ class OrganizationServiceImplTest {
         assertThat(result.getUpdatedBy()).isEqualTo(1L);
         assertThat(result.getIsActive()).isTrue();
         verify(organizationMapper).insert((Organization) any());
+        verify(licenseService).ensureTrialLicense(2L, 1L);
     }
 
     @Test
@@ -809,5 +816,39 @@ class OrganizationServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("组织不存在");
     }
-}
 
+    // ==================== 组织成员管理 - 越权防护 (SP-2 S8) ====================
+
+    @Test
+    @DisplayName("添加成员 - 非目标组织管理员无权限")
+    void shouldThrowForbidden_whenAddMemberByNonAdminOfTargetOrg() {
+        // given: 当前操作者(2L)不是目标组织(1L)的管理员 → 禁止跨组织添加成员
+        try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class)) {
+            mocked.when(SecurityUtils::getCurrentUserIdOrThrow).thenReturn(2L);
+            when(permissionService.isOrganizationAdmin(2L, 1L)).thenReturn(false);
+
+            // when & then
+            assertThatThrownBy(() -> organizationService.addMember(1L, 10L, "DEVELOPER"))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("无权操作");
+
+            // 未实际修改任何用户（权限校验在写操作之前）
+            verify(userService, never()).update(anyLong(), any());
+        }
+    }
+
+    @Test
+    @DisplayName("移除成员 - 非目标组织管理员无权限")
+    void shouldThrowForbidden_whenRemoveMemberByNonAdminOfTargetOrg() {
+        try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class)) {
+            mocked.when(SecurityUtils::getCurrentUserIdOrThrow).thenReturn(2L);
+            when(permissionService.isOrganizationAdmin(2L, 1L)).thenReturn(false);
+
+            assertThatThrownBy(() -> organizationService.removeMember(1L, 10L))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("无权操作");
+
+            verify(userService, never()).update(anyLong(), any());
+        }
+    }
+}

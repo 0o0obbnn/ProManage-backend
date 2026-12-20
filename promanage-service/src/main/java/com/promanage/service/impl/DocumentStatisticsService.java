@@ -1,6 +1,6 @@
 package com.promanage.service.impl;
 
-import com.promanage.service.service.IDocumentViewCountService;
+import com.promanage.service.IDocumentViewCountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,10 +29,10 @@ public class DocumentStatisticsService {
      * @param documentId 文档ID
      * @return 最新的浏览次数
      */
-    public Integer incrementViewCount(Long documentId) {
+    public Integer incrementViewCount(final Long documentId) {
         try {
             documentViewCountService.incrementViewCount(documentId);
-            Integer latestViewCount = documentViewCountService.getViewCount(documentId);
+            final Integer latestViewCount = documentViewCountService.getViewCount(documentId);
             log.debug("增加文档浏览次数成功, documentId={}, viewCount={}", documentId, latestViewCount);
             return latestViewCount;
         } catch (Exception e) {
@@ -47,7 +47,7 @@ public class DocumentStatisticsService {
      * @param documentId 文档ID
      * @return 浏览次数
      */
-    public Integer getViewCount(Long documentId) {
+    public Integer getViewCount(final Long documentId) {
         return documentViewCountService.getViewCount(documentId);
     }
 
@@ -57,7 +57,7 @@ public class DocumentStatisticsService {
      * @param documentId 文档ID
      * @return 周浏览量
      */
-    public int getWeeklyViewCount(Long documentId) {
+    public int getWeeklyViewCount(final Long documentId) {
         log.info("获取文档周浏览量, documentId={}", documentId);
         return documentViewCountService.getWeeklyViewCount(documentId);
     }
@@ -68,8 +68,8 @@ public class DocumentStatisticsService {
      * @param documentId 文档ID
      * @return 总浏览量
      */
-    public int getTotalViewCount(Long documentId) {
-        Integer viewCount = documentViewCountService.getViewCount(documentId);
+    public int getTotalViewCount(final Long documentId) {
+        final Integer viewCount = documentViewCountService.getViewCount(documentId);
         return viewCount != null ? viewCount : 0;
     }
 }

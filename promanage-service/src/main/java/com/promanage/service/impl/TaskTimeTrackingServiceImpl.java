@@ -9,7 +9,7 @@ import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.dto.TaskTimeTrackingDTO;
 import com.promanage.service.ITaskTimeTrackingService;
-import com.promanage.service.service.ITaskService;
+import com.promanage.service.ITaskService;
 import com.promanage.service.entity.Task;
 import com.promanage.service.entity.TaskTimeTracking;
 import com.promanage.service.mapper.TaskTimeTrackingMapper;
@@ -35,19 +35,19 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMapper, TaskTimeTracking> 
+public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMapper, TaskTimeTracking>
         implements ITaskTimeTrackingService {
 
     private final ITaskService taskService;
 
     @Override
-    public PageResult<TaskTimeTrackingDTO> listTimeTracking(Long taskId, Long userId, Long projectId, 
-                                                          Integer status, LocalDate startDate, LocalDate endDate,
-                                                          Integer page, Integer size) {
+    public PageResult<TaskTimeTrackingDTO> listTimeTracking(final Long taskId, final Long userId, final Long projectId, 
+                                                          final Integer status, final LocalDate startDate, final LocalDate endDate,
+                                                          final Integer page, final Integer size) {
         log.info("查询任务时间追踪记录: taskId={}, userId={}, projectId={}, status={}, startDate={}, endDate={}, page={}, size={}", 
                 taskId, userId, projectId, status, startDate, endDate, page, size);
 
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         
         if (taskId != null) {
             wrapper.eq(TaskTimeTracking::getTaskId, taskId);
@@ -67,9 +67,9 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
         
         // 如果指定了项目ID，需要关联查询任务表
         if (projectId != null) {
-            // 由于没有直接的方法获取项目下的所有任务，暂时返回空列表
-            List<Long> taskIds = java.util.List.of();
-            
+            // SP-3 R5: 仅查任务 ID(避免 listTasks(10000) OOM)
+            final List<Long> taskIds = taskService.findTaskIdsByProject(projectId);
+
             if (taskIds.isEmpty()) {
                 return PageResult.of(List.of(), 0L, page, size);
             }
@@ -78,9 +78,9 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
         
         wrapper.orderByDesc(TaskTimeTracking::getCreateTime);
         
-        IPage<TaskTimeTracking> pageResult = page(new Page<>(page, size), wrapper);
+        final IPage<TaskTimeTracking> pageResult = page(new Page<>(page, size), wrapper);
         
-        List<TaskTimeTrackingDTO> dtoList = pageResult.getRecords().stream()
+        final List<TaskTimeTrackingDTO> dtoList = pageResult.getRecords().stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
         
@@ -88,22 +88,22 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
     }
 
     @Override
-    public List<TaskTimeTrackingDTO> getTimeTrackingByTaskId(Long taskId) {
+    public List<TaskTimeTrackingDTO> getTimeTrackingByTaskId(final Long taskId) {
         log.info("根据任务ID获取时间追踪记录: taskId={}", taskId);
         
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskTimeTracking::getTaskId, taskId);
         wrapper.orderByDesc(TaskTimeTracking::getCreateTime);
         
-        List<TaskTimeTracking> list = list(wrapper);
+        final List<TaskTimeTracking> list = list(wrapper);
         return list.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     @Override
-    public List<TaskTimeTrackingDTO> getTimeTrackingByUserId(Long userId, LocalDate startDate, LocalDate endDate) {
+    public List<TaskTimeTrackingDTO> getTimeTrackingByUserId(final Long userId, final LocalDate startDate, final LocalDate endDate) {
         log.info("根据用户ID获取时间追踪记录: userId={}, startDate={}, endDate={}", userId, startDate, endDate);
         
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskTimeTracking::getUserId, userId);
         
         if (startDate != null) {
@@ -115,15 +115,15 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
         
         wrapper.orderByDesc(TaskTimeTracking::getCreateTime);
         
-        List<TaskTimeTracking> list = list(wrapper);
+        final List<TaskTimeTracking> list = list(wrapper);
         return list.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     @Override
-    public TaskTimeTrackingDTO getTimeTrackingById(Long id) {
+    public TaskTimeTrackingDTO getTimeTrackingById(final Long id) {
         log.info("根据ID获取时间追踪记录: id={}", id);
         
-        TaskTimeTracking timeTracking = getById(id);
+        final TaskTimeTracking timeTracking = getById(id);
         if (timeTracking == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -133,11 +133,11 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createTimeTracking(TaskTimeTrackingDTO timeTrackingDTO) {
+    public Long createTimeTracking(final TaskTimeTrackingDTO timeTrackingDTO) {
         log.info("创建时间追踪记录: taskId={}, userId={}", timeTrackingDTO.getTaskId(), timeTrackingDTO.getUserId());
         
         // 验证任务是否存在
-        Task task = taskService.getTaskById(timeTrackingDTO.getTaskId());
+        final Task task = taskService.getTaskById(timeTrackingDTO.getTaskId());
         if (task == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "任务不存在");
         }
@@ -147,7 +147,7 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
             timeTrackingDTO.setWorkDate(LocalDate.now());
         }
         
-        TaskTimeTracking timeTracking = new TaskTimeTracking();
+        final TaskTimeTracking timeTracking = new TaskTimeTracking();
         BeanUtils.copyProperties(timeTrackingDTO, timeTracking);
         timeTracking.setStatus(0); // 默认未开始
         timeTracking.setCreateTime(LocalDateTime.now());
@@ -159,10 +159,10 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean updateTimeTracking(Long id, TaskTimeTrackingDTO timeTrackingDTO) {
+    public boolean updateTimeTracking(final Long id, final TaskTimeTrackingDTO timeTrackingDTO) {
         log.info("更新时间追踪记录: id={}", id);
         
-        TaskTimeTracking existing = getById(id);
+        final TaskTimeTracking existing = getById(id);
         if (existing == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -176,10 +176,10 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteTimeTracking(Long id) {
+    public boolean deleteTimeTracking(final Long id) {
         log.info("删除时间追踪记录: id={}", id);
         
-        TaskTimeTracking existing = getById(id);
+        final TaskTimeTracking existing = getById(id);
         if (existing == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -194,27 +194,27 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long startTimeTracking(Long taskId, Long userId, String workDescription) {
+    public Long startTimeTracking(final Long taskId, final Long userId, final String workDescription) {
         log.info("开始任务计时: taskId={}, userId={}", taskId, userId);
         
         // 验证任务是否存在
-        Task task = taskService.getTaskById(taskId);
+        final Task task = taskService.getTaskById(taskId);
         if (task == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "任务不存在");
         }
         
         // 检查是否有进行中的计时
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskTimeTracking::getTaskId, taskId);
         wrapper.eq(TaskTimeTracking::getUserId, userId);
         wrapper.eq(TaskTimeTracking::getStatus, 1); // 进行中
-        TaskTimeTracking existing = getOne(wrapper);
+        final TaskTimeTracking existing = getOne(wrapper);
         
         if (existing != null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "该任务已有进行中的计时");
         }
         
-        TaskTimeTracking timeTracking = new TaskTimeTracking();
+        final TaskTimeTracking timeTracking = new TaskTimeTracking();
         timeTracking.setTaskId(taskId);
         timeTracking.setUserId(userId);
         timeTracking.setWorkDescription(workDescription);
@@ -230,10 +230,10 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean endTimeTracking(Long id) {
+    public boolean endTimeTracking(final Long id) {
         log.info("结束任务计时: id={}", id);
         
-        TaskTimeTracking timeTracking = getById(id);
+        final TaskTimeTracking timeTracking = getById(id);
         if (timeTracking == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -242,14 +242,14 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
             throw new BusinessException(ResultCode.PARAM_ERROR, "只能结束进行中的计时");
         }
         
-        LocalDateTime endTime = LocalDateTime.now();
+        final LocalDateTime endTime = LocalDateTime.now();
         timeTracking.setEndTime(endTime);
         timeTracking.setStatus(2); // 已完成
         timeTracking.setUpdateTime(endTime);
         
         // 计算实际工时
         if (timeTracking.getStartTime() != null) {
-            long minutes = java.time.Duration.between(timeTracking.getStartTime(), endTime).toMinutes();
+            final long minutes = java.time.Duration.between(timeTracking.getStartTime(), endTime).toMinutes();
             timeTracking.setActualHours(minutes / 60.0);
         }
         
@@ -258,10 +258,10 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean pauseTimeTracking(Long id) {
+    public boolean pauseTimeTracking(final Long id) {
         log.info("暂停任务计时: id={}", id);
         
-        TaskTimeTracking timeTracking = getById(id);
+        final TaskTimeTracking timeTracking = getById(id);
         if (timeTracking == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -278,10 +278,10 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean resumeTimeTracking(Long id) {
+    public boolean resumeTimeTracking(final Long id) {
         log.info("恢复任务计时: id={}", id);
         
-        TaskTimeTracking timeTracking = getById(id);
+        final TaskTimeTracking timeTracking = getById(id);
         if (timeTracking == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "时间追踪记录不存在");
         }
@@ -297,24 +297,24 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
     }
 
     @Override
-    public Double getTotalHoursByTask(Long taskId) {
+    public Double getTotalHoursByTask(final Long taskId) {
         log.info("获取任务总工时: taskId={}", taskId);
         
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskTimeTracking::getTaskId, taskId);
         wrapper.eq(TaskTimeTracking::getStatus, 2); // 只统计已完成的记录
         
-        List<TaskTimeTracking> list = list(wrapper);
+        final List<TaskTimeTracking> list = list(wrapper);
         return list.stream()
                 .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0)
                 .sum();
     }
 
     @Override
-    public Double getTotalHoursByUser(Long userId, LocalDate startDate, LocalDate endDate) {
+    public Double getTotalHoursByUser(final Long userId, final LocalDate startDate, final LocalDate endDate) {
         log.info("获取用户在指定时间范围内的总工时: userId={}, startDate={}, endDate={}", userId, startDate, endDate);
         
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskTimeTracking::getUserId, userId);
         wrapper.eq(TaskTimeTracking::getStatus, 2); // 只统计已完成的记录
         
@@ -325,30 +325,29 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
             wrapper.le(TaskTimeTracking::getWorkDate, endDate);
         }
         
-        List<TaskTimeTracking> list = list(wrapper);
+        final List<TaskTimeTracking> list = list(wrapper);
         return list.stream()
                 .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0)
                 .sum();
     }
 
     @Override
-    public Double getTotalHoursByProject(Long projectId) {
+    public Double getTotalHoursByProject(final Long projectId) {
         log.info("获取项目总工时: projectId={}", projectId);
-        
-        // 获取项目下的所有任务
-        // 由于没有直接的方法获取项目下的所有任务，暂时返回空列表
-        List<Long> taskIds = java.util.List.of();
-        
+
+        // SP-3 R5: 仅查任务 ID(避免 listTasks(10000) OOM)
+        final List<Long> taskIds = taskService.findTaskIdsByProject(projectId);
+
         if (taskIds.isEmpty()) {
             return 0.0;
         }
-        
+
         // 获取这些任务的时间追踪记录
-        LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<TaskTimeTracking> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(TaskTimeTracking::getTaskId, taskIds);
         wrapper.eq(TaskTimeTracking::getStatus, 2); // 只统计已完成的记录
-        
-        List<TaskTimeTracking> list = list(wrapper);
+
+        final List<TaskTimeTracking> list = list(wrapper);
         return list.stream()
                 .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0)
                 .sum();
@@ -357,12 +356,12 @@ public class TaskTimeTrackingServiceImpl extends ServiceImpl<TaskTimeTrackingMap
     /**
      * 转换为DTO
      */
-    private TaskTimeTrackingDTO convertToDTO(TaskTimeTracking timeTracking) {
-        TaskTimeTrackingDTO dto = new TaskTimeTrackingDTO();
+    private TaskTimeTrackingDTO convertToDTO(final TaskTimeTracking timeTracking) {
+        final TaskTimeTrackingDTO dto = new TaskTimeTrackingDTO();
         BeanUtils.copyProperties(timeTracking, dto);
         
         // 查询任务信息
-        Task task = taskService.getTaskById(timeTracking.getTaskId());
+        final Task task = taskService.getTaskById(timeTracking.getTaskId());
         if (task != null) {
             dto.setTaskName(task.getTitle());
             dto.setProjectId(task.getProjectId());

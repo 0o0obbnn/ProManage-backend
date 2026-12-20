@@ -8,6 +8,8 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import com.promanage.common.enums.ProjectStatus;
+import com.promanage.common.enums.Priority;
 
 @Data
 @Builder
@@ -28,8 +30,8 @@ public class ProjectDTO {
     @Schema(description = "项目描述", example = "完成后端服务的多租户重构")
     private String description;
 
-    @Schema(description = "项目状态 (0-规划中,1-进行中,2-已完成,3-已归档)", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态", example = "ACTIVE")
+    private ProjectStatus status;
 
     @Schema(description = "所属组织ID", example = "1")
     private Long organizationId;
@@ -46,8 +48,8 @@ public class ProjectDTO {
     @Schema(description = "计划结束日期", example = "2025-12-31")
     private LocalDate endDate;
 
-    @Schema(description = "项目优先级 (1-低, 2-中, 3-高, 4-紧急)", example = "2")
-    private Integer priority;
+    @Schema(description = "项目优先级", example = "MEDIUM")
+    private Priority priority;
 
     @Schema(description = "项目进度百分比", example = "45")
     private Integer progress;

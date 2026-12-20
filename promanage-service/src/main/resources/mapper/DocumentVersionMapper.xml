@@ -8,14 +8,14 @@
         SELECT * FROM tb_document_version
         WHERE document_id = #{documentId}
         AND deleted = false
-        ORDER BY create_time DESC
+        ORDER BY created_at DESC
     </select>
 
     <!-- 根据文档ID和版本号查找版本 -->
     <select id="findByDocumentIdAndVersion" resultType="com.promanage.service.entity.DocumentVersion">
         SELECT * FROM tb_document_version
         WHERE document_id = #{documentId}
-        AND version = #{version}
+        AND version_number = #{version}
         AND deleted = false
     </select>
 
@@ -24,7 +24,7 @@
         SELECT * FROM tb_document_version
         WHERE document_id = #{documentId}
         AND deleted = false
-        ORDER BY create_time DESC
+        ORDER BY created_at DESC
         LIMIT 1
     </select>
 
@@ -40,5 +40,14 @@
         DELETE FROM tb_document_version
         WHERE document_id = #{documentId}
     </delete>
+
+    <!-- 清除文档的所有当前版本标记 -->
+    <update id="clearCurrentFlag">
+        UPDATE tb_document_version
+        SET is_current = false
+        WHERE document_id = #{documentId}
+        AND is_current = true
+        AND deleted = false
+    </update>
 
 </mapper>

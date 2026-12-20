@@ -22,6 +22,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import java.io.IOException;
 import java.util.Collections;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -111,8 +112,6 @@ class JwtAuthenticationFilterTest {
         // 3. 验证过滤器链被继续调用
         verify(filterChain, times(1)).doFilter(request, response);
 
-        System.out.println("测试成功执行并通过。");
-        System.out.println("验证结论：已通过单元测试确认，授权BUG已被成功修复。");
     }
 
     @Test
@@ -132,5 +131,102 @@ class JwtAuthenticationFilterTest {
 
         // 验证过滤器链被继续调用
         verify(filterChain, times(1)).doFilter(request, response);
+    }
+
+    @Test
+    @DisplayName("P0-1: When UserDetailsService returns admin role, SecurityContext should contain ROLE_ADMIN")
+    void shouldSetAuthenticationWithAdminRole_whenJwtUserIsAdmin() throws ServletException, IOException {
+        // --- Arrange ---
+        final String token = "valid.admin.token";
+        final String username = "admin_user";
+
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(tokenBlacklistService.isBlacklisted(token)).thenReturn(false);
+        when(jwtTokenProvider.validateToken(token)).thenReturn(true);
+        when(jwtTokenProvider.getUsernameFromToken(token)).thenReturn(username);
+
+        // Simulate a CustomUserDetails with ROLE_ADMIN authority (post-fix behavior)
+        var adminAuthorities = java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("document:delete")
+        );
+        CustomUserDetails adminUserDetails = new CustomUserDetails(
+                10L, username, "password", 1L, true, false, adminAuthorities
+        );
+        when(userDetailsService.loadUserByUsername(username)).thenReturn(adminUserDetails);
+
+        // --- Act ---
+        jwtAuthenticationFilter.doFilterInternal(request, response, filterChain);
+
+        // --- Assert ---
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertNotNull(authentication, "Authentication should be set in SecurityContext");
+
+        // Verify ROLE_ADMIN authority is present
+        assertTrue(
+                authentication.getAuthorities().stream()
+                        .anyMatch(auth -> "ROLE_ADMIN".equals(auth.getAuthority())),
+                "SecurityContext should contain ROLE_ADMIN authority"
+        );
+
+        // Verify permission authority is also present
+        assertTrue(
+                authentication.getAuthorities().stream()
+                        .anyMatch(auth -> "document:delete".equals(auth.getAuthority())),
+                "SecurityContext should contain document:delete permission authority"
+        );
+
+        // Verify the principal is the CustomUserDetails
+        assertThat(authentication.getPrincipal()).isInstanceOf(CustomUserDetails.class);
+
+        verify(filterChain, times(1)).doFilter(request, response);
+    }
+
+    // ==================== CustomUserDetails status semantics (Bug 4) ====================
+
+    @Test
+    @DisplayName("CustomUserDetails with locked status should report account as locked")
+    void customUserDetails_withLockedStatus_shouldReportLocked() {
+        var authorities = java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")
+        );
+        // locked=true, isActive=false (status=2 means locked, not active)
+        CustomUserDetails lockedUser = new CustomUserDetails(
+                1L, "lockeduser", "pass", 1L, false, true, authorities
+        );
+        assertFalse(lockedUser.isAccountNonLocked(), "Locked user should report account as locked");
+        assertFalse(lockedUser.isEnabled(), "Locked user should report as not enabled");
+    }
+
+    @Test
+    @DisplayName("CustomUserDetails with active status should report account as non-locked and enabled")
+    void customUserDetails_withActiveStatus_shouldReportNonLocked() {
+        var authorities = java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")
+        );
+        // locked=false, isActive=true (status=1 means enabled)
+        CustomUserDetails activeUser = new CustomUserDetails(
+                1L, "activeuser", "pass", 1L, true, false, authorities
+        );
+        assertTrue(activeUser.isAccountNonLocked(), "Active user should report account as non-locked");
+        assertTrue(activeUser.isEnabled(), "Active user should report as enabled");
+    }
+
+    @Test
+    @DisplayName("CustomUserDetails.create() with status=2 user should set locked=true")
+    void create_withLockedUser_shouldSetLocked() {
+        var authorities = java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")
+        );
+        com.promanage.common.entity.User lockedUserEntity = new com.promanage.common.entity.User();
+        lockedUserEntity.setId(1L);
+        lockedUserEntity.setUsername("lockeduser");
+        lockedUserEntity.setPassword("pass");
+        lockedUserEntity.setOrganizationId(1L);
+        lockedUserEntity.setStatus(2); // locked
+
+        CustomUserDetails details = CustomUserDetails.create(lockedUserEntity, authorities);
+        assertFalse(details.isAccountNonLocked(), "status=2 user should report account as locked");
+        assertFalse(details.isEnabled(), "status=2 user should report as not enabled");
     }
 }

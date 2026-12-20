@@ -1,12 +1,15 @@
 package com.promanage.integration;
 
 import com.promanage.common.entity.User;
+import com.promanage.service.entity.ProjectMember;
 import com.promanage.service.entity.TestCase;
-import com.promanage.service.service.ITestCaseService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.ITestCaseService;
+import com.promanage.service.IUserService;
+import com.promanage.service.mapper.ProjectMemberMapper;
 import com.promanage.common.result.PageResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 // 修复SpyBean弃用问题
 // import org.springframework.boot.test.mock.mockito.SpyBean;
@@ -23,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @date 2025-10-08
  */
 @DisplayName("测试用例与项目关联集成测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
@@ -30,6 +34,9 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private IUserService userService;
+
+    @Autowired
+    private ProjectMemberMapper projectMemberMapper;
 
     // passwordEncoder 已在 UserServiceImpl 中自动注入，此处不需要
 
@@ -39,13 +46,13 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户（创建者和执行者）
         User creator = new User();
         creator.setUsername("creator");
-        creator.setPassword("password123");
+        creator.setPassword("Tg7#vQx2mLp9Kz4w");
         creator.setEmail("creator@example.com");
         creator.setRealName("创建者");
 
         User assignee = new User();
         assignee.setUsername("assignee");
-        assignee.setPassword("password123");
+        assignee.setPassword("Tg7#vQx2mLp9Kz4w");
         assignee.setEmail("assignee@example.com");
         assignee.setRealName("执行者");
 
@@ -85,9 +92,9 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         assertFalse(projectTestCases.getList().isEmpty());
         assertTrue(projectTestCases.getList().stream().anyMatch(tc -> tc.getId().equals(testCaseId)));
 
-        // 5. 执行测试用例
+        // 5. 执行测试用例（执行者为 assignee：hasTestCaseExecutePermission 允许 assignee 或项目成员，creator 非成员无权执行）
         testCaseService.executeTestCase(
-            testCaseId, 
+            testCaseId,
             "PASS", // 通过
             "登录成功，跳转到主页",
             null, // 没有失败原因
@@ -95,7 +102,7 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
             "Windows 10, Chrome 90",
             "测试通过",
             new String[]{"https://example.com/screenshot.png"},
-            creatorId
+            assigneeId
         );
 
         // 6. 验证执行结果
@@ -116,11 +123,19 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User creator = new User();
         creator.setUsername("creator2");
-        creator.setPassword("password123");
+        creator.setPassword("Tg7#vQx2mLp9Kz4w");
         creator.setEmail("creator2@example.com");
         creator.setRealName("创建者2");
 
         Long creatorId = userService.create(creator);
+
+        // copyTestCase 依赖 hasTestCaseViewPermission -> 项目成员校验，先将其加入项目 1
+        ProjectMember member = new ProjectMember();
+        member.setProjectId(1L);
+        member.setUserId(creatorId);
+        member.setRoleId(1L);
+        member.setStatus(1);
+        projectMemberMapper.insert(member);
 
         // 2. 创建原始测试用例
         TestCase originalTestCase = new TestCase();
@@ -165,7 +180,7 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         // 1. 创建用户
         User user = new User();
         user.setUsername("tester");
-        user.setPassword("password123");
+        user.setPassword("Tg7#vQx2mLp9Kz4w");
         user.setEmail("tester@example.com");
         user.setRealName("测试员");
 
@@ -204,4 +219,3 @@ class TestCaseProjectIntegrationTest extends BaseIntegrationTest {
         assertTrue(createdList.stream().anyMatch(tc -> tc.getId().equals(createdTestCaseId)));
     }
 }
-

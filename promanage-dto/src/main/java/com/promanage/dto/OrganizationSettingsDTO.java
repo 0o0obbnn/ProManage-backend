@@ -182,7 +182,7 @@ public class OrganizationSettingsDTO {
          * 文件存储配额（MB）
          */
         @Min(value = 100, message = "文件存储配额不能小于100MB")
-        @Max(value = 1024000, message = "文件存储配额不能大于1TB")
+        @Max(value = 1_024_000, message = "文件存储配额不能大于1TB")
         @Schema(description = "文件存储配额（MB）", example = "10240")
         private Long storageLimitMb;
     }

@@ -1,5 +1,6 @@
 package com.promanage.service.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.promanage.common.entity.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -97,4 +98,54 @@ public class TestExecution extends BaseEntity {
      */
     @Schema(description = "附件URL (JSON格式)", example = "[\"http://example.com/screenshot1.png\"]")
     private String attachments;
+
+    /**
+     * 执行引擎类型（ADR0008 前瞻字段）
+     * <p>
+     * MANUAL / API(Karate) / UI(playwright) / DATA(DataForge) / OCR(AegisOCR)
+     * </p>
+     */
+    @Schema(description = "执行引擎类型 (MANUAL/API/UI/DATA/OCR)", example = "MANUAL", defaultValue = "MANUAL")
+    @TableField("engine_type")
+    private String engineType;
+
+    /**
+     * 来源（ADR0008 前瞻字段）
+     * <p>
+     * HUMAN（人工执行） / AI（自动化执行）
+     * </p>
+     */
+    @Schema(description = "来源 (HUMAN/AI)", example = "HUMAN", defaultValue = "HUMAN")
+    @TableField("source")
+    private String source;
+
+    /**
+     * 审核状态（ADR0008 前瞻字段）
+     * <p>
+     * DRAFT / PENDING / APPROVED
+     * </p>
+     */
+    @Schema(description = "审核状态 (DRAFT/PENDING/APPROVED)", example = "APPROVED", defaultValue = "APPROVED")
+    @TableField("review_status")
+    private String reviewStatus;
+
+    /**
+     * 结构化执行结果 JSON（ADR0008 前瞻字段）
+     * <p>
+     * 统一的执行结果契约：状态 + 结构化结果，便于跨引擎报告聚合
+     * </p>
+     */
+    @Schema(description = "结构化执行结果 (JSON)", example = "{\"status\":\"PASS\",\"duration\":1200}")
+    @TableField("result_json")
+    private String resultJson;
+
+    /**
+     * artifacts 引用（ADR0008 前瞻字段）
+     * <p>
+     * 执行产物的引用（截图/日志/trace/OCR 文本），JSON 格式存储，复用 MinIO
+     * </p>
+     */
+    @Schema(description = "执行产物引用 (JSON: 截图/日志/trace/OCR)", example = "[\"s3://bucket/screenshot1.png\"]")
+    @TableField("artifact_ref")
+    private String artifactRef;
 }

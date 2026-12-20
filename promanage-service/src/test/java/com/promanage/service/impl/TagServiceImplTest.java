@@ -1,6 +1,6 @@
 package com.promanage.service.impl;
 
-import com.promanage.service.service.impl.TagServiceImpl;
+import com.promanage.service.impl.TagServiceImpl;
 
 import com.promanage.common.exception.BusinessException;
 import com.promanage.service.entity.DocumentTag;

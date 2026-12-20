@@ -39,7 +39,7 @@ public abstract class BaseEntity implements Serializable {
     /**
      * 创建时间
      */
-    @TableField(value = "created_at", fill = FieldFill.INSERT)
+    @TableField(value = "create_time", fill = FieldFill.INSERT)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @Schema(description = "创建时间", example = "2025-09-30 10:00:00")
     private LocalDateTime createTime;
@@ -47,7 +47,7 @@ public abstract class BaseEntity implements Serializable {
     /**
      * 更新时间
      */
-    @TableField(value = "updated_at", fill = FieldFill.INSERT_UPDATE)
+    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @Schema(description = "更新时间", example = "2025-09-30 10:30:00")
     private LocalDateTime updateTime;
@@ -56,14 +56,14 @@ public abstract class BaseEntity implements Serializable {
      * 逻辑删除标志
      */
     @TableLogic
-    @TableField(value = "deleted")
+    @TableField("deleted")
     @Schema(description = "逻辑删除标志", example = "false")
-    private Boolean deleted;
+    private Boolean deleted = false;
 
     /**
      * 删除人ID
      */
-    @TableField(value = "deleted_by")
+    @TableField("deleted_by")
     @Schema(description = "删除人ID", example = "1")
     private Long deletedBy;
 
@@ -96,7 +96,7 @@ public abstract class BaseEntity implements Serializable {
         return createTime;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(final LocalDateTime createdAt) {
         this.createTime = createdAt;
     }
 
@@ -107,7 +107,7 @@ public abstract class BaseEntity implements Serializable {
         return updateTime;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(final LocalDateTime updatedAt) {
         this.updateTime = updatedAt;
     }
 
@@ -118,7 +118,7 @@ public abstract class BaseEntity implements Serializable {
         return creatorId;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(final Long createdBy) {
         this.creatorId = createdBy;
     }
 
@@ -129,18 +129,8 @@ public abstract class BaseEntity implements Serializable {
         return updaterId;
     }
 
-    public void setUpdatedBy(Long updatedBy) {
+    public void setUpdatedBy(final Long updatedBy) {
         this.updaterId = updatedBy;
     }
 
-    /**
-     * 兼容旧字段: deleted
-     */
-    public Boolean getDeleted() {
-        return deleted != null && deleted;
-    }
-
-    public void setDeleted(Boolean deleted) {
-        this.deleted = deleted;
-    }
 }

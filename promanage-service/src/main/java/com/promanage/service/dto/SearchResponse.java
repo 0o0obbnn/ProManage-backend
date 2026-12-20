@@ -41,4 +41,18 @@ public class SearchResponse {
     
     @Schema(description = "项目名称（如果有）")
     private String projectName;
+
+    public String getUrl() {
+        return link;
+    }
+
+    public HighlightInfo getHighlight() {
+        return new HighlightInfo(highlightedContent);
+    }
+
+    @Data
+    @lombok.AllArgsConstructor
+    public static class HighlightInfo {
+        private String content;
+    }
 }

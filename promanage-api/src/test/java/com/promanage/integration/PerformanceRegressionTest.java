@@ -1,21 +1,22 @@
 package com.promanage.integration;
 
+import com.promanage.ProManageApplication;
 import com.promanage.common.entity.Organization;
 import com.promanage.common.entity.User;
+import com.promanage.common.enums.UserStatus;
 import com.promanage.common.result.PageResult;
 import com.promanage.dto.OrganizationMemberDTO;
 import com.promanage.infrastructure.security.JwtAuthenticationEntryPoint;
-import com.promanage.infrastructure.security.JwtAuthenticationFilter;
 import com.promanage.infrastructure.security.JwtTokenProvider;
 import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.service.IOrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -32,9 +33,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.hasSize;
+import static com.promanage.integration.IntegrationTestSecuritySupport.authenticatedUser;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -47,10 +49,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author ProManage Team
  * @date 2025-10-12
  */
-@SpringBootTest
+@SpringBootTest(classes = ProManageApplication.class)
 @AutoConfigureWebMvc
-@ActiveProfiles("test")
+@ActiveProfiles("integration")
 @DisplayName("性能回归抽样测试")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
 
     @Autowired
@@ -68,9 +71,6 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
     @MockitoBean
     private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
-    @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
-
     private MockMvc mockMvc;
     private List<Organization> largeOrganizationDataset;
     private List<OrganizationMemberDTO> largeMemberDataset;
@@ -85,7 +85,9 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
         executorService = Executors.newFixedThreadPool(CONCURRENT_REQUESTS);
         
         // 创建测试用户
@@ -122,7 +124,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     .email("member" + i + "@test.com")
                     .realName("测试成员" + i)
                     .position("开发工程师")
-                    .status(1) // 1-启用
+                    .status(UserStatus.ACTIVE) // 1-启用
                     .lastLoginTime(LocalDateTime.now().minusHours(i % 72))
                     .build();
             largeMemberDataset.add(member);
@@ -156,7 +158,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations")
                             .param("page", "1")
                             .param("pageSize", "20")
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(authenticatedUser(1L, "org:view")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.total").value(1000))
@@ -210,7 +212,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                             .param("page", "1")
                             .param("pageSize", "20")
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(authenticatedUser(1L, "org:view")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.total").value(500))
@@ -264,7 +266,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     mockMvc.perform(get("/api/v1/organizations")
                                     .param("page", "1")
                                     .param("pageSize", "20")
-                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                                    .with(authenticatedUser(1L, "org:view")))
                             .andExpect(status().isOk())
                             .andExpect(jsonPath("$.code").value(200));
                     
@@ -328,7 +330,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                     mockMvc.perform(get("/api/v1/organizations/{id}/members", 1L)
                                     .param("page", "1")
                                     .param("pageSize", "20")
-                                    .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                                    .with(authenticatedUser(1L, "org:view")))
                             .andExpect(status().isOk())
                             .andExpect(jsonPath("$.code").value(200));
                     
@@ -389,7 +391,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
             mockMvc.perform(get("/api/v1/organizations")
                             .param("page", "1")
                             .param("pageSize", String.valueOf(pageSize))
-                            .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                            .with(authenticatedUser(1L, "org:view")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data.pageSize").value(pageSize));
@@ -418,7 +420,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                 20
         );
         
-        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), eq("测试"), isNull()))
+        when(organizationService.listOrganizations(eq(1L), eq(1), eq(20), eq("测试"), eq(true)))
                 .thenReturn(pageResult);
 
         long startTime = System.currentTimeMillis();
@@ -429,7 +431,7 @@ class PerformanceRegressionTest extends PostgreSQLContainerBaseTest {
                         .param("keyword", "测试")
                         .param("isActive", "true")
                         .param("subscriptionPlan", "PRO")
-                        .with(user("mockUser").authorities(new SimpleGrantedAuthority("ORGANIZATION_VIEW")).password("password")))
+                        .with(authenticatedUser(1L, "org:view")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
         

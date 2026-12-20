@@ -107,6 +107,9 @@ application-local.properties
 *.sqlite
 *.sqlite3
 
+# Local runtime data (H2 dev DB files + uploaded test files) — never commit user/runtime data
+promanage-api/data/
+
 # Redis dump
 dump.rdb
 
@@ -146,6 +149,10 @@ spring-boot-devtools.properties
 /generated/
 /generated-sources/
 /generated-test-sources/
+# springdoc-openapi-maven-plugin 导出产物（构建期生成于 target/，禁止提交到源码树）
+# 仓库 OpenAPI 单一事实源为 docs/current/03-shared-contract/openapi.yaml
+**/src/main/resources/openapi.json
+**/src/main/resources/openapi.yaml
 
 # Docker
 docker-compose.override.yml
@@ -185,4 +192,30 @@ MANIFEST
 secrets/
 *.secret
 *-secret.yml
-*-secret.yamlcode-review/
+*-secret.yaml
+
+# Local AI agent/tooling config
+.claude/
+.gemini/
+.mcp.json
+code-review/
+.omx/
+.gitnexus
+.codegraph
+# Other agent/tooling artifacts (do not commit)
+.mimo/
+.mimo-code.json
+.omo/
+.remember/
+.serena/
+.opencode.json
+.superpowers/
+# Sample test files
+sample.docx
+sample.xlsx
+# Empty placeholder AGENTS.md (root-level workspace AGENTS.md is the source of truth)
+AGENTS.md
+
+# Python 字节码缓存与 graphify 本地知识图谱产物，不入库
+__pycache__/
+graphify-out/

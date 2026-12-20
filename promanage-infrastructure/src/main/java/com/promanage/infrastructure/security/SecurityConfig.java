@@ -2,6 +2,7 @@ package com.promanage.infrastructure.security;
 
 import com.promanage.infrastructure.filter.RateLimitFilter;
 import com.promanage.infrastructure.filter.SecurityHeadersFilter;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,16 +46,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
-    private final UserDetailsService userDetailsService; // Injected UserDetailsService
-    private final RateLimitFilter rateLimitFilter; // Rate limiting filter
-    private final SecurityHeadersFilter securityHeadersFilter; // Security headers filter
-    private final PasswordEncoder passwordEncoder; // Password encoder from PasswordConfig
-
-    @Value("${promanage.security.cors.allowed-origins}")
-    private String[] allowedOrigins;
-
     /**
      * Public endpoints that don't require authentication
      */
@@ -62,7 +53,9 @@ public class SecurityConfig {
             // Authentication endpoints
             "/api/v1/auth/login",
             "/api/v1/auth/register",
+            "/auth/register",
             "/api/v1/auth/refresh",
+
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
             "/api/v1/auth/forgot-password/send-code",
@@ -79,6 +72,8 @@ public class SecurityConfig {
             // API Documentation (Swagger/OpenAPI)
             "/swagger-ui/**",
             "/swagger-ui.html",
+            "/v3/api-docs",
+            "/v3/api-docs.yaml",
             "/v3/api-docs/**",
             "/swagger-resources/**",
             "/webjars/**",
@@ -87,8 +82,43 @@ public class SecurityConfig {
             "/favicon.ico",
 
             // Error page
-            "/error"
+            "/error",
+
+            // WebSocket handshake carries JWT in query/subprotocol and is validated by the handler.
+            "/ws/notifications"
     };
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final ProblemDetailAccessDeniedHandler problemDetailAccessDeniedHandler; // S5: RFC 9457 403 处理
+    private final UserDetailsService userDetailsService; // Injected UserDetailsService
+    private final RateLimitFilter rateLimitFilter; // Rate limiting filter
+    private final SecurityHeadersFilter securityHeadersFilter; // Security headers filter
+    private final PasswordEncoder passwordEncoder; // Password encoder from PasswordConfig
+
+    @Value("${promanage.security.cors.allowed-origins}")
+    private String[] allowedOrigins;
+
+    /**
+     * Fail-fast validation: CORS allowed-origins must not contain "*".
+     * <p>
+     * Combining {@code setAllowedOriginPatterns} with {@code allowCredentials(true)} and a
+     * wildcard origin violates the CORS specification (MDN) and is flagged by OWASP.
+     * Misconfiguration here would cause application startup to fail loudly rather than
+     * silently exposing a permissive CORS policy.
+     * </p>
+     */
+    @PostConstruct
+    public void validateCorsConfig() {
+        for (final String origin : allowedOrigins) {
+            if ("*".equals(origin)) {
+                throw new IllegalStateException(
+                    "安全配置错误: CORS allowed-origins 不允许 '*'（配合 allowCredentials(true) 违反 CORS 规范）。"
+                    + "请在 application-*.yml 中配置精确域名。");
+            }
+        }
+    }
+
 
     /**
      * Configure HTTP security
@@ -98,7 +128,7 @@ public class SecurityConfig {
      * @throws Exception if configuration fails
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(final HttpSecurity http) throws Exception {
         log.info("Configuring Spring Security filter chain");
 
         http
@@ -111,6 +141,9 @@ public class SecurityConfig {
                 // Configure exception handling
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        // S5: 补充 AccessDeniedHandler，使过滤器链抛出的 AccessDeniedException
+                        // 走 RFC 9457 ProblemDetail 输出，而非 Spring 默认错误页（对齐 ADR 0004）
+                        .accessDeniedHandler(problemDetailAccessDeniedHandler)
                 )
 
                 // Configure session management (stateless for JWT)
@@ -128,12 +161,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/projects/public/**").permitAll()
 
                         // Admin-only endpoints
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/system/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/v1/system/**").hasRole("SUPER_ADMIN")
 
                         // Manager and Admin can access certain endpoints
-                        .requestMatchers("/api/v1/projects/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
-                        .requestMatchers("/api/v1/workspaces/*/settings/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/api/v1/projects/*/settings/**").hasAnyRole("SUPER_ADMIN", "ORGANIZATION_ADMIN", "PROJECT_ADMIN")
+                        .requestMatchers("/api/v1/workspaces/*/settings/**").hasAnyRole("SUPER_ADMIN", "ORGANIZATION_ADMIN", "PROJECT_ADMIN")
 
                         // All other requests require authentication
                         .anyRequest().authenticated()
@@ -169,7 +202,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         log.info("Configuring CORS");
 
-        CorsConfiguration configuration = new CorsConfiguration();
+        final CorsConfiguration configuration = new CorsConfiguration();
 
         // Allow specific origins (configure in application.yml for production)
         configuration.setAllowedOriginPatterns(Arrays.asList(allowedOrigins));
@@ -186,7 +219,7 @@ public class SecurityConfig {
         ));
 
         // Allow all headers
-        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
 
         // Expose headers
         configuration.setExposedHeaders(Arrays.asList(
@@ -203,7 +236,7 @@ public class SecurityConfig {
         // Cache CORS configuration for 1 hour
         configuration.setMaxAge(3600L);
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        final UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
 
         log.info("CORS configured successfully");
@@ -219,7 +252,7 @@ public class SecurityConfig {
      */
     @Bean
     public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration authenticationConfiguration) throws Exception {
+            final AuthenticationConfiguration authenticationConfiguration) throws Exception {
         return authenticationConfiguration.getAuthenticationManager();
     }
 
@@ -234,7 +267,7 @@ public class SecurityConfig {
      */
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
+        final DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder);
         return authProvider;

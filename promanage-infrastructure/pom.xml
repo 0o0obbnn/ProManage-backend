@@ -18,6 +18,13 @@
     <description>Infrastructure module for security, cache, database, and other configurations</description>
 
     <dependencies>
+        <!-- Spring Modulith annotations (ADR0003 模块声明) -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- ProManage Common Module -->
         <dependency>
             <groupId>com.promanage</groupId>
@@ -108,6 +115,12 @@
             <artifactId>jjwt-jackson</artifactId>
         </dependency>
 
+        <!-- Object Storage -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+        </dependency>
+
         <!-- SpringDoc OpenAPI -->
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -167,6 +180,17 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
+        </dependency>
+        <!-- TD-01：ShedLock 分布式调度锁，防止 OutboxRelay 多实例重复投递（ADR-0005） -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>6.3.1</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-redis-spring</artifactId>
+            <version>6.3.1</version>
         </dependency>
     </dependencies>
 </project>

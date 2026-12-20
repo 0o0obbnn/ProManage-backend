@@ -7,6 +7,7 @@ import com.promanage.common.config.UserProperties;
 import com.promanage.common.result.PageResult;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
+import com.promanage.common.util.PasswordGenerator;
 import com.promanage.service.entity.Permission;
 import com.promanage.service.entity.Role;
 import com.promanage.common.entity.User;
@@ -15,10 +16,12 @@ import com.promanage.service.mapper.PermissionMapper;
 import com.promanage.service.mapper.RoleMapper;
 import com.promanage.service.mapper.UserMapper;
 import com.promanage.service.mapper.UserRoleMapper;
-import com.promanage.service.service.IPasswordService;
-import com.promanage.service.service.IUserService;
-import com.promanage.service.service.IPermissionService;
+import com.promanage.service.ILicenseService;
+import com.promanage.service.IPasswordService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IPermissionService;
 import com.promanage.infrastructure.security.SecurityUtils;
+import com.promanage.infrastructure.security.TokenBlacklistService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -38,20 +41,12 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.promanage.infrastructure.security.CustomUserDetails;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
-/**
- * 用户服务实现类
- * <p>
- * 实现用户管理的所有业务逻辑,包括CRUD操作、角色管理和权限检查
- * 使用Redis缓存提高查询性能,使用事务保证数据一致性
- * </p>
- *
- * @author ProManage Team
- * @date 2025-09-30
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -66,41 +61,67 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     private final CacheManager cacheManager;
     private final IPasswordService passwordService;
     private final IPermissionService permissionService;
+    private final ILicenseService licenseService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+    public UserDetails loadUserByUsername(final String username) {
         log.debug("Authenticating user with username: {}", username);
-        User user = this.getByUsername(username);
+        final User user = this.getByUsername(username);
         if (user == null) {
             log.warn("User not found with username: {}", username);
             throw new UsernameNotFoundException("User not found with username: " + username);
         }
 
-        // [FIX] Load user's authorities (roles and permissions)
-        this.getUserPermissions(user.getId());
+        // Load user's roles and permissions from the database
+        final List<GrantedAuthority> authorities = loadUserAuthorities(user.getId());
 
-        return CustomUserDetails.create(user);
+        return CustomUserDetails.create(user, authorities);
+    }
+
+    private List<GrantedAuthority> loadUserAuthorities(final Long userId) {
+        final List<GrantedAuthority> authorities = new ArrayList<>();
+
+        final List<Role> roles = getUserRoles(userId);
+        if (roles.isEmpty()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+            return authorities;
+        }
+
+        for (final Role role : roles) {
+            final String roleCode = role.getRoleCode();
+            if (roleCode != null && !roleCode.isBlank()) {
+                final String authority = roleCode.startsWith("ROLE_") ? roleCode : "ROLE_" + roleCode;
+                authorities.add(new SimpleGrantedAuthority(authority));
+            }
+        }
+
+        final List<Permission> permissions = getUserPermissions(userId);
+        for (final Permission permission : permissions) {
+            final String permCode = permission.getPermissionCode();
+            if (permCode != null && !permCode.isBlank()) {
+                authorities.add(new SimpleGrantedAuthority(permCode));
+            }
+        }
+
+        return authorities;
     }
 
     @Override
+    // SP-2(NEW-2) 核实: User 为单组织模型(organization_id 单值),#id/#username/#email 均全局唯一,
+    // 本类 @Cacheable 的 key 不跨租户污染,无需加 organizationId。
+    // 注: 访问控制在 API 层（UserController GET /users/{id} 的 @PreAuthorize('user:view')）；
+    // 本方法同时被仪表盘/文档/组织/收件箱等 80+ 处内部逻辑用于加载其他用户（owner/creator/成员），
+    // 不应内嵌“只能看自己”检查——曾导致非管理员角色跨用户富化全部 403（2026-11-20 联调实弹暴露）。
     @Cacheable(value = "users:id", key = "#id", unless = "#result == null")
-    public User getById(Long id) {
+    public User getById(final Long id) {
         log.info("查询用户详情, id={}", id);
 
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户ID不能为空");
         }
 
-        // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
-                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
-
-        // Users can view their own profile, or SuperAdmin can view anyone
-        if (!currentUserId.equals(id) && !permissionService.isSuperAdmin(currentUserId)) {
-            throw new BusinessException(ResultCode.FORBIDDEN, "您只能查看自己的详细信息");
-        }
-
-        User user = userMapper.selectById(id);
+        final User user = userMapper.selectById(id);
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, id={}", id);
             throw new BusinessException(ResultCode.USER_NOT_FOUND);
@@ -110,15 +131,22 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
-    public Map<Long, User> getByIds(List<Long> ids) {
+    public User findById(final Long id) {
+        if (id == null) {
+            return null;
+        }
+        return userMapper.selectById(id);
+    }
+
+    @Override
+    public Map<Long, User> getByIds(final List<Long> ids) {
         log.info("批量查询用户, ids={}", ids);
 
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
 
-        // 去重
-        List<Long> uniqueIds = ids.stream()
+        final List<Long> uniqueIds = ids.stream()
             .distinct()
             .filter(id -> id != null)
             .collect(Collectors.toList());
@@ -127,11 +155,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             return Collections.emptyMap();
         }
 
-        // 使用MyBatis-Plus的selectByIds方法批量查询
-        List<User> users = userMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.promanage.common.entity.User>().in(com.promanage.common.entity.User::getId, uniqueIds));
+        final List<User> users = userMapper.selectList(new LambdaQueryWrapper<User>().in(User::getId, uniqueIds));
 
-        // 转换为Map，方便按ID查找
-        Map<Long, User> userMap = users.stream()
+        final Map<Long, User> userMap = users.stream()
             .filter(user -> user != null && !user.getDeleted())
             .collect(Collectors.toMap(User::getId, user -> user));
 
@@ -141,7 +167,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Cacheable(value = "users:username", key = "#username", unless = "#result == null")
-    public User getByUsername(String username) {
+    public User getByUsername(final String username) {
         log.info("根据用户名查询用户, username={}", username);
 
         if (StringUtils.isBlank(username)) {
@@ -153,7 +179,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Cacheable(value = "users:email", key = "#email", unless = "#result == null")
-    public User getByEmail(String email) {
+    public User getByEmail(final String email) {
         log.info("根据邮箱查询用户, email={}", email);
 
         if (StringUtils.isBlank(email)) {
@@ -164,14 +190,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
-    public PageResult<User> listUsers(Integer page, Integer pageSize, String keyword) {
+    public PageResult<User> listUsers(final Integer page, final Integer pageSize, final String keyword) {
         log.info("分页查询用户列表, page={}, pageSize={}, keyword={}", page, pageSize, keyword);
 
-        // 构建分页对象
-        Page<User> pageParam = new Page<>(page, pageSize);
+        final Page<User> pageParam = new Page<>(page, pageSize);
 
-        // 构建查询条件
-        LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         if (StringUtils.isNotBlank(keyword)) {
             queryWrapper.and(w -> w
                 .like(User::getUsername, keyword)
@@ -181,8 +205,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
         queryWrapper.orderByDesc(User::getCreateTime);
 
-        // 执行查询
-        IPage<User> result = userMapper.selectPage(pageParam, queryWrapper);
+        final IPage<User> result = userMapper.selectPage(pageParam, queryWrapper);
 
         log.info("查询用户列表成功, total={}", result.getTotal());
         return PageResult.of(result.getRecords(), result.getTotal(), page, pageSize);
@@ -196,7 +219,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
-    public long countByOrganizationId(Long organizationId) {
+    public long countByOrganizationId(final Long organizationId) {
         log.debug("统计组织成员数量, organizationId={}", organizationId);
         return userMapper.selectCount(new LambdaQueryWrapper<User>()
             .eq(User::getOrganizationId, organizationId)
@@ -204,7 +227,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     }
 
     @Override
-    public List<User> listByOrganizationId(Long organizationId) {
+    public List<User> listByOrganizationId(final Long organizationId) {
         log.debug("查询组织成员列表, organizationId={}", organizationId);
 
         if (organizationId == null) {
@@ -218,13 +241,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(User user) {
+    public Long create(final User user) {
         log.info("创建用户, username={}", user.getUsername());
 
-        // 参数验证
         validateUser(user, true);
 
-        // 检查用户名唯一性
         if (existsByUsername(user.getUsername())) {
             log.warn("用户名已存在, username={}", user.getUsername());
             throw new BusinessException(ResultCode.USER_ALREADY_EXISTS);
@@ -236,15 +257,18 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "邮箱已被使用");
         }
 
-        // 加密密码
+        // F-002: 组织席位配额校验
+        if (user.getOrganizationId() != null) {
+            licenseService.assertSeatQuotaAvailable(user.getOrganizationId());
+        }
+
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
         // 设置默认值
         if (user.getStatus() == null) {
-            user.setStatus(0); // 默认正常状态
+            user.setStatus(1);
         }
 
-        // 保存用户
         userMapper.insert(user);
 
         log.info("创建用户成功, id={}, username={}", user.getId(), user.getUsername());
@@ -253,14 +277,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long register(User user) {
+    public Long register(final User user) {
         log.info("用户注册, username={}", user.getUsername());
 
-        // 创建用户
-        Long userId = create(user);
+        final Long userId = create(user);
 
-        // 分配默认角色
-        Long defaultRoleId = userProperties.getDefaultRoleId();
+        final Long defaultRoleId = userProperties.getDefaultRoleId();
         addRole(userId, defaultRoleId);
 
         log.info("用户注册成功, userId={}", userId);
@@ -269,29 +291,23 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void update(Long id, User user) {
+    public void update(final Long id, final User user) {
         log.info("更新用户信息, id={}", id);
 
-        // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
-        // Permission check: Users can only update their own profile or SuperAdmin can update anyone
         if (!permissionService.canModifyUser(currentUserId, id)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "您无权修改此用户信息");
         }
 
-        // 检查用户是否存在
-        User existingUser = getByIdWithoutPermissionCheck(id);
+        final User existingUser = getByIdWithoutPermissionCheck(id);
 
-        // 记录旧的用户名和邮箱，用于清除缓存
-        String oldUsername = existingUser.getUsername();
-        String oldEmail = existingUser.getEmail();
+        final String oldUsername = existingUser.getUsername();
+        final String oldEmail = existingUser.getEmail();
 
-        // 更新字段
         if (StringUtils.isNotBlank(user.getEmail())) {
-            // 检查邮箱唯一性
-            User emailUser = getByEmail(user.getEmail());
+            final User emailUser = getByEmail(user.getEmail());
             if (emailUser != null && !emailUser.getId().equals(id)) {
                 throw new BusinessException(ResultCode.PARAM_ERROR, "邮箱已被使用");
             }
@@ -307,13 +323,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             existingUser.setAvatar(user.getAvatar());
         }
 
-        // 保存更新
         userMapper.updateById(existingUser);
 
-        // 手动清除缓存
         evictUserCache(id, oldUsername, oldEmail);
 
-        // 如果邮箱或用户名发生变化，也清除新的缓存键
         if (user.getEmail() != null && !user.getEmail().equals(oldEmail)) {
             evictCacheByKey("users:email", user.getEmail());
         }
@@ -327,12 +340,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     /**
      * 内部方法：不进行权限检查的getById，用于内部调用
      */
-    private User getByIdWithoutPermissionCheck(Long id) {
+    private User getByIdWithoutPermissionCheck(final Long id) {
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户ID不能为空");
         }
 
-        User user = userMapper.selectById(id);
+        final User user = userMapper.selectById(id);
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, id={}", id);
             throw new BusinessException(ResultCode.USER_NOT_FOUND);
@@ -344,7 +357,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     /**
      * 清除用户相关缓存
      */
-    private void evictUserCache(Long userId, String username, String email) {
+    private void evictUserCache(final Long userId, final String username, final String email) {
         evictCacheByKey("users:id", userId);
         if (username != null) {
             evictCacheByKey("users:username", username);
@@ -359,9 +372,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     /**
      * 清除指定缓存键
      */
-    private void evictCacheByKey(String cacheName, Object key) {
+    private void evictCacheByKey(final String cacheName, final Object key) {
         try {
-            Cache cache = cacheManager.getCache(cacheName);
+            final Cache cache = cacheManager.getCache(cacheName);
             if (cache != null) {
                 cache.evict(key);
                 log.debug("清除缓存: cacheName={}, key={}", cacheName, key);
@@ -374,11 +387,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "users:id", key = "#id")
-    public void updatePassword(Long id, String oldPassword, String newPassword) {
+    public void updatePassword(final Long id, final String oldPassword, final String newPassword) {
         log.info("修改密码, userId={}", id);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Users can only change their own password
@@ -391,8 +404,12 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
         }
 
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
+
         // 检查用户是否存在
-        User user = getByIdWithoutPermissionCheck(id);
+        final User user = getByIdWithoutPermissionCheck(id);
 
         // 验证旧密码
         if (!verifyPassword(id, oldPassword)) {
@@ -404,17 +421,24 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         user.setPassword(passwordEncoder.encode(newPassword));
         userMapper.updateById(user);
 
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
+        // #7 修复: 改密成功后吊销该用户既有活跃会话（旧 JWT 立即失效，防止存活至自然过期）
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+
         log.info("修改密码成功, userId={}", id);
     }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "users:id", key = "#id")
-    public void resetPassword(Long id, String newPassword) {
+    public void resetPassword(final Long id, final String newPassword) {
         log.info("重置密码, userId={}", id);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Only SuperAdmin can reset other users' passwords
@@ -427,24 +451,106 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
         }
 
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
+
         // 检查用户是否存在
-        User user = getByIdWithoutPermissionCheck(id);
+        final User user = getByIdWithoutPermissionCheck(id);
 
         // 加密新密码并保存
         user.setPassword(passwordEncoder.encode(newPassword));
         userMapper.updateById(user);
 
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
+        // #7 修复: 管理员重置密码后吊销目标用户既有活跃会话
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+
         log.info("重置密码成功, userId={}", id);
     }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "users:id", key = "#id")
-    public void updateStatus(Long id, Integer status) {
+    public String resetPasswordToRandom(final Long id) {
+        log.info("重置密码为随机强密码, userId={}", id);
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
+        if (!permissionService.isSuperAdmin(currentUserId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "只有系统管理员才能重置用户密码");
+        }
+        final User user = getByIdWithoutPermissionCheck(id);
+        final String plain = generateStrongPassword();
+        user.setPassword(passwordEncoder.encode(plain));
+        userMapper.updateById(user);
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+        // #7 修复: 随机密码重置后吊销目标用户既有活跃会话
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+        log.info("随机密码重置成功, userId={}", id);
+        return plain;
+    }
+
+    /** SP-4 S10: 生成满足强度校验的随机密码,循环≤10次防 SecureRandom 偶发被拒(避 V1.2 踩坑) */
+    private String generateStrongPassword() {
+        final int minLen = userProperties.getPasswordMinLength();
+        final int maxLen = userProperties.getPasswordMaxLength();
+        final int len = Math.min(Math.max(minLen + 2, 12), maxLen);
+        for (int i = 0; i < 10; i++) {
+            final String candidate = PasswordGenerator.generate(len);
+            try {
+                passwordService.validatePasswordStrength(candidate, minLen, maxLen);
+                return candidate;
+            } catch (BusinessException ignored) {
+                // 强度校验未过(偶发,如随机恰含连续/重复字符),重试
+            }
+        }
+        throw new BusinessException(ResultCode.OPERATION_FAILED, "无法生成符合条件的强密码,请重试");
+    }
+
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "users:id", key = "#id")
+    public void resetPasswordByVerification(final Long id, final String newPassword) {
+        log.info("通过验证码重置密码, userId={}", id);
+
+        // 参数验证
+        if (StringUtils.isBlank(newPassword)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "密码不能为空");
+        }
+
+        // SP-4 S11: 校验新密码强度
+        passwordService.validatePasswordStrength(newPassword,
+                userProperties.getPasswordMinLength(), userProperties.getPasswordMaxLength());
+
+        // 检查用户是否存在
+        final User user = getByIdWithoutPermissionCheck(id);
+
+        // 加密新密码并保存
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userMapper.updateById(user);
+
+        // 清除缓存以防缓存不一致
+        evictUserCache(user.getId(), user.getUsername(), user.getEmail());
+
+        // #7 修复: 验证码重置密码后吊销该用户既有活跃会话（防止持有旧 token 的攻击者继续操作）
+        tokenBlacklistService.invalidateActiveSession(user.getId());
+
+        log.info("通过验证码重置密码成功, userId={}", id);
+    }
+
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "users:id", key = "#id")
+    public void updateStatus(final Long id, final Integer status) {
         log.info("更新用户状态, userId={}, status={}", id, status);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Only SuperAdmin can update user status
@@ -458,7 +564,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
 
         // 检查用户是否存在
-        User user = getByIdWithoutPermissionCheck(id);
+        final User user = getByIdWithoutPermissionCheck(id);
 
         // 更新状态
         user.setStatus(status);
@@ -470,11 +576,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(value = "users:id", key = "#id")
-    public void updateLastLogin(Long id, String ip) {
+    public void updateLastLogin(final Long id, final String ip) {
         log.info("更新最后登录信息, userId={}, ip={}", id, ip);
 
         try {
-            User user = new User();
+            final User user = new User();
             user.setId(id);
             user.setLastLoginTime(LocalDateTime.now());
             user.setLastLoginIp(ip);
@@ -489,11 +595,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id) {
+    public void delete(final Long id) {
         log.info("删除用户, id={}", id);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Only SuperAdmin can delete users
@@ -502,7 +608,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
 
         // 检查用户是否存在
-        User user = getByIdWithoutPermissionCheck(id);
+        final User user = getByIdWithoutPermissionCheck(id);
 
         // 逻辑删除
         userMapper.deleteById(id);
@@ -515,11 +621,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int batchDelete(List<Long> ids) {
+    public int batchDelete(final List<Long> ids) {
         log.info("批量删除用户, ids={}", ids);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Only SuperAdmin can batch delete users
@@ -532,9 +638,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
 
         // 先获取用户信息用于清除缓存
-        Map<Long, User> users = getByIds(ids);
+        final Map<Long, User> users = getByIds(ids);
 
-        int count = userMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.promanage.common.entity.User>().in(com.promanage.common.entity.User::getId, ids));
+        final int count = userMapper.delete(new LambdaQueryWrapper<User>().in(User::getId, ids));
 
         // 清除缓存
         users.values().forEach(user ->
@@ -547,11 +653,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void assignRoles(Long userId, List<Long> roleIds) {
+    public void assignRoles(final Long userId, final List<Long> roleIds) {
         log.info("为用户分配角色, userId={}, roleIds={}", userId, roleIds);
 
         // Get current user
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录"));
 
         // Only SuperAdmin can assign roles
@@ -564,8 +670,8 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
         // 验证角色是否存在
         if (roleIds != null && !roleIds.isEmpty()) {
-            for (Long roleId : roleIds) {
-                Role role = roleMapper.selectById(roleId);
+            for (final Long roleId : roleIds) {
+                final Role role = roleMapper.selectById(roleId);
                 if (role == null || role.getDeleted()) {
                     log.warn("角色不存在或已删除, roleId={}", roleId);
                     throw new BusinessException(ResultCode.PARAM_ERROR, "角色不存在: " + roleId);
@@ -583,9 +689,9 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
         // 批量插入新角色
         if (roleIds != null && !roleIds.isEmpty()) {
-            List<UserRole> userRoles = new ArrayList<>();
-            for (Long roleId : roleIds) {
-                UserRole userRole = new UserRole();
+            final List<UserRole> userRoles = new ArrayList<>();
+            for (final Long roleId : roleIds) {
+                final UserRole userRole = new UserRole();
                 userRole.setUserId(userId);
                 userRole.setRoleId(roleId);
                 userRole.setCreateTime(LocalDateTime.now());
@@ -603,14 +709,14 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void addRole(Long userId, Long roleId) {
+    public void addRole(final Long userId, final Long roleId) {
         log.info("为用户添加角色, userId={}, roleId={}", userId, roleId);
 
         // 检查用户是否存在
-        getById(userId);
+        getByIdWithoutPermissionCheck(userId);
 
         // 验证角色是否存在
-        Role role = roleMapper.selectById(roleId);
+        final Role role = roleMapper.selectById(roleId);
         if (role == null || role.getDeleted()) {
             log.warn("角色不存在或已删除, roleId={}", roleId);
             throw new BusinessException(ResultCode.PARAM_ERROR, "角色不存在: " + roleId);
@@ -629,7 +735,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
         }
 
         // 添加角色
-        UserRole userRole = new UserRole();
+        final UserRole userRole = new UserRole();
         userRole.setUserId(userId);
         userRole.setRoleId(roleId);
         userRole.setCreateTime(LocalDateTime.now());
@@ -644,11 +750,11 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void removeRole(Long userId, Long roleId) {
+    public void removeRole(final Long userId, final Long roleId) {
         log.info("移除用户角色, userId={}, roleId={}", userId, roleId);
 
         // 删除角色关联
-        LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
+        final LambdaQueryWrapper<UserRole> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(UserRole::getUserId, userId)
                    .eq(UserRole::getRoleId, roleId);
         userRoleMapper.delete(queryWrapper);
@@ -662,10 +768,10 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Cacheable(value = "userRoles", key = "#userId")
-    public List<Role> getUserRoles(Long userId) {
+    public List<Role> getUserRoles(final Long userId) {
         log.info("查询用户角色, userId={}", userId);
 
-        List<Role> roles = roleMapper.findByUserId(userId);
+        final List<Role> roles = roleMapper.findByUserId(userId);
 
         log.info("查询用户角色成功, userId={}, roleCount={}", userId, roles.size());
         return roles;
@@ -673,67 +779,61 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
 
     @Override
     @Cacheable(value = "userPermissions", key = "#userId")
-    public List<Permission> getUserPermissions(Long userId) {
+    public List<Permission> getUserPermissions(final Long userId) {
         log.info("查询用户权限, userId={}", userId);
 
-        List<Permission> permissions = permissionMapper.findByUserId(userId);
+        final List<Permission> permissions = permissionMapper.findByUserId(userId);
 
         log.info("查询用户权限成功, userId={}, permissionCount={}", userId, permissions.size());
         return permissions;
     }
 
     @Override
-    public boolean hasPermission(Long userId, String permissionCode) {
+    public boolean hasPermission(final Long userId, final String permissionCode) {
         log.debug("检查用户权限, userId={}, permissionCode={}", userId, permissionCode);
 
         if (StringUtils.isBlank(permissionCode)) {
             return false;
         }
 
-        List<Permission> permissions = getUserPermissions(userId);
+        final List<Permission> permissions = getUserPermissions(userId);
         return permissions.stream()
             .anyMatch(p -> permissionCode.equals(p.getPermissionCode()));
     }
 
     @Override
-    public boolean hasRole(Long userId, String roleCode) {
+    public boolean hasRole(final Long userId, final String roleCode) {
         log.debug("检查用户角色, userId={}, roleCode={}", userId, roleCode);
 
         if (StringUtils.isBlank(roleCode)) {
             return false;
         }
 
-        List<Role> roles = getUserRoles(userId);
+        final List<Role> roles = getUserRoles(userId);
         return roles.stream()
             .anyMatch(r -> roleCode.equals(r.getRoleCode()));
     }
 
     @Override
-    public boolean verifyPassword(Long userId, String password) {
+    public boolean verifyPassword(final Long userId, final String password) {
         log.debug("验证用户密码, userId={}", userId);
 
         if (StringUtils.isBlank(password)) {
             return false;
         }
 
-        User user = getById(userId);
+        final User user = getById(userId);
         return passwordEncoder.matches(password, user.getPassword());
     }
 
     @Override
-    public boolean existsByUsername(String username) {
-        if (StringUtils.isBlank(username)) {
-            return false;
-        }
-        return userMapper.existsByUsername(username) > 0;
+    public boolean existsByUsername(final String username) {
+        return !StringUtils.isBlank(username) && userMapper.existsByUsername(username) > 0;
     }
 
     @Override
-    public boolean existsByEmail(String email) {
-        if (StringUtils.isBlank(email)) {
-            return false;
-        }
-        return userMapper.existsByEmail(email) > 0;
+    public boolean existsByEmail(final String email) {
+        return !StringUtils.isBlank(email) && userMapper.existsByEmail(email) > 0;
     }
 
     /**
@@ -742,7 +842,7 @@ public class UserServiceImpl implements IUserService, UserDetailsService {
      * @param user 用户实体
      * @param isCreate 是否为创建操作
      */
-    private void validateUser(User user, boolean isCreate) {
+    private void validateUser(final User user, final boolean isCreate) {
         if (user == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户信息不能为空");
         }

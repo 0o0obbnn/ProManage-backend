@@ -1,0 +1,52 @@
+# G4: OpenAPI contract diff (backend repo)
+# Migrated 2026-10-20 from workspace-root gates.yml gate G4.
+# Compares the committed static export (promanage-api/src/main/resources/openapi.json)
+# against the live /v3/api-docs served by the code, catching spec/code drift.
+# Trigger: manual + weekly. Promote to pull_request AFTER the first verified
+# successful run (spring-boot:run external-dependency behavior is unproven in CI).
+# Full contract unification (authority yaml vs runtime) is tracked by
+# docs/current/00-project/PROJECT_SPLIT_PLAN_20261020.md Step 2.
+
+name: G4 OpenAPI Contract Diff
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"  # weekly, offset from gates.yml G10 sweep
+
+jobs:
+  contract-diff:
+    name: "G4 OpenAPI Diff (static spec vs runtime)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Start backend
+        run: |
+          ./mvnw -B spring-boot:run &
+          echo $! > backend.pid
+      - name: Wait for backend (poll /v3/api-docs, max 5 min)
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/v3/api-docs > /dev/null && exit 0
+            sleep 5
+          done
+          echo "Backend did not start in 5 min" >&2
+          exit 1
+      - name: OpenAPI diff (fail on breaking changes)
+        run: |
+          curl -sf http://localhost:8080/v3/api-docs -o /tmp/live.json
+          npx -y @redocly/openapi-cli@latest diff \
+            promanage-api/src/main/resources/openapi.json \
+            /tmp/live.json \
+            --fail-on breaking
+      - name: Stop backend
+        if: always()
+        run: kill $(cat backend.pid) 2>/dev/null || true

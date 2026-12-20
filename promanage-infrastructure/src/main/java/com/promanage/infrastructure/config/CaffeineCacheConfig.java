@@ -52,7 +52,7 @@ public class CaffeineCacheConfig {
     public CacheManager cacheManager() {
         log.info("Initializing Caffeine local cache manager (dev mode)");
 
-        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+        final CaffeineCacheManager cacheManager = new CaffeineCacheManager();
         cacheManager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(10, TimeUnit.MINUTES)
                 .maximumSize(1000)
@@ -63,7 +63,8 @@ public class CaffeineCacheConfig {
                 "users:id", "users:username", "users:email",
                 "userRoles", "userPermissions", "userPermissionCheck",
                 "roles", "permissions", "rolePermissions",
-                "tasks", "documents", "documentVersions"
+                "tasks", "documents", "documentVersions",
+                "inbox-list"
         ));
 
         log.info("Caffeine local cache manager initialized (maxSize=1000, ttl=10min)");

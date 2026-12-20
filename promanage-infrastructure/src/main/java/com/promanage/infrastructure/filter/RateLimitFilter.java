@@ -9,13 +9,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.Collections;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.util.StringUtils;
 
 /**
  * Rate Limit Filter
@@ -37,9 +40,26 @@ import java.util.concurrent.TimeUnit;
  * @since 2026-05-09
  */
 @Slf4j
+
 @Component
 @RequiredArgsConstructor
 public class RateLimitFilter extends OncePerRequestFilter {
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+
+    /**
+     * 原子 INCR + PEXPIRE Lua 脚本（修复非原子 INCR/EXPIRE：若两步之间 JVM/Redis 崩溃，
+     * key 无 TTL → 永久限流锁死）。脚本在首次 INCR（count==1）时设置 PEXPIRE，单次 Redis 往返完成。
+     */
+    private static final DefaultRedisScript<Long> RATE_LIMIT_SCRIPT;
+    static {
+        RATE_LIMIT_SCRIPT = new DefaultRedisScript<>();
+        RATE_LIMIT_SCRIPT.setScriptText(
+                "local count = redis.call('incr', KEYS[1]) " +
+                "if count == 1 then redis.call('pexpire', KEYS[1], ARGV[1]) end " +
+                "return count");
+        RATE_LIMIT_SCRIPT.setResultType(Long.class);
+    }
+
 
     private final RedisTemplate<String, String> redisTemplate;
 
@@ -64,6 +84,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Value("${promanage.security.rate-limit.password-reset.window-hours:1}")
     private int passwordResetWindowHours;
 
+    /**
+     * 是否信任 X-Forwarded-For / X-Real-IP 头（安全修复 H9）。
+     * 默认 false：仅当部署在会"重写"这些头的可信代理之后才置 true，否则限流可被伪造头绕过。
+     */
+    @Value("${promanage.security.rate-limit.trust-forwarded-headers:false}")
+    private boolean trustForwardedHeaders;
+
     private static final String RATE_LIMIT_PREFIX = "rate_limit:";
     private static final String LOGIN_PREFIX = "login:";
     private static final String REGISTRATION_PREFIX = "register:";
@@ -74,16 +101,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final String IP_HEADER_ALT = "X-Real-IP";
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(final HttpServletRequest request,
+                                    final HttpServletResponse response,
+                                    final FilterChain filterChain) throws ServletException, IOException {
         if (!enabled) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String requestURI = request.getRequestURI();
-        String clientIP = getClientIP(request);
+        final String requestURI = request.getRequestURI();
+        final String clientIP = getClientIP(request);
 
         try {
             // Check rate limit based on endpoint
@@ -113,25 +140,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param window    Time window for the limit
      * @throws RateLimitExceededException if limit exceeded
      */
-    private void checkRateLimit(String clientIP, String prefix, int limit, Duration window) {
-        String key = RATE_LIMIT_PREFIX + prefix + clientIP;
+    private void checkRateLimit(final String clientIP, final String prefix, final int limit, final Duration window) {
+        final String key = RATE_LIMIT_PREFIX + prefix + clientIP;
 
-        Long currentCount = redisTemplate.opsForValue().increment(key);
+        // 原子 INCR + 条件 PEXPIRE：单次 Redis 往返，避免崩溃后 key 无 TTL 永久锁死
+        Long currentCount = redisTemplate.execute(
+                RATE_LIMIT_SCRIPT,
+                Collections.singletonList(key),
+                String.valueOf(window.toMillis()));
 
         if (currentCount == null) {
             currentCount = 1L;
         }
 
-        // Set expiration on first request
-        if (currentCount == 1) {
-            redisTemplate.expire(key, window.toMillis(), TimeUnit.MILLISECONDS);
-        }
-
         log.debug("Rate limit check - key: {}, count: {}, limit: {}", key, currentCount, limit);
 
         if (currentCount > limit) {
-            Long ttlSeconds = redisTemplate.getExpire(key);
-            long retryAfterSeconds = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : window.toSeconds();
+            final Long ttlSeconds = redisTemplate.getExpire(key);
+            final long retryAfterSeconds = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : window.toSeconds();
 
             log.warn("Rate limit exceeded - key: {}, count: {}, limit: {}, retryAfter: {}s",
                     key, currentCount, limit, retryAfterSeconds);
@@ -150,12 +176,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param e        RateLimitExceededException
      * @throws IOException if response writing fails
      */
-    private void handleRateLimitExceeded(HttpServletResponse response, RateLimitExceededException e) throws IOException {
+    private void handleRateLimitExceeded(final HttpServletResponse response, final RateLimitExceededException e) throws IOException {
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setContentType("application/json");
         response.setHeader("Retry-After", String.valueOf(e.getRetryAfterSeconds()));
 
-        String responseBody = "{\"code\":429,\"message\":\"" + e.getMessage() + "\",\"retryAfter\":" + e.getRetryAfterSeconds() + "}";
+        final String responseBody = "{\"code\":429,\"message\":\"" + e.getMessage() + "\",\"retryAfter\":" + e.getRetryAfterSeconds() + "}";
         response.getWriter().write(responseBody);
 
         log.warn("Rate limit response sent - message: {}, retryAfter: {}s", e.getMessage(), e.getRetryAfterSeconds());
@@ -167,40 +193,52 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @param request HttpServletRequest
      * @return Client IP address
      */
-    private String getClientIP(HttpServletRequest request) {
-        String ip = request.getHeader(IP_HEADER);
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader(IP_HEADER_ALT);
+    private String getClientIP(final HttpServletRequest request) {
+        // 安全修复(H9)：默认不信任可伪造的 X-Forwarded-For / X-Real-IP —— 否则攻击者每次轮换该头
+        // 即可获得全新限流桶，绕过登录/注册/改密的暴力破解防护。
+        // 仅当部署在会"重写"(而非透传)这些头的可信代理之后，才显式开启 trust-forwarded-headers。
+        if (trustForwardedHeaders) {
+            String ip = request.getHeader(IP_HEADER);
+            if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                ip = request.getHeader(IP_HEADER_ALT);
+            }
+            if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
+                // X-Forwarded-For 可能是 "client, proxy1, proxy2"，取第一个
+                if (ip.contains(",")) {
+                    ip = ip.split(",")[0].trim();
+                }
+                return ip;
+            }
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        // Handle multiple IPs in X-Forwarded-For (take first one)
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
+        return request.getRemoteAddr();
     }
 
-    private boolean isLoginEndpoint(String uri) {
-        return uri.contains("/auth/login") || uri.contains("/auth/signin");
+    private boolean isLoginEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/login", path) || PATH_MATCHER.match("/**/auth/signin", path);
     }
 
-    private boolean isRegistrationEndpoint(String uri) {
-        return uri.contains("/auth/register") || uri.contains("/auth/signup");
+    private boolean isRegistrationEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
+        return PATH_MATCHER.match("/**/auth/register", path) || PATH_MATCHER.match("/**/auth/signup", path);
     }
 
-    private boolean isPasswordResetEndpoint(String uri) {
-        return uri.contains("/auth/reset-password") || uri.contains("/auth/reset/password");
+    private boolean isPasswordResetEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
+        // H1: 修复路径失配 —— SecurityConfig 白名单中的真实端点为 /api/v1/auth/reset-password
+        return PATH_MATCHER.match("/api/v1/auth/reset-password", path);
     }
 
-    private boolean isForgotPasswordEndpoint(String uri) {
-        return uri.contains("/auth/forgot-password") || uri.contains("/auth/forgot/password");
+    private boolean isForgotPasswordEndpoint(final String uri) {
+        final String path = StringUtils.trimTrailingCharacter(uri, '/');
+        // H1: 修复路径失配 —— 真实端点为 /api/v1/auth/forgot-password/send-code 与
+        // /api/v1/auth/forgot-password/reset，旧模式 /**/auth/forgot-password 均无法命中
+        return PATH_MATCHER.match("/api/v1/auth/forgot-password/*", path);
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+    protected boolean shouldNotFilter(final HttpServletRequest request) {
+        final String uri = request.getRequestURI();
         // Skip rate limiting for static resources and documentation
         return uri.startsWith("/swagger-ui") ||
                 uri.startsWith("/v3/api-docs") ||

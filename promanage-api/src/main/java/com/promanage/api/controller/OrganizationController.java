@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -57,34 +58,31 @@ public class OrganizationController {
      */
     @GetMapping
     @Operation(summary = "获取组织列表", description = "分页获取组织列表，支持搜索和状态筛选")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<PageResult<OrganizationDTO>> listOrganizations(
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") Integer pageSize,
-            @Parameter(description = "搜索关键词") @RequestParam(required = false) String keyword,
-            @Parameter(description = "激活状态") @RequestParam(required = false) Boolean isActive) {
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") final Integer pageSize,
+            @Parameter(description = "搜索关键词") @RequestParam(required = false) final String keyword,
+            @Parameter(description = "激活状态") @RequestParam(required = false) final Boolean isActive) {
         
         log.info("获取组织列表, page={}, pageSize={}, keyword={}, isActive={}", page, pageSize, keyword, isActive);
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
-        PageResult<Organization> result = organizationService.listOrganizations(currentUserId, page, pageSize, keyword, isActive);
+        final PageResult<Organization> result = organizationService.listOrganizations(currentUserId, page, pageSize, keyword, isActive);
 
-        List<Organization> organizations = result.getList() == null
+        final List<Organization> organizations = result.getList() == null
                 ? Collections.emptyList()
                 : result.getList();
 
-        List<OrganizationDTO> dtoList = organizations.stream()
+        final List<OrganizationDTO> dtoList = organizations.stream()
                 .map(organizationDtoMapper::toDto)
                 .collect(Collectors.toList());
 
-        PageResult<OrganizationDTO> dtoResult = PageResult.<OrganizationDTO>builder()
-                .list(dtoList)
+        final PageResult<OrganizationDTO> dtoResult = PageResult.<OrganizationDTO>builder()
+                .items(dtoList)
                 .total(result.getTotal())
                 .page(result.getPage())
-                .pageSize(result.getPageSize())
-                .totalPages(result.getTotalPages())
-                .hasNext(Boolean.TRUE.equals(result.getHasNext()))
-                .hasPrevious(Boolean.TRUE.equals(result.getHasPrevious()))
+                .size(result.getSize())
                 .build();
 
         return Result.success(dtoResult);
@@ -98,17 +96,17 @@ public class OrganizationController {
      */
     @GetMapping("/{id}")
     @Operation(summary = "获取组织详情", description = "根据ID获取组织详细信息")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<OrganizationDTO> getOrganization(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id) {
 
         log.info("获取组织详情, id={}", id);
 
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
-        Organization organization = organizationService.getOrganizationById(id, currentUserId);
+        final Organization organization = organizationService.getOrganizationById(id, currentUserId);
         
-        OrganizationDTO organizationDTO = organizationDtoMapper.toDto(organization);
+        final OrganizationDTO organizationDTO = organizationDtoMapper.toDto(organization);
         return Result.success(organizationDTO);
     }
 
@@ -120,19 +118,19 @@ public class OrganizationController {
      */
     @PostMapping
     @Operation(summary = "创建组织", description = "创建新的组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_CREATE')")
+    @PreAuthorize("hasAuthority('org:create')")
     public Result<OrganizationDTO> createOrganization(
-            @Parameter(description = "组织信息") @Valid @RequestBody CreateOrganizationRequestDTO request) {
+            @Parameter(description = "组织信息") @Valid @RequestBody final CreateOrganizationRequestDTO request) {
         
         log.info("创建组织, name={}", request.getName());
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
         // 转换DTO为实体
-        Organization organization = organizationDtoMapper.toEntity(request);
-        Organization created = organizationService.createOrganization(organization, currentUserId);
+        final Organization organization = organizationDtoMapper.toEntity(request);
+        final Organization created = organizationService.createOrganization(organization, currentUserId);
         
         // 转换实体为DTO
-        OrganizationDTO response = organizationDtoMapper.toDto(created);
+        final OrganizationDTO response = organizationDtoMapper.toDto(created);
         return Result.success(response);
     }
 
@@ -145,24 +143,24 @@ public class OrganizationController {
      */
     @PutMapping("/{id}")
     @Operation(summary = "更新组织", description = "更新组织信息")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<OrganizationDTO> updateOrganization(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
-            @Parameter(description = "组织信息") @Valid @RequestBody UpdateOrganizationRequestDTO request) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id,
+            @Parameter(description = "组织信息") @Valid @RequestBody final UpdateOrganizationRequestDTO request) {
         
         log.info("更新组织, id={}", id);
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
         // 先获取现有组织
-        Organization existingOrganization = organizationService.getOrganizationById(id, currentUserId);
+        final Organization existingOrganization = organizationService.getOrganizationById(id, currentUserId);
         
         // 更新实体
         organizationDtoMapper.updateEntityFromDto(request, existingOrganization);
         existingOrganization.setId(id);
-        Organization updated = organizationService.updateOrganization(existingOrganization, currentUserId);
+        final Organization updated = organizationService.updateOrganization(existingOrganization, currentUserId);
         
         // 转换为DTO
-        OrganizationDTO response = organizationDtoMapper.toDto(updated);
+        final OrganizationDTO response = organizationDtoMapper.toDto(updated);
         return Result.success(response);
     }
 
@@ -174,12 +172,12 @@ public class OrganizationController {
      */
     @DeleteMapping("/{id}")
     @Operation(summary = "删除组织", description = "删除指定组织（逻辑删除）")
-    @PreAuthorize("hasAuthority('ORGANIZATION_DELETE')")
+    @PreAuthorize("hasAuthority('org:delete')")
     public Result<Void> deleteOrganization(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id) {
         
         log.info("删除组织, id={}", id);
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
         organizationService.deleteOrganization(id, currentUserId);
         return Result.success();
     }
@@ -192,17 +190,17 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/members")
     @Operation(summary = "获取组织成员", description = "获取指定组织的成员列表")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<PageResult<OrganizationMemberDTO>> getOrganizationMembers(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
-            @Parameter(description = "页码") @RequestParam(defaultValue = "1") Integer page,
-            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") Integer pageSize) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id,
+            @Parameter(description = "页码") @RequestParam(defaultValue = "1") final Integer page,
+            @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") final Integer pageSize) {
 
         log.info("获取组织成员列表, id={}, page={}, pageSize={}", id, page, pageSize);
 
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
-        PageResult<OrganizationMemberDTO> members =
+        final PageResult<OrganizationMemberDTO> members =
                 organizationService.listOrganizationMembers(id, currentUserId, page, pageSize);
         return Result.success(members);
     }
@@ -215,12 +213,12 @@ public class OrganizationController {
      */
     @PostMapping("/{id}/activate")
     @Operation(summary = "激活组织", description = "激活指定组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<Void> activateOrganization(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id) {
         
         log.info("激活组织, id={}", id);
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
         organizationService.activateOrganization(id, currentUserId);
         return Result.success();
     }
@@ -233,14 +231,28 @@ public class OrganizationController {
      */
     @PostMapping("/{id}/deactivate")
     @Operation(summary = "停用组织", description = "停用指定组织")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<Void> deactivateOrganization(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id) {
 
         log.info("停用组织, id={}", id);
 
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
         organizationService.deactivateOrganization(id, currentUserId);
+        return Result.success();
+    }
+
+    @PutMapping("/{id}/subscription")
+    @Operation(summary = "更新组织订阅计划", description = "更新指定组织的订阅计划和过期时间")
+    @PreAuthorize("hasAuthority('org:update')")
+    public Result<Void> updateSubscriptionPlan(
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id,
+            @Parameter(description = "订阅计划") @Valid @RequestBody final UpdateSubscriptionPlanRequest request) {
+
+        log.info("更新组织订阅计划, id={}, plan={}", id, request.plan());
+
+        final Long currentUserId = requireCurrentUserId();
+        organizationService.updateSubscriptionPlan(id, request.plan(), request.expiresAt(), currentUserId);
         return Result.success();
     }
 
@@ -252,15 +264,15 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/settings")
     @Operation(summary = "获取组织设置", description = "获取指定组织的配置设置")
-    @PreAuthorize("hasAuthority('ORGANIZATION_VIEW')")
+    @PreAuthorize("hasAuthority('org:view')")
     public Result<OrganizationSettingsDTO> getOrganizationSettings(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id) {
 
         log.info("获取组织设置, id={}", id);
 
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
-        OrganizationSettingsDTO settings = organizationService.getOrganizationSettings(id, currentUserId);
+        final OrganizationSettingsDTO settings = organizationService.getOrganizationSettings(id, currentUserId);
         return Result.success(settings);
     }
 
@@ -273,21 +285,58 @@ public class OrganizationController {
      */
     @PutMapping("/{id}/settings")
     @Operation(summary = "更新组织设置", description = "更新指定组织的配置设置")
-    @PreAuthorize("hasAuthority('ORGANIZATION_UPDATE')")
+    @PreAuthorize("hasAuthority('org:update')")
     public Result<OrganizationSettingsDTO> updateOrganizationSettings(
-            @Parameter(description = "组织ID") @PathVariable @NotNull Long id,
-            @Parameter(description = "组织设置") @Valid @RequestBody OrganizationSettingsDTO settings) {
+            @Parameter(description = "组织ID") @PathVariable @NotNull final Long id,
+            @Parameter(description = "组织设置") @Valid @RequestBody final OrganizationSettingsDTO settings) {
 
         log.info("更新组织设置, id={}", id);
 
-        Long currentUserId = requireCurrentUserId();
+        final Long currentUserId = requireCurrentUserId();
 
-        OrganizationSettingsDTO updated = organizationService.updateOrganizationSettings(id, settings, currentUserId);
+        final OrganizationSettingsDTO updated = organizationService.updateOrganizationSettings(id, settings, currentUserId);
         return Result.success(updated);
     }
 
     private Long requireCurrentUserId() {
         return SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("用户未登录"));
+    }
+
+    public record UpdateSubscriptionPlanRequest(
+            @NotBlank(message = "订阅计划不能为空") String plan,
+            @NotNull(message = "订阅过期时间不能为空") java.time.LocalDateTime expiresAt) {
+    }
+
+
+    @PostMapping("/{id}/members")
+    @PreAuthorize("hasAuthority('org:update')")
+    @Operation(summary = "添加组织成员")
+    public Result<Void> addOrganizationMember(
+            @PathVariable final Long id,
+            @RequestBody final AddMemberRequest request) {
+        organizationService.addMember(id, request.getUserId(), request.getRoleCode());
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    @PreAuthorize("hasAuthority('org:update')")
+    @Operation(summary = "移除组织成员")
+    public Result<Void> removeOrganizationMember(
+            @PathVariable final Long id,
+            @PathVariable final Long userId) {
+        organizationService.removeMember(id, userId);
+        return Result.success();
+    }
+
+    // 添加成员请求DTO
+    public static class AddMemberRequest {
+        private Long userId;
+        private String roleCode;
+        
+        public Long getUserId() { return userId; }
+        public void setUserId(final Long userId) { this.userId = userId; }
+        public String getRoleCode() { return roleCode; }
+        public void setRoleCode(final String roleCode) { this.roleCode = roleCode; }
     }
 }

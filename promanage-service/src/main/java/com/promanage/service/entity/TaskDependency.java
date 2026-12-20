@@ -1,6 +1,7 @@
 package com.promanage.service.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,13 +30,17 @@ public class TaskDependency {
 
     /**
      * 前置任务ID（被依赖的任务）
+     * DB 列名 depends_on_task_id（实体字段名与列名不一致，必须显式映射）
      */
+    @TableField("depends_on_task_id")
     @Schema(description = "前置任务ID（被依赖的任务）", example = "1")
     private Long prerequisiteTaskId;
 
     /**
      * 依赖任务ID（依赖其他任务的任务）
+     * DB 列名 task_id（实体字段名与列名不一致，必须显式映射）
      */
+    @TableField("task_id")
     @Schema(description = "依赖任务ID（依赖其他任务的任务）", example = "2")
     private Long dependentTaskId;
 

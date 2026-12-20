@@ -18,6 +18,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tb_change_request_impact")
 @Schema(description = "变更请求影响分析信息")
 public class ChangeRequestImpact extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 变更请求ID

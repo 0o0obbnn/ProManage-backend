@@ -55,7 +55,7 @@ public interface CacheService {
      * @param value Value to cache
      * @return true if key was set, false if key already exists
      */
-    Boolean setIfAbsent(String key, Object value);
+    Boolean putIfAbsent(String key, Object value);
 
     /**
      * Set value if key does not exist with expiration
@@ -65,7 +65,7 @@ public interface CacheService {
      * @param timeout Timeout duration
      * @return true if key was set, false if key already exists
      */
-    Boolean setIfAbsent(String key, Object value, Duration timeout);
+    Boolean putIfAbsent(String key, Object value, Duration timeout);
 
     /**
      * Get string value

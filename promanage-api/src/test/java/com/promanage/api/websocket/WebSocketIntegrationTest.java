@@ -2,10 +2,14 @@ package com.promanage.api.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.promanage.common.websocket.WebSocketMessage;
+import com.promanage.infrastructure.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.client.WebSocketClient;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
@@ -13,6 +17,7 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import java.net.URI;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,20 +25,30 @@ import static org.junit.jupiter.api.Assertions.*;
  * WebSocket集成测试
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("integration")
+@EnabledIfSystemProperty(named = "run.integration.tests", matches = "true")
 class WebSocketIntegrationTest {
+
+    private static final AtomicLong NEXT_USER_ID = new AtomicLong(123L);
 
     @LocalServerPort
     private int port;
 
-    private WebSocketClient webSocketClient;
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
     private ObjectMapper objectMapper;
+
+    private WebSocketClient webSocketClient;
     private String webSocketUrl;
 
     @BeforeEach
     void setUp() {
         webSocketClient = new StandardWebSocketClient();
-        objectMapper = new ObjectMapper();
-        webSocketUrl = "ws://localhost:" + port + "/ws/notifications?token=userId:123";
+        Long userId = NEXT_USER_ID.incrementAndGet();
+        String token = jwtTokenProvider.generateToken("websocket-test-" + userId, userId, "ROLE_USER", 1L);
+        webSocketUrl = "ws://localhost:" + port + "/ws/notifications?token=" + token;
     }
 
     @Test
@@ -93,16 +108,17 @@ class WebSocketIntegrationTest {
                 @Override
                 public void afterConnectionEstablished(WebSocketSession session) throws Exception {
                     connectionLatch.countDown();
-                    // 发送心跳消息
-                    session.sendMessage(new TextMessage("heartbeat"));
                 }
 
                 @Override
                 public void handleMessage(WebSocketSession session, org.springframework.web.socket.WebSocketMessage<?> message) throws Exception {
                     if (message instanceof TextMessage) {
                         String payload = ((TextMessage) message).getPayload();
-                        receivedMessage[0] = objectMapper.readValue(payload, WebSocketMessage.class);
-                        messageLatch.countDown();
+                        WebSocketMessage parsedMessage = objectMapper.readValue(payload, WebSocketMessage.class);
+                        if ("heartbeat".equals(parsedMessage.getType())) {
+                            receivedMessage[0] = parsedMessage;
+                            messageLatch.countDown();
+                        }
                     }
                 }
 
@@ -123,8 +139,10 @@ class WebSocketIntegrationTest {
             }, null, URI.create(webSocketUrl)).get();
 
             // 等待连接建立和消息接收
-            assertTrue(connectionLatch.await(5, TimeUnit.SECONDS), "WebSocket连接应在5秒内建立");
-            assertTrue(messageLatch.await(5, TimeUnit.SECONDS), "应在5秒内收到心跳响应");
+            assertTrue(connectionLatch.await(10, TimeUnit.SECONDS), "WebSocket连接应在10秒内建立");
+            assertTrue(session.isOpen(), "WebSocket会话应该是打开状态");
+            session.sendMessage(new TextMessage("heartbeat"));
+            assertTrue(messageLatch.await(15, TimeUnit.SECONDS), "应在15秒内收到心跳响应");
 
             // 验证心跳响应
             assertNotNull(receivedMessage[0], "应该收到心跳响应消息");

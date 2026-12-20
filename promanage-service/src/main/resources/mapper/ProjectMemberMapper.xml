@@ -47,7 +47,7 @@
         SELECT COUNT(*) > 0 FROM tb_project_member
         WHERE project_id = #{projectId}
         AND user_id = #{userId}
-        AND status = 0
+        AND status = 1
         AND deleted = false
     </select>
 

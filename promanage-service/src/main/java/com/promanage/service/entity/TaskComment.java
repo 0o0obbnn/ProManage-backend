@@ -18,6 +18,7 @@ import lombok.EqualsAndHashCode;
 @TableName("tb_task_comment")
 @Schema(description = "任务评论信息")
 public class TaskComment extends BaseEntity {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 任务ID

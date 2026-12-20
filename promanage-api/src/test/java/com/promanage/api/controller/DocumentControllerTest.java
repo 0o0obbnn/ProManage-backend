@@ -1,17 +1,22 @@
 package com.promanage.api.controller;
 
+import com.promanage.api.exception.GlobalExceptionHandler;
+import com.promanage.common.domain.ResultCode;
+import com.promanage.common.exception.BusinessException;
 import com.promanage.common.result.PageResult;
 import com.promanage.service.dto.request.DocumentSearchRequest;
 import com.promanage.service.entity.Document;
-import com.promanage.service.mapper.CommentMapper;
-import com.promanage.service.mapper.DocumentAttachmentMapper;
-import com.promanage.service.service.IDocumentFolderService;
-import com.promanage.service.service.IDocumentRelationService;
-import com.promanage.service.service.IDocumentService;
-import com.promanage.service.service.IDocumentVersionService;
-import com.promanage.service.service.IPermissionService;
-import com.promanage.service.service.ITagService;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IDocumentCommentService;
+import com.promanage.service.IDocumentAttachmentService;
+import com.promanage.service.IDocumentFolderService;
+import com.promanage.service.IDocumentPreviewService;
+import com.promanage.service.IDocumentRelationService;
+import com.promanage.service.IDocumentService;
+import com.promanage.service.IDocumentVersionService;
+import com.promanage.service.IPermissionService;
+import com.promanage.service.ITagService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IAnalyticsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,14 +30,15 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,13 +50,15 @@ class DocumentControllerTest {
     @Mock
     private IDocumentService documentService;
     @Mock
+    private IDocumentPreviewService documentPreviewService;
+    @Mock
     private IDocumentFolderService documentFolderService;
     @Mock
     private IUserService userService;
     @Mock
-    private CommentMapper commentMapper;
+    private IDocumentCommentService documentCommentService;
     @Mock
-    private DocumentAttachmentMapper documentAttachmentMapper;
+    private IDocumentAttachmentService documentAttachmentService;
     @Mock
     private ITagService tagService;
     @Mock
@@ -59,15 +67,22 @@ class DocumentControllerTest {
     private IDocumentVersionService documentVersionService;
     @Mock
     private IPermissionService permissionService;
+    @Mock
+    private IAnalyticsService analyticsService;
 
     @InjectMocks
-    private DocumentController documentController;
+    private DocumentActionController documentActionController;
+
+    @InjectMocks
+    private DocumentQueryController documentQueryController;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(documentController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(documentActionController, documentQueryController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
     }
 
     @AfterEach
@@ -79,6 +94,7 @@ class DocumentControllerTest {
     void searchDocuments_shouldReturnDocuments() throws Exception {
         PageResult<Document> pageResult = PageResult.of(Collections.emptyList(), 0L, 1, 20);
         when(documentService.searchDocuments(any(DocumentSearchRequest.class), anyLong())).thenReturn(pageResult);
+        when(permissionService.isProjectMember(100L, 1L)).thenReturn(true);
 
         mockMvc.perform(get("/api/v1/documents/search")
                         .param("page", "1")
@@ -93,7 +109,7 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L, "document:search")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("success"));
+                .andExpect(jsonPath("$.message").value("操作成功"));
     }
 
     @Test
@@ -110,7 +126,31 @@ class DocumentControllerTest {
                         .with(authenticatedUser(100L, "document:search")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("success"));
+                .andExpect(jsonPath("$.message").value("操作成功"));
+    }
+
+    @Test
+    void getDocument_whenForbidden_shouldReturn403() throws Exception {
+        when(documentService.getById(eq(99L), eq(100L), eq(true)))
+                .thenThrow(new BusinessException(ResultCode.FORBIDDEN, "无权查看此文档"));
+
+        mockMvc.perform(get("/api/v1/documents/99")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403))
+                .andExpect(jsonPath("$.detail").value("无权查看此文档"));
+    }
+
+    @Test
+    void getDocument_whenNotFound_shouldReturn404() throws Exception {
+        when(documentService.getById(eq(88L), eq(100L), eq(true)))
+                .thenThrow(new BusinessException(ResultCode.NOT_FOUND, "文档不存在"));
+
+        mockMvc.perform(get("/api/v1/documents/88")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404))
+                .andExpect(jsonPath("$.detail").value("文档不存在"));
     }
 
     private RequestPostProcessor authenticatedUser(Long userId, String... authorities) {
@@ -127,4 +167,48 @@ class DocumentControllerTest {
             return request;
         };
     }
+
+    @Test
+    void previewDocument_markdown_returnsRenderedHtml() throws Exception {
+        Document doc = new Document();
+        doc.setId(1L);
+        doc.setContentType("markdown");
+        doc.setContent("## Hello\n\n**bold**");
+
+        when(documentService.getById(1L, 100L, false)).thenReturn(doc);
+        IDocumentPreviewService.PreviewResult previewResult =
+                IDocumentPreviewService.PreviewResult.supported(1L, "HTML", "<h2>Hello</h2><p><strong>bold</strong></p>");
+        when(documentPreviewService.preview(doc)).thenReturn(previewResult);
+
+        mockMvc.perform(get("/api/v1/documents/1/preview")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.documentId").value(1))
+                .andExpect(jsonPath("$.data.previewType").value("HTML"))
+                .andExpect(jsonPath("$.data.supported").value(true))
+                .andExpect(jsonPath("$.data.content").value("<h2>Hello</h2><p><strong>bold</strong></p>"));
+    }
+
+    @Test
+    void previewDocument_binary_returnsUnsupported() throws Exception {
+        Document doc = new Document();
+        doc.setId(2L);
+        doc.setContentType("application/pdf");
+        doc.setContent(null);
+
+        when(documentService.getById(2L, 100L, false)).thenReturn(doc);
+        IDocumentPreviewService.PreviewResult previewResult =
+                IDocumentPreviewService.PreviewResult.unsupported(2L, "Preview not supported for binary content type: application/pdf");
+        when(documentPreviewService.preview(doc)).thenReturn(previewResult);
+
+        mockMvc.perform(get("/api/v1/documents/2/preview")
+                        .with(authenticatedUser(100L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.documentId").value(2))
+                .andExpect(jsonPath("$.data.supported").value(false))
+                .andExpect(jsonPath("$.data.reason").value("Preview not supported for binary content type: application/pdf"));
+    }
+
 }

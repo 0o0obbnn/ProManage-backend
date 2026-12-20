@@ -142,6 +142,16 @@ public interface IOrganizationService {
     long getMemberCount(Long organizationId);
 
     /**
+     * 添加组织成员（设置用户 organizationId + 分配角色）
+     */
+    void addMember(Long organizationId, Long userId, String roleCode);
+
+    /**
+     * 移除组织成员（清除 organizationId 关联）
+     */
+    void removeMember(Long organizationId, Long userId);
+
+    /**
      * 获取组织的项目数量
      *
      * @param organizationId 组织ID

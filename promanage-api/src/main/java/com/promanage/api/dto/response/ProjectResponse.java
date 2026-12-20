@@ -1,5 +1,6 @@
 package com.promanage.api.dto.response;
 
+import com.promanage.common.enums.ProjectStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -38,8 +39,8 @@ public class ProjectResponse {
     @Schema(description = "项目描述", example = "一个强大的项目和文档管理系统")
     private String description;
 
-    @Schema(description = "项目状态：0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态 (PLANNING/ACTIVE/COMPLETED/ARCHIVED/SUSPENDED)", example = "ACTIVE")
+    private ProjectStatus status;
 
     @Schema(description = "项目负责人ID", example = "1")
     private Long ownerId;

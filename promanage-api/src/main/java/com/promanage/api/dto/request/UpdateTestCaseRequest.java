@@ -1,5 +1,11 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.EngineType;
+import com.promanage.common.enums.Priority;
+import com.promanage.common.enums.ReviewStatus;
+import com.promanage.common.enums.Severity;
+import com.promanage.common.enums.TestCaseSource;
+import com.promanage.common.enums.TestCaseStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -17,6 +23,9 @@ import lombok.Data;
 @Data
 @Schema(description = "更新测试用例请求")
 public class UpdateTestCaseRequest {
+
+    @Schema(description = "项目ID", example = "1")
+    private Long projectId;
 
     /**
      * 测试用例标题
@@ -93,8 +102,8 @@ public class UpdateTestCaseRequest {
      * 可选项，0-草稿，1-待执行，2-执行中，3-通过，4-失败，5-阻塞，6-跳过
      * </p>
      */
-    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "3")
-    private Integer status;
+    @Schema(description = "测试用例状态 (0-草稿, 1-待执行, 2-执行中, 3-通过, 4-失败, 5-阻塞, 6-跳过)", example = "PASSED")
+    private TestCaseStatus status;
 
     /**
      * 优先级
@@ -102,8 +111,8 @@ public class UpdateTestCaseRequest {
      * 可选项，1-低，2-中，3-高，4-紧急
      * </p>
      */
-    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "3")
-    private Integer priority;
+    @Schema(description = "优先级：1-低，2-中，3-高，4-紧急", example = "HIGH")
+    private Priority priority;
 
     /**
      * 关联需求ID
@@ -215,8 +224,8 @@ public class UpdateTestCaseRequest {
      * 可选项，1-轻微，2-一般，3-严重，4-致命
      * </p>
      */
-    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "3")
-    private Integer severity;
+    @Schema(description = "严重程度：1-轻微，2-一般，3-严重，4-致命", example = "MAJOR")
+    private Severity severity;
 
     /**
      * 版本号
@@ -227,4 +236,16 @@ public class UpdateTestCaseRequest {
     @Size(max = 20, message = "版本号长度不能超过20个字符")
     @Schema(description = "版本号", example = "1.1")
     private String version;
+
+    @Schema(description = "来源", example = "AI")
+    private TestCaseSource source;
+
+    @Schema(description = "审核状态", example = "APPROVED")
+    private ReviewStatus reviewStatus;
+
+    @Schema(description = "生成引擎", example = "API")
+    private EngineType engineType;
+
+    @Schema(description = "AI置信度", example = "0.95")
+    private Double aiConfidence;
 }

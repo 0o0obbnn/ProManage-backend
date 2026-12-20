@@ -74,7 +74,7 @@ public class BatchOperationResult<T> {
      *
      * @param id 成功的ID
      */
-    public void addSuccess(T id) {
+    public void addSuccess(final T id) {
         if (successIds == null) {
             successIds = new ArrayList<>();
         }
@@ -88,7 +88,7 @@ public class BatchOperationResult<T> {
      * @param id 失败的ID
      * @param reason 失败原因
      */
-    public void addFailure(T id, String reason) {
+    public void addFailure(final T id, final String reason) {
         if (failures == null) {
             failures = new ArrayList<>();
         }
@@ -102,7 +102,7 @@ public class BatchOperationResult<T> {
      * @param id 失败的ID
      * @param exception 异常信息
      */
-    public void addFailure(T id, Exception exception) {
+    public void addFailure(final T id, final Exception exception) {
         addFailure(id, exception.getMessage());
     }
     
@@ -131,7 +131,7 @@ public class BatchOperationResult<T> {
      * @param <T> ID类型
      * @return 批量操作结果对象
      */
-    public static <T> BatchOperationResult<T> create(int total) {
+    public static <T> BatchOperationResult<T> create(final int total) {
         return BatchOperationResult.<T>builder()
                 .total(total)
                 .successCount(0)

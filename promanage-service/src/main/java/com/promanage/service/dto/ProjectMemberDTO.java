@@ -68,7 +68,10 @@ public class ProjectMemberDTO {
     private LocalDateTime joinTime;
 
     /**
-     * 状态 (0-正常, 1-禁用)
+     * 状态 (0-正常, 1-已退出)
+     * <p>
+     * 注：此为项目成员状态（非用户账号状态 UserStatus），保留 Integer。
+     * </p>
      */
     private Integer status;
 

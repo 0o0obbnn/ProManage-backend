@@ -1,6 +1,8 @@
 package com.promanage.api.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.promanage.common.enums.DocumentStatus;
+import com.promanage.common.enums.Priority;
 import com.promanage.service.entity.Document;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -44,8 +46,8 @@ public class DocumentResponse {
     @Schema(description = "文档类型：PRD, Design, API, Test, Other", example = "PRD")
     private String type;
 
-    @Schema(description = "文档状态：DRAFT, UNDER_REVIEW, APPROVED, ARCHIVED, DEPRECATED", example = "APPROVED")
-    private String status;
+    @Schema(description = "文档状态", example = "APPROVED")
+    private DocumentStatus status;
 
     @JsonProperty("project_id")
     @Schema(description = "所属项目ID", example = "1")
@@ -85,8 +87,8 @@ public class DocumentResponse {
     @Schema(description = "是否为模板", example = "false")
     private Boolean template;
 
-    @Schema(description = "优先级：1-低，2-中，3-高", example = "2")
-    private Integer priority;
+    @Schema(description = "优先级 (LOW/MEDIUM/HIGH/URGENT)", example = "MEDIUM")
+    private Priority priority;
 
     @JsonProperty("author")
     @Schema(description = "作者信息")
@@ -135,7 +137,7 @@ public class DocumentResponse {
      * @param document Document实体
      * @return DocumentResponse对象
      */
-    public static DocumentResponse fromEntity(Document document) {
+    public static DocumentResponse fromEntity(final Document document) {
         if (document == null) {
             return null;
         }
@@ -146,7 +148,7 @@ public class DocumentResponse {
                 .slug(null)
                 .summary(document.getSummary())
                 .type(document.getType())
-                .status(document.getStatus() != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()) != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()).name() : String.valueOf(document.getStatus()) : null)
+                .status(document.getStatus() != null ? com.promanage.common.enums.DocumentStatus.getByCode(document.getStatus()) : null)
                 .projectId(document.getProjectId())
                 .folderId(document.getFolderId())
                 .fileUrl(document.getFileUrl())
@@ -156,7 +158,7 @@ public class DocumentResponse {
                 .likeCount(null)
                 .tags(Collections.emptyList())
                 .template(document.getIsTemplate())
-                .priority(document.getPriority())
+                .priority(Priority.getByCode(document.getPriority()))
                 .creatorId(document.getCreatorId())
                 .reviewerId(document.getReviewerId())
                 .creatorName(null) // 需要在Controller层通过UserService填充

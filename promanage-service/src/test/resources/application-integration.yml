@@ -1,0 +1,10 @@
+spring:
+  flyway:
+    locations: classpath:db/test-migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+
+promanage:
+  notification:
+    digest:
+      scheduled-enabled: false

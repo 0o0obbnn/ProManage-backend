@@ -1,6 +1,7 @@
 package com.promanage.api.controller;
 
 import com.promanage.api.dto.request.LoginRequest;
+import com.promanage.api.dto.request.RefreshTokenRequest;
 import com.promanage.api.dto.request.RegisterRequest;
 import com.promanage.api.dto.request.ResetPasswordRequest;
 import com.promanage.api.dto.request.SendResetCodeRequest;
@@ -14,14 +15,13 @@ import com.promanage.common.domain.Result;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.common.exception.BusinessException;
 import com.promanage.common.util.IpUtils;
-import com.promanage.infrastructure.security.JwtTokenProvider;
-import com.promanage.infrastructure.security.TokenBlacklistService;
 import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IAuthService;
-import com.promanage.service.service.IUserService;
-import com.promanage.service.service.IPasswordService;
+import com.promanage.common.enums.UserStatus;
+import com.promanage.service.IAuthService;
+import com.promanage.service.IUserService;
+import com.promanage.service.IPasswordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,14 +56,12 @@ public class AuthController {
 
     private final IAuthService authService;
     private final IUserService userService;
-    private final JwtTokenProvider jwtTokenProvider;
     private final IPasswordService passwordService;
-    private final TokenBlacklistService tokenBlacklistService;
 
     /**
      * 用户登录
      * <p>
-     * 验证用户名和密码，成功后返回JWT令牌
+     * 验证邮箱和密码，成功后返回JWT令牌
      * </p>
      *
      * @param loginRequest 登录请求
@@ -71,81 +69,92 @@ public class AuthController {
      * @return 登录响应（包含JWT令牌和用户信息）
      */
     @PostMapping("/login")
-    @Operation(summary = "用户登录", description = "通过用户名和密码进行登录认证")
+    @Operation(summary = "用户登录", description = "通过邮箱和密码进行登录认证")
     public Result<LoginResponse> login(
-            @Valid @RequestBody LoginRequest loginRequest,
-            HttpServletRequest request,
-            HttpServletResponse responseWrapper) {
+            @Valid @RequestBody final LoginRequest loginRequest,
+            final HttpServletRequest request,
+            final HttpServletResponse responseWrapper) {
         
         // 设置禁止缓存的HTTP头，避免304状态码问题
         responseWrapper.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         responseWrapper.setHeader("Pragma", "no-cache");
         responseWrapper.setHeader("Expires", "0");
 
-        log.info("用户登录请求, username={}", loginRequest.getUsername());
+        log.info("用户登录请求, email={}", loginRequest.getEmail());
 
         // 认证用户
-        User user = authService.authenticate(loginRequest.getUsername(), loginRequest.getPassword());
+        final User user = authService.authenticate(loginRequest.getEmail(), loginRequest.getPassword());
 
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(user.getId());
+        final List<Role> roles = userService.getUserRoles(user.getId());
 
         // 构建权限列表（添加ROLE_前缀）
-        List<GrantedAuthority> authorities = roles.stream()
+        final List<GrantedAuthority> authorities = roles.stream()
                 .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleCode()))
                 .collect(Collectors.toList());
 
-        String authoritiesStr = authorities.stream()
+        final String authoritiesStr = authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.joining(","));
 
         // 生成JWT令牌
-        String token = jwtTokenProvider.generateToken(
+        final String token = authService.generateAccessToken(
                 user.getUsername(),
                 user.getId(),
-                authoritiesStr
+                authoritiesStr,
+                user.getOrganizationId()
         );
 
         // 生成刷新令牌（如果勾选了"记住我"）
         String refreshToken = null;
         if (loginRequest.getRememberMe() != null && loginRequest.getRememberMe()) {
-            refreshToken = jwtTokenProvider.generateRefreshToken(user.getUsername());
+            refreshToken = authService.generateRefreshToken(user.getUsername());
         }
 
         // 更新最后登录信息
-        String ipAddress = IpUtils.getClientIpAddress(request);
+        final String ipAddress = IpUtils.getClientIpAddress(request);
         authService.updateLastLogin(user.getId(), ipAddress);
 
         // 转换角色信息
-        List<RoleResponse> roleResponses = roles.stream()
+        final List<RoleResponse> roleResponses = roles.stream()
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
+        // 获取用户权限码集合（扁平 resource:action 码，去重）
+        final List<String> permissionCodes = userService.getUserPermissions(user.getId()).stream()
+                .map(com.promanage.service.entity.Permission::getPermissionCode)
+                .distinct()
+                .collect(Collectors.toList());
+
         // 构建用户响应
-        UserResponse userResponse = UserResponse.builder()
+        final UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .lastLoginTime(user.getLastLoginTime())
                 .lastLoginIp(user.getLastLoginIp())
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .roles(roleResponses)
+                .authorities(permissionCodes)
                 .build();
 
         // 构建登录响应
-        LoginResponse response = LoginResponse.builder()
+        final LoginResponse response = LoginResponse.builder()
                 .token(token)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getJwtExpirationMs() / 1000) // 转换为秒
+                .expiresIn(authService.getAccessTokenExpirationSeconds()) // 转换为秒
                 .userInfo(userResponse)
                 .build();
+
+        // B2: 多端挤退 — 旧设备 token 立即失效
+        authService.invalidatePreviousSession(user.getId(), token);
 
         log.info("用户登录成功, username={}, userId={}", user.getUsername(), user.getId());
         return Result.success(response);
@@ -162,7 +171,7 @@ public class AuthController {
      */
     @PostMapping("/register")
     @Operation(summary = "用户注册", description = "创建新用户账号")
-    public Result<UserResponse> register(@Valid @RequestBody RegisterRequest registerRequest) {
+    public Result<UserResponse> register(@Valid @RequestBody final RegisterRequest registerRequest) {
         log.info("用户注册请求, username={}, email={}",
                 registerRequest.getUsername(), registerRequest.getEmail());
 
@@ -173,7 +182,7 @@ public class AuthController {
         }
 
         // 调用注册服务
-        User user = authService.register(
+        final User user = authService.register(
                 registerRequest.getUsername(),
                 registerRequest.getPassword(),
                 registerRequest.getEmail(),
@@ -182,24 +191,31 @@ public class AuthController {
         );
 
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(user.getId());
-        List<RoleResponse> roleResponses = roles.stream()
+        final List<Role> roles = userService.getUserRoles(user.getId());
+        final List<RoleResponse> roleResponses = roles.stream()
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
+        // 获取用户权限码集合（去重）
+        final List<String> permissionCodes = userService.getUserPermissions(user.getId()).stream()
+                .map(com.promanage.service.entity.Permission::getPermissionCode)
+                .distinct()
+                .collect(Collectors.toList());
+
         // 构建用户响应
-        UserResponse userResponse = UserResponse.builder()
+        final UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .roles(roleResponses)
+                .authorities(permissionCodes)
                 .build();
 
         log.info("用户注册成功, username={}, userId={}", user.getUsername(), user.getId());
@@ -217,16 +233,16 @@ public class AuthController {
      */
     @PostMapping("/logout")
     @Operation(summary = "用户登出", description = "登出当前用户并将JWT令牌加入黑名单")
-    public Result<Void> logout(HttpServletRequest request) {
+    public Result<Void> logout(final HttpServletRequest request) {
         log.info("用户登出请求");
 
         try {
             // 从请求中提取JWT令牌
-            String token = extractTokenFromRequest(request);
+            final String token = extractTokenFromRequest(request);
 
             if (token != null) {
                 // 将令牌加入黑名单
-                tokenBlacklistService.blacklistToken(token);
+                authService.blacklistToken(token);
                 log.info("JWT令牌已成功加入黑名单");
             } else {
                 log.warn("登出请求中未找到有效的JWT令牌");
@@ -251,56 +267,67 @@ public class AuthController {
      */
     @PostMapping("/refresh")
     @Operation(summary = "刷新令牌", description = "使用刷新令牌获取新的访问令牌")
-    public Result<LoginResponse> refresh(@RequestBody String refreshToken) {
+    public Result<LoginResponse> refresh(@Valid @RequestBody final RefreshTokenRequest refreshTokenRequest) {
         log.info("刷新令牌请求");
+        final String refreshToken = refreshTokenRequest.refreshToken();
 
         // 检查刷新令牌是否在黑名单中
-        if (tokenBlacklistService.isBlacklisted(refreshToken)) {
+        if (authService.isTokenBlacklisted(refreshToken)) {
             log.warn("尝试使用已加入黑名单的刷新令牌");
             return Result.error(401, "刷新令牌无效");
         }
 
         // 验证刷新令牌
-        if (!jwtTokenProvider.validateToken(refreshToken)) {
+        if (!authService.isTokenValid(refreshToken)) {
             log.warn("刷新令牌无效");
             return Result.error(401, "刷新令牌无效");
         }
 
         // 从刷新令牌中提取用户名
-        String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
+        final String username = authService.extractUsername(refreshToken);
         if (username == null) {
             log.warn("无法从刷新令牌中提取用户名");
             return Result.error(401, "刷新令牌无效");
         }
 
         // 获取用户信息
-        User user = userService.getByUsername(username);
+        final User user = userService.getByUsername(username);
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, username={}", username);
             return Result.error(401, "用户不存在");
         }
 
+        // 检查用户状态 - 拒绝禁用或锁定的用户刷新令牌
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            log.warn("用户状态异常, username={}, status={}", username, user.getStatus());
+            return Result.error(401, "账户已被禁用或锁定");
+        }
+
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(user.getId());
+        final List<Role> roles = userService.getUserRoles(user.getId());
 
         // 构建权限列表
-        String authoritiesStr = roles.stream()
+        final String authoritiesStr = roles.stream()
                 .map(role -> "ROLE_" + role.getRoleCode())
                 .collect(Collectors.joining(","));
 
         // 生成新的访问令牌
-        String newToken = jwtTokenProvider.generateToken(
+        final String newToken = authService.generateAccessToken(
                 user.getUsername(),
                 user.getId(),
-                authoritiesStr
+                authoritiesStr,
+                user.getOrganizationId()
         );
 
+        // B2: refresh 路径也要更新 session:active，否则挤退在刷新后失效
+        authService.invalidatePreviousSession(user.getId(), newToken);
+
         // 构建响应
-        LoginResponse response = LoginResponse.builder()
+        final LoginResponse response = LoginResponse.builder()
                 .token(newToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getJwtExpirationMs() / 1000)
+                .expiresIn(authService.getAccessTokenExpirationSeconds())
                 .build();
 
         log.info("令牌刷新成功, username={}", username);
@@ -319,7 +346,7 @@ public class AuthController {
      */
     @GetMapping("/me")
     @Operation(summary = "获取当前用户信息", description = "获取当前登录用户的详细信息")
-    public Result<UserResponse> getCurrentUser(Authentication authentication, HttpServletResponse responseWrapper) {
+    public Result<UserResponse> getCurrentUser(final Authentication authentication, final HttpServletResponse responseWrapper) {
         // 设置禁止缓存的HTTP头，避免304状态码问题
         responseWrapper.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         responseWrapper.setHeader("Pragma", "no-cache");
@@ -331,8 +358,8 @@ public class AuthController {
             return Result.error(401, "用户未认证");
         }
 
-        String username = authentication.getName();
-        User user = userService.getByUsername(username);
+        final String username = authentication.getName();
+        final User user = userService.getByUsername(username);
 
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, username={}", username);
@@ -340,26 +367,33 @@ public class AuthController {
         }
 
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(user.getId());
-        List<RoleResponse> roleResponses = roles.stream()
+        final List<Role> roles = userService.getUserRoles(user.getId());
+        final List<RoleResponse> roleResponses = roles.stream()
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
+        // 获取用户权限码集合（扁平 resource:action 码，去重）
+        final List<String> permissionCodes = userService.getUserPermissions(user.getId()).stream()
+                .map(com.promanage.service.entity.Permission::getPermissionCode)
+                .distinct()
+                .collect(Collectors.toList());
+
         // 构建用户响应
-        UserResponse userResponse = UserResponse.builder()
+        final UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .realName(user.getRealName())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .position(user.getPosition())
                 .lastLoginTime(user.getLastLoginTime())
                 .lastLoginIp(user.getLastLoginIp())
                 .createTime(user.getCreateTime())
                 .updateTime(user.getUpdateTime())
                 .roles(roleResponses)
+                .authorities(permissionCodes)
                 .build();
 
         log.info("获取当前用户信息成功, username={}", username);
@@ -374,8 +408,8 @@ public class AuthController {
      * @param request HTTP请求
      * @return JWT令牌或null
      */
-    private String extractTokenFromRequest(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
+    private String extractTokenFromRequest(final HttpServletRequest request) {
+        final String bearerToken = request.getHeader("Authorization");
         if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
             return bearerToken.substring(7);
         }
@@ -388,7 +422,7 @@ public class AuthController {
      * @param role 角色实体
      * @return 角色响应DTO
      */
-    private RoleResponse convertToRoleResponse(Role role) {
+    private RoleResponse convertToRoleResponse(final Role role) {
         return RoleResponse.builder()
                 .id(role.getId())
                 .roleName(role.getRoleName())
@@ -412,7 +446,7 @@ public class AuthController {
      */
     @PostMapping("/forgot-password/send-code")
     @Operation(summary = "发送密码重置验证码", description = "向用户邮箱发送验证码")
-    public Result<Void> sendResetCode(@Valid @RequestBody SendResetCodeRequest request) {
+    public Result<Void> sendResetCode(@Valid @RequestBody final SendResetCodeRequest request) {
         log.info("发送密码重置验证码请求, email={}", request.getEmail());
 
         authService.sendPasswordResetCode(request.getEmail());
@@ -432,7 +466,7 @@ public class AuthController {
      */
     @PostMapping("/forgot-password/reset")
     @Operation(summary = "重置密码", description = "通过验证码重置密码")
-    public Result<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    public Result<Void> resetPassword(@Valid @RequestBody final ResetPasswordRequest request) {
         log.info("重置密码请求, email={}", request.getEmail());
 
         // 验证两次密码是否一致
@@ -463,9 +497,9 @@ public class AuthController {
      */
     @PostMapping("/change-password")
     @Operation(summary = "修改密码", description = "已登录用户修改自己的密码")
-    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+    public Result<Void> changePassword(@Valid @RequestBody final ChangePasswordRequest request) {
         // 获取当前登录用户ID
-        Long userId = SecurityUtils.getCurrentUserId()
+        final Long userId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED, "请先登录"));
 
         log.info("修改密码请求, userId={}", userId);
@@ -495,10 +529,10 @@ public class AuthController {
     @PostMapping("/check-password-strength")
     @Operation(summary = "检查密码强度", description = "实时检查密码强度并给出改进建议")
     public Result<PasswordStrengthResponse> checkPasswordStrength(
-            @Valid @RequestBody CheckPasswordStrengthRequest request) {
+            @Valid @RequestBody final CheckPasswordStrengthRequest request) {
         log.debug("检查密码强度请求");
 
-        PasswordStrengthResponse response = passwordService.checkPasswordStrength(request.getPassword());
+        final PasswordStrengthResponse response = passwordService.checkPasswordStrength(request.getPassword());
 
         log.debug("密码强度检查完成, level={}", response.getLevel());
         return Result.success(response);
@@ -516,7 +550,7 @@ public class AuthController {
      */
     @GetMapping("/permissions")
     @Operation(summary = "获取当前用户权限列表", description = "获取当前登录用户的所有权限列表")
-    public Result<List<String>> getUserPermissions(Authentication authentication, HttpServletResponse responseWrapper) {
+    public Result<List<String>> getUserPermissions(final Authentication authentication, final HttpServletResponse responseWrapper) {
         // 设置禁止缓存的HTTP头，避免304状态码问题
         responseWrapper.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         responseWrapper.setHeader("Pragma", "no-cache");
@@ -528,8 +562,8 @@ public class AuthController {
             return Result.error(401, "用户未认证");
         }
 
-        String username = authentication.getName();
-        User user = userService.getByUsername(username);
+        final String username = authentication.getName();
+        final User user = userService.getByUsername(username);
 
         if (user == null || user.getDeleted()) {
             log.warn("用户不存在, username={}", username);
@@ -537,8 +571,8 @@ public class AuthController {
         }
 
         // 获取用户权限
-        List<com.promanage.service.entity.Permission> permissions = userService.getUserPermissions(user.getId());
-        List<String> permissionCodes = permissions.stream()
+        final List<com.promanage.service.entity.Permission> permissions = userService.getUserPermissions(user.getId());
+        final List<String> permissionCodes = permissions.stream()
                 .map(com.promanage.service.entity.Permission::getPermissionCode)
                 .collect(Collectors.toList());
 

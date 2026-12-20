@@ -1,0 +1,93 @@
+# ProManage Integration Test Configuration - Uses Supabase PostgreSQL
+# Run: mvn test -Pintegration-tests
+
+spring:
+  autoconfigure:
+    exclude:
+      - com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 30000
+      idle-timeout: 300000
+
+  data:
+    redis:
+      enabled: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 2.0.0
+    validate-on-migrate: true
+    out-of-order: false
+    clean-disabled: true
+    ignore-migration-patterns: "*:missing"   # 容忍已归档的 1.0.26–1.1.9（线上 history 仍引用）
+
+  mail:
+    host: localhost
+    port: 25
+    username: test@localhost
+    password: ""
+
+  task:
+    scheduling:
+      enabled: false
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: true
+      logic-not-delete-value: false
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.promanage.service.entity
+
+jwt:
+  secret: ${JWT_SECRET:promanage-test-jwt-secret-not-for-production-use-replace-in-ci-via-jwt-secret-env-var-0123456789abcdef}
+  expiration: 3600000
+  refresh-expiration: 86400000
+  issuer: ProManage
+  header: Authorization
+  token-prefix: Bearer
+
+promanage:
+  metrics:
+    active:
+      enabled: false
+      startup-enabled: false
+  notification:
+    digest:
+      scheduled-enabled: false
+  security:
+    cors:
+      allowed-origins: http://localhost:3000,http://localhost:5173
+    rate-limit:
+      enabled: false
+  tenant:
+    isolation-enabled: true
+    default-tenant-id: 1
+    strict-mode: false
+
+minio:
+  enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.promanage: DEBUG
+    com.promanage.api.exception.GlobalExceptionHandler: INFO
+    com.promanage.service.impl.AuthServiceImpl: INFO
+    org.springframework: WARN

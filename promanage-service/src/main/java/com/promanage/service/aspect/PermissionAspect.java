@@ -1,9 +1,10 @@
 package com.promanage.service.aspect;
 
 import com.promanage.common.domain.Result;
+import com.promanage.common.entity.User;
 import com.promanage.common.domain.ResultCode;
 import com.promanage.infrastructure.security.RequirePermission;
-import com.promanage.service.service.IUserService;
+import com.promanage.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -40,9 +41,9 @@ public class PermissionAspect {
      * @throws Throwable 如果权限检查失败，抛出异常
      */
     @Around("@annotation(requirePermission)")
-    public Object checkPermission(ProceedingJoinPoint joinPoint, RequirePermission requirePermission) throws Throwable {
+    public Object checkPermission(final ProceedingJoinPoint joinPoint, final RequirePermission requirePermission) throws Throwable {
         // 获取当前用户认证信息
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         
         // 如果没有认证信息，返回权限不足
         if (authentication == null || !authentication.isAuthenticated()) {
@@ -51,7 +52,7 @@ public class PermissionAspect {
         }
 
         // 获取用户名
-        String username = authentication.getName();
+        final String username = authentication.getName();
         if (!StringUtils.hasText(username)) {
             log.warn("用户名为空，无法检查权限: {}", requirePermission.value());
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户未认证");
@@ -59,14 +60,14 @@ public class PermissionAspect {
 
         try {
             // 获取用户信息
-            var user = userService.getByUsername(username);
+            final User user = userService.getByUsername(username);
             if (user == null) {
                 log.warn("用户不存在: {}", username);
                 return Result.error(ResultCode.USER_NOT_FOUND.getCode(), "用户不存在");
             }
 
             // 检查用户是否具有指定权限
-            boolean hasPermission = checkUserPermission(user.getId(), requirePermission.value());
+            final boolean hasPermission = checkUserPermission(user.getId(), requirePermission.value());
             
             if (!hasPermission) {
                 log.warn("用户{}没有权限访问资源: {}", username, requirePermission.value());
@@ -88,7 +89,7 @@ public class PermissionAspect {
      * @param permissionCode 权限编码
      * @return 是否有权限
      */
-    private boolean checkUserPermission(Long userId, String permissionCode) {
+    private boolean checkUserPermission(final Long userId, final String permissionCode) {
         try {
             return userService.hasPermission(userId, permissionCode);
         } catch (Exception e) {

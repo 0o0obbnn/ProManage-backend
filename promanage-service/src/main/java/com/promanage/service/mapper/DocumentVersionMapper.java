@@ -74,4 +74,15 @@ public interface DocumentVersionMapper extends BaseMapper<DocumentVersion> {
      * @return 删除的记录数
      */
     int deleteByDocumentId(@Param("documentId") Long documentId);
+
+    /**
+     * 清除文档的所有当前版本标记
+     * <p>
+     * 在创建新版本之前，将该文档下所有 is_current=true 的记录设为 false
+     * </p>
+     *
+     * @param documentId 文档ID
+     * @return 更新的记录数
+     */
+    int clearCurrentFlag(@Param("documentId") Long documentId);
 }

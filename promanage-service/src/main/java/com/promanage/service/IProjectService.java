@@ -38,6 +38,8 @@ public interface IProjectService extends IService<Project> {
 
     ProjectMemberDTO addProjectMember(Long projectId, Long userId, Long roleId, Long operatorId);
 
+    ProjectMemberDTO updateProjectMemberRole(Long projectId, Long userId, Long roleId, Long operatorId);
+
     void removeProjectMember(Long projectId, Long userId, Long operatorId);
 
     void archive(Long projectId, Long operatorId);
@@ -56,14 +58,14 @@ public interface IProjectService extends IService<Project> {
      * @param userId User ID
      * @return true if user is project member
      */
-    default boolean isMember(Long projectId, Long userId) {
+    default boolean isMember(final Long projectId, final Long userId) {
         return isProjectMember(projectId, userId);
     }
 
     boolean isMemberOrAdmin(Long projectId, Long userId);
 
     @Deprecated
-    default boolean isAdmin(Long projectId, Long userId) {
+    default boolean isAdmin(final Long projectId, final Long userId) {
         return isProjectAdmin(projectId, userId);
     }
 
@@ -77,10 +79,11 @@ public interface IProjectService extends IService<Project> {
     PageResult<Project> listUserProjects(Long userId, Integer page, Integer pageSize, Integer status);
 
     /**
-     * 根据项目ID列表批量查询项目
+     * 检查项目编码是否存在
      *
-     * @param projectIds 项目ID列表
-     * @return 项目列表
+     * @param code 项目编码
+     * @param requesterId 请求者用户ID
+     * @return true表示已存在，false表示不存在
      */
-    List<Project> listByIds(List<Long> projectIds);
+    boolean checkCodeExists(String code, Long requesterId);
 }

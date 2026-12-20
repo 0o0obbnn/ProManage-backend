@@ -44,7 +44,7 @@ public final class SecurityUtils {
      */
     public static Optional<Authentication> getAuthentication() {
         try {
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication != null && authentication.isAuthenticated()) {
                 return Optional.of(authentication);
             }
@@ -82,7 +82,7 @@ public final class SecurityUtils {
      * @param defaultValue Default value to return if username is not available
      * @return Username or default value
      */
-    public static String getCurrentUsername(String defaultValue) {
+    public static String getCurrentUsername(final String defaultValue) {
         return getCurrentUsername().orElse(defaultValue);
     }
 
@@ -149,11 +149,8 @@ public final class SecurityUtils {
      * @param authority Authority to check
      * @return true if user has the authority, false otherwise
      */
-    public static boolean hasAuthority(String authority) {
-        if (authority == null) {
-            return false;
-        }
-        return getCurrentUserAuthorities().contains(authority);
+    public static boolean hasAuthority(final String authority) {
+        return authority != null && getCurrentUserAuthorities().contains(authority);
     }
 
     /**
@@ -162,12 +159,12 @@ public final class SecurityUtils {
      * @param authorities Authorities to check
      * @return true if user has any of the authorities, false otherwise
      */
-    public static boolean hasAnyAuthority(String... authorities) {
+    public static boolean hasAnyAuthority(final String... authorities) {
         if (authorities == null || authorities.length == 0) {
             return false;
         }
-        Set<String> userAuthorities = getCurrentUserAuthorities();
-        for (String authority : authorities) {
+        final Set<String> userAuthorities = getCurrentUserAuthorities();
+        for (final String authority : authorities) {
             if (userAuthorities.contains(authority)) {
                 return true;
             }
@@ -181,12 +178,12 @@ public final class SecurityUtils {
      * @param authorities Authorities to check
      * @return true if user has all authorities, false otherwise
      */
-    public static boolean hasAllAuthorities(String... authorities) {
+    public static boolean hasAllAuthorities(final String... authorities) {
         if (authorities == null || authorities.length == 0) {
             return true;
         }
-        Set<String> userAuthorities = getCurrentUserAuthorities();
-        for (String authority : authorities) {
+        final Set<String> userAuthorities = getCurrentUserAuthorities();
+        for (final String authority : authorities) {
             if (!userAuthorities.contains(authority)) {
                 return false;
             }
@@ -200,11 +197,11 @@ public final class SecurityUtils {
      * @param role Role to check (without ROLE_ prefix)
      * @return true if user has the role, false otherwise
      */
-    public static boolean hasRole(String role) {
+    public static boolean hasRole(final String role) {
         if (role == null) {
             return false;
         }
-        String authority = role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role;
+        final String authority = role.startsWith(ROLE_PREFIX) ? role : ROLE_PREFIX + role;
         return hasAuthority(authority);
     }
 
@@ -214,11 +211,11 @@ public final class SecurityUtils {
      * @param roles Roles to check (without ROLE_ prefix)
      * @return true if user has any of the roles, false otherwise
      */
-    public static boolean hasAnyRole(String... roles) {
+    public static boolean hasAnyRole(final String... roles) {
         if (roles == null || roles.length == 0) {
             return false;
         }
-        for (String role : roles) {
+        for (final String role : roles) {
             if (hasRole(role)) {
                 return true;
             }
@@ -232,11 +229,11 @@ public final class SecurityUtils {
      * @param roles Roles to check (without ROLE_ prefix)
      * @return true if user has all roles, false otherwise
      */
-    public static boolean hasAllRoles(String... roles) {
+    public static boolean hasAllRoles(final String... roles) {
         if (roles == null || roles.length == 0) {
             return true;
         }
-        for (String role : roles) {
+        for (final String role : roles) {
             if (!hasRole(role)) {
                 return false;
             }
@@ -311,30 +308,47 @@ public final class SecurityUtils {
      * @return Optional containing user ID if present, empty otherwise
      */
     public static Optional<Long> getCurrentUserId() {
-        return getAuthenticationDetails()
-                .filter(details -> details instanceof java.util.Map)
-                .map(details -> {
-                    @SuppressWarnings("unchecked")
-                    java.util.Map<String, Object> detailsMap = (java.util.Map<String, Object>) details;
-                    Object userId = detailsMap.get("userId");
-                    if (userId instanceof Number) {
-                        return ((Number) userId).longValue();
-                    } else if (userId instanceof String) {
-                        try {
-                            return Long.parseLong((String) userId);
-                        } catch (NumberFormatException e) {
-                            log.error("Failed to parse userId from string: {}", userId, e);
-                            return null;
-                        }
-                    }
-                    return null;
-                })
-                .or(() -> {
-                    // Fallback: try to get from principal if it's a custom UserDetails implementation
-                    return getCurrentUser()
-                            .filter(userDetails -> userDetails instanceof UserDetailsWithId)
-                            .map(userDetails -> ((UserDetailsWithId) userDetails).getUserId());
-                });
+        final Optional<Long> fromDetails = getAuthenticationDetails()
+                .filter(details -> details instanceof java.util.Map<?, ?>)
+                .map(details -> extractUserIdFromMap((java.util.Map<?, ?>) details))
+                .flatMap(Optional::ofNullable);
+        if (fromDetails.isPresent()) {
+            return fromDetails;
+        }
+
+        return getPrincipal()
+                .flatMap(SecurityUtils::extractUserIdFromPrincipal);
+    }
+
+    private static Optional<Long> extractUserIdFromPrincipal(final Object principal) {
+        if (principal instanceof UserDetailsWithId userDetailsWithId) {
+            return Optional.ofNullable(userDetailsWithId.getUserId());
+        }
+
+        if (principal instanceof CustomUserDetails customUserDetails) {
+            return Optional.ofNullable(customUserDetails.getId());
+        }
+
+        if (principal instanceof java.util.Map<?, ?> map) {
+            return Optional.ofNullable(extractUserIdFromMap(map));
+        }
+
+        return Optional.empty();
+    }
+
+    private static Long extractUserIdFromMap(final java.util.Map<?, ?> detailsMap) {
+        final Object userId = detailsMap.get("userId");
+        if (userId instanceof Number) {
+            return ((Number) userId).longValue();
+        }
+        if (userId instanceof String) {
+            try {
+                return Long.parseLong((String) userId);
+            } catch (NumberFormatException e) {
+                log.error("Failed to parse userId from string: {}", userId, e);
+            }
+        }
+        return null;
     }
 
     /**
@@ -346,6 +360,22 @@ public final class SecurityUtils {
     public static Long getCurrentUserIdOrThrow() {
         return getCurrentUserId()
                 .orElseThrow(() -> new IllegalStateException("User ID not available in security context"));
+    }
+
+    /**
+     * Get current authenticated user's organization ID from SecurityContext.
+     * <p>
+     * Reads from {@link CustomUserDetails#getOrganizationId()} when the principal
+     * is a {@link CustomUserDetails}. Returns empty when no organization is set
+     * (e.g. system-level principal or unauthenticated context).
+     * </p>
+     *
+     * @return Optional containing organization ID if present, empty otherwise
+     */
+    public static Optional<Long> getCurrentOrganizationId() {
+        return getAuthentication().map(Authentication::getPrincipal)
+                .filter(p -> p instanceof CustomUserDetails)
+                .map(p -> ((CustomUserDetails) p).getOrganizationId());
     }
 
     /**

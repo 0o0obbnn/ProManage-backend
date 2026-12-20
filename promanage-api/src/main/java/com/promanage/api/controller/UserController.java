@@ -5,6 +5,8 @@ import com.promanage.api.dto.request.UserUpdateRequest;
 import com.promanage.api.dto.request.UserAssignRoleRequest;
 import com.promanage.api.dto.request.UserUpdatePasswordRequest;
 import com.promanage.api.dto.request.UserUpdateStatusRequest;
+import com.promanage.api.dto.request.ChangePasswordRequest;
+
 import com.promanage.api.dto.response.UserResponse;
 import com.promanage.api.dto.response.RoleResponse;
 import com.promanage.common.result.PageResult;
@@ -15,7 +17,8 @@ import com.promanage.infrastructure.security.SecurityUtils;
 import com.promanage.service.entity.Role;
 import com.promanage.service.entity.Permission;
 import com.promanage.common.entity.User;
-import com.promanage.service.service.IUserService;
+import com.promanage.common.enums.UserStatus;
+import com.promanage.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +46,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/v1/users")
 @Tag(name = "用户管理", description = "用户信息的增删改查和角色管理")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class UserController {
 
     private final IUserService userService;
@@ -60,32 +64,105 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:list')")
     public Result<PageResult<UserResponse>> listUsers(
             @Parameter(description = "页码，从1开始", example = "1")
-            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "1") final Integer page,
             
             @Parameter(description = "每页大小", example = "20")
-            @RequestParam(defaultValue = "20") Integer pageSize,
+            @RequestParam(defaultValue = "20") final Integer pageSize,
             
             @Parameter(description = "搜索关键词", example = "admin")
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) final String keyword) {
         
         log.info("查询用户列表, page={}, pageSize={}, keyword={}", page, pageSize, keyword);
         
-        PageResult<User> pageResult = userService.listUsers(page, pageSize, keyword);
+        final PageResult<User> pageResult = userService.listUsers(page, pageSize, keyword);
         
         // 转换为响应DTO
-        List<UserResponse> userResponses = pageResult.getList().stream()
+        final List<UserResponse> userResponses = pageResult.getList().stream()
                 .map(this::convertToUserResponse)
                 .collect(Collectors.toList());
         
-        PageResult<UserResponse> response = PageResult.<UserResponse>builder()
-                .list(userResponses)
+        final PageResult<UserResponse> response = PageResult.<UserResponse>builder()
+                .items(userResponses)
                 .total(pageResult.getTotal())
                 .page(page)
-                .pageSize(pageSize)
+                .size(pageSize)
                 .build();
         
         return Result.success(response);
     }
+
+    /**
+     * 获取当前登录用户信息
+     *
+     * @return 当前用户信息
+     */
+    @GetMapping("/current")
+    @Operation(summary = "获取当前登录用户信息", description = "获取当前登录用户的详细信息")
+    public Result<UserResponse> getCurrentUser() {
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("获取当前登录用户详情, id={}", currentUserId);
+        final User user = userService.getById(currentUserId);
+        final UserResponse response = convertToUserResponse(user);
+        return Result.success(response);
+    }
+
+    /**
+     * 更新当前登录用户信息
+     *
+     * @param request 更新用户请求
+     * @return 更新后的用户信息
+     */
+    @PutMapping("/current")
+    @Operation(summary = "更新当前登录用户信息", description = "更新当前登录用户的个人基本信息")
+    public Result<UserResponse> updateCurrentUser(@Valid @RequestBody final UserUpdateRequest request) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("更新当前登录用户信息, id={}", currentUserId);
+        
+        final User existingUser = userService.getById(currentUserId);
+        if (request.getEmail() != null && !request.getEmail().equals(existingUser.getEmail())
+                && userService.existsByEmail(request.getEmail())) {
+            throw new BusinessException(ResultCode.EMAIL_ALREADY_EXISTS);
+        }
+        
+        final User updateUser = new User();
+        updateUser.setEmail(request.getEmail());
+        updateUser.setPhone(request.getPhone());
+        updateUser.setRealName(request.getRealName());
+        updateUser.setOrganizationId(request.getOrganizationId());
+        updateUser.setDepartmentId(request.getDepartmentId());
+        updateUser.setPosition(request.getPosition());
+        updateUser.setAvatar(request.getAvatar());
+        
+        userService.update(currentUserId, updateUser);
+        
+        final User updatedUser = userService.getById(currentUserId);
+        final UserResponse response = convertToUserResponse(updatedUser);
+        return Result.success(response);
+    }
+
+    /**
+     * 修改当前登录用户密码
+     *
+     * @param request 修改密码请求
+     * @return 操作结果
+     */
+    @PostMapping("/change-password")
+    @Operation(summary = "修改当前用户密码", description = "修改当前登录用户的密码")
+    public Result<Void> changePassword(@Valid @RequestBody final ChangePasswordRequest request) {
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
+                .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
+        log.info("修改当前用户密码, userId={}", currentUserId);
+        
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "两次输入密码不一致");
+        }
+        
+        userService.updatePassword(currentUserId, request.getOldPassword(), request.getNewPassword());
+        return Result.success();
+    }
+
 
     /**
      * 根据ID获取用户详情
@@ -93,17 +170,17 @@ public class UserController {
      * @param id 用户ID
      * @return 用户详情
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @Operation(summary = "获取用户详情", description = "根据用户ID获取用户详细信息")
     @PreAuthorize("hasAuthority('user:view')")
     public Result<UserResponse> getUserById(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id) {
+            @PathVariable final Long id) {
         
         log.info("获取用户详情, id={}", id);
         
-        User user = userService.getById(id);
-        UserResponse response = convertToUserResponse(user);
+        final User user = userService.getById(id);
+        final UserResponse response = convertToUserResponse(user);
         
         return Result.success(response);
     }
@@ -117,7 +194,7 @@ public class UserController {
     @PostMapping
     @Operation(summary = "创建用户", description = "创建新用户账号")
     @PreAuthorize("hasAuthority('user:create')")
-    public Result<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
+    public Result<UserResponse> createUser(@Valid @RequestBody final UserCreateRequest request) {
         log.info("创建用户, username={}, email={}", request.getUsername(), request.getEmail());
         
         // 检查用户名是否已存在
@@ -131,7 +208,7 @@ public class UserController {
         }
         
         // 构建用户实体
-        User user = new User();
+        final User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(request.getPassword()); // 将在Service层加密
         user.setEmail(request.getEmail());
@@ -143,7 +220,7 @@ public class UserController {
         user.setStatus(1); // 默认启用
         
         // 创建用户
-        Long userId = userService.create(user);
+        final Long userId = userService.create(user);
         
         // 如果指定了角色，分配角色
         if (request.getRoleIds() != null && !request.getRoleIds().isEmpty()) {
@@ -151,8 +228,8 @@ public class UserController {
         }
         
         // 获取创建后的用户信息
-        User createdUser = userService.getById(userId);
-        UserResponse response = convertToUserResponse(createdUser);
+        final User createdUser = userService.getById(userId);
+        final UserResponse response = convertToUserResponse(createdUser);
         
         log.info("用户创建成功, userId={}", userId);
         return Result.success(response);
@@ -165,28 +242,27 @@ public class UserController {
      * @param request 更新用户请求
      * @return 更新后的用户信息
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     @Operation(summary = "更新用户信息", description = "更新用户的基本信息（不包括密码）")
     @PreAuthorize("hasAuthority('user:update')")
     public Result<UserResponse> updateUser(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
-            @Valid @RequestBody UserUpdateRequest request) {
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserUpdateRequest request) {
         
         log.info("更新用户信息, id={}", id);
         
         // 检查用户是否存在
-        User existingUser = userService.getById(id);
+        final User existingUser = userService.getById(id);
         
         // 如果更新邮箱，检查邮箱是否已被其他用户使用
-        if (request.getEmail() != null && !request.getEmail().equals(existingUser.getEmail())) {
-            if (userService.existsByEmail(request.getEmail())) {
-                throw new BusinessException(ResultCode.EMAIL_ALREADY_EXISTS);
-            }
+        if (request.getEmail() != null && !request.getEmail().equals(existingUser.getEmail())
+                && userService.existsByEmail(request.getEmail())) {
+            throw new BusinessException(ResultCode.EMAIL_ALREADY_EXISTS);
         }
         
         // 构建更新实体
-        User updateUser = new User();
+        final User updateUser = new User();
         updateUser.setEmail(request.getEmail());
         updateUser.setPhone(request.getPhone());
         updateUser.setRealName(request.getRealName());
@@ -199,8 +275,8 @@ public class UserController {
         userService.update(id, updateUser);
         
         // 获取更新后的用户信息
-        User updatedUser = userService.getById(id);
-        UserResponse response = convertToUserResponse(updatedUser);
+        final User updatedUser = userService.getById(id);
+        final UserResponse response = convertToUserResponse(updatedUser);
         
         log.info("用户信息更新成功, id={}", id);
         return Result.success(response);
@@ -212,17 +288,17 @@ public class UserController {
      * @param id 用户ID
      * @return 操作结果
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     @Operation(summary = "删除用户", description = "逻辑删除用户（不是物理删除）")
     @PreAuthorize("hasAuthority('user:delete')")
     public Result<Void> deleteUser(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id) {
+            @PathVariable final Long id) {
         
         log.info("删除用户, id={}", id);
         
         // 检查是否尝试删除自己
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
         
         if (currentUserId.equals(id)) {
@@ -245,7 +321,7 @@ public class UserController {
     @DeleteMapping("/batch")
     @Operation(summary = "批量删除用户", description = "批量逻辑删除用户")
     @PreAuthorize("hasAuthority('user:delete')")
-    public Result<Integer> batchDeleteUsers(@RequestBody List<Long> ids) {
+    public Result<Integer> batchDeleteUsers(@RequestBody final List<Long> ids) {
         log.info("批量删除用户, ids={}", ids);
         
         if (ids == null || ids.isEmpty()) {
@@ -253,7 +329,7 @@ public class UserController {
         }
         
         // 检查是否尝试删除自己
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
         
         if (ids.contains(currentUserId)) {
@@ -261,7 +337,7 @@ public class UserController {
         }
         
         // 批量删除用户
-        int deletedCount = userService.batchDelete(ids);
+        final int deletedCount = userService.batchDelete(ids);
         
         log.info("批量删除用户成功, count={}", deletedCount);
         return Result.success(deletedCount);
@@ -279,21 +355,21 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:update')")
     public Result<Void> updateUserStatus(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
-            @Valid @RequestBody UserUpdateStatusRequest request) {
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserUpdateStatusRequest request) {
         
         log.info("更新用户状态, id={}, status={}", id, request.getStatus());
         
         // 检查是否尝试禁用自己
-        Long currentUserId = SecurityUtils.getCurrentUserId()
+        final Long currentUserId = SecurityUtils.getCurrentUserId()
                 .orElseThrow(() -> new BusinessException(ResultCode.UNAUTHORIZED));
         
-        if (currentUserId.equals(id) && request.getStatus() != 1) {
+        if (currentUserId.equals(id) && request.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException(ResultCode.CANNOT_DISABLE_SELF);
         }
-        
+
         // 更新用户状态
-        userService.updateStatus(id, request.getStatus());
+        userService.updateStatus(id, request.getStatus() != null ? request.getStatus().getCode() : null);
         
         log.info("用户状态更新成功, id={}", id);
         return Result.success();
@@ -311,8 +387,8 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:reset-password')")
     public Result<Void> updateUserPassword(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
-            @Valid @RequestBody UserUpdatePasswordRequest request) {
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserUpdatePasswordRequest request) {
         
         log.info("修改用户密码, id={}", id);
         
@@ -321,6 +397,17 @@ public class UserController {
         
         log.info("用户密码修改成功, id={}", id);
         return Result.success();
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @Operation(summary = "重置用户密码（兼容别名）", description = "兼容旧前端调用，重置为临时密码")
+    @PreAuthorize("hasAuthority('user:reset-password')")
+    public Result<String> resetUserPasswordAlias(
+            @Parameter(description = "用户ID", example = "1")
+            @PathVariable final Long id) {
+        log.info("重置用户密码（兼容别名）, id={}", id);
+        final String newPassword = userService.resetPasswordToRandom(id);
+        return Result.success(newPassword);
     }
 
     /**
@@ -335,8 +422,8 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:assign-role')")
     public Result<Void> assignRoles(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
-            @Valid @RequestBody UserAssignRoleRequest request) {
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserAssignRoleRequest request) {
         
         log.info("为用户分配角色, id={}, roleIds={}", id, request.getRoleIds());
         
@@ -359,9 +446,9 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:assign-role')")
     public Result<Void> addRole(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
+            @PathVariable final Long id,
             @Parameter(description = "角色ID", example = "1")
-            @PathVariable Long roleId) {
+            @PathVariable final Long roleId) {
         
         log.info("为用户添加角色, id={}, roleId={}", id, roleId);
         
@@ -384,9 +471,9 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:assign-role')")
     public Result<Void> removeRole(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id,
+            @PathVariable final Long id,
             @Parameter(description = "角色ID", example = "1")
-            @PathVariable Long roleId) {
+            @PathVariable final Long roleId) {
         
         log.info("移除用户角色, id={}, roleId={}", id, roleId);
         
@@ -408,15 +495,15 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:view')")
     public Result<List<RoleResponse>> getUserRoles(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id) {
+            @PathVariable final Long id) {
         
         log.info("获取用户角色, id={}", id);
         
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(id);
+        final List<Role> roles = userService.getUserRoles(id);
         
         // 转换为响应DTO
-        List<RoleResponse> roleResponses = roles.stream()
+        final List<RoleResponse> roleResponses = roles.stream()
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
         
@@ -434,15 +521,15 @@ public class UserController {
     @PreAuthorize("hasAuthority('user:view')")
     public Result<List<String>> getUserPermissions(
             @Parameter(description = "用户ID", example = "1")
-            @PathVariable Long id) {
+            @PathVariable final Long id) {
         
         log.info("获取用户权限, id={}", id);
         
         // 获取用户权限
-        List<Permission> permissions = userService.getUserPermissions(id);
+        final List<Permission> permissions = userService.getUserPermissions(id);
         
         // 提取权限编码
-        List<String> permissionCodes = permissions.stream()
+        final List<String> permissionCodes = permissions.stream()
                 .map(Permission::getPermissionCode)
                 .collect(Collectors.toList());
         
@@ -455,10 +542,10 @@ public class UserController {
      * @param user 用户实体
      * @return 用户响应DTO
      */
-    private UserResponse convertToUserResponse(User user) {
+    private UserResponse convertToUserResponse(final User user) {
         // 获取用户角色
-        List<Role> roles = userService.getUserRoles(user.getId());
-        List<RoleResponse> roleResponses = roles.stream()
+        final List<Role> roles = userService.getUserRoles(user.getId());
+        final List<RoleResponse> roleResponses = roles.stream()
                 .map(this::convertToRoleResponse)
                 .collect(Collectors.toList());
 
@@ -468,7 +555,7 @@ public class UserController {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .avatar(user.getAvatar())
-                .status(user.getStatus())
+                .status(UserStatus.getByCode(user.getStatus()))
                 .realName(user.getRealName())
                 .organizationId(user.getOrganizationId())
                 .departmentId(user.getDepartmentId())
@@ -487,7 +574,7 @@ public class UserController {
      * @param role 角色实体
      * @return 角色响应DTO
      */
-    private RoleResponse convertToRoleResponse(Role role) {
+    private RoleResponse convertToRoleResponse(final Role role) {
         return RoleResponse.builder()
                 .id(role.getId())
                 .roleName(role.getRoleName())

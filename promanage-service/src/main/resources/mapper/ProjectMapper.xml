@@ -5,7 +5,7 @@
     <!-- 搜索项目（用于搜索服务） -->
     <select id="searchProjects" resultType="com.promanage.service.dto.SearchResultDTO">
         SELECT p.id, p.name as title, p.description, p.owner_id as creatorId,
-               p.create_time as createTime, p.update_time as updateTime,
+               p.created_at as createTime, p.updated_at as updateTime,
                u.username as creatorName
         FROM tb_project p
         LEFT JOIN tb_user u ON p.owner_id = u.id
@@ -13,7 +13,8 @@
         <if test="keyword != null and keyword != ''">
             AND (p.name LIKE CONCAT('%', #{keyword}, '%') OR p.description LIKE CONCAT('%', #{keyword}, '%') OR p.code LIKE CONCAT('%', #{keyword}, '%'))
         </if>
-        ORDER BY p.create_time DESC
+        AND p.organization_id = #{organizationId}
+        ORDER BY p.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
@@ -24,14 +25,17 @@
         <if test="keyword != null and keyword != ''">
             AND (p.name LIKE CONCAT('%', #{keyword}, '%') OR p.description LIKE CONCAT('%', #{keyword}, '%') OR p.code LIKE CONCAT('%', #{keyword}, '%'))
         </if>
+        AND organization_id = #{organizationId}
     </select>
 
     <!-- 根据关键词获取不重复的项目名称（用于搜索建议） -->
     <select id="getDistinctNamesByKeyword" resultType="string">
         SELECT DISTINCT name FROM tb_project
         WHERE deleted = false AND name LIKE CONCAT('%', #{keyword}, '%')
-        ORDER BY create_time DESC
+              AND organization_id = #{organizationId}
+        ORDER BY created_at DESC
         LIMIT 10
     </select>
+
 
 </mapper>

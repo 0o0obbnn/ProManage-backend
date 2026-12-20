@@ -25,8 +25,8 @@ public class ProjectActivityServiceImpl extends ServiceImpl<ProjectActivityMappe
     private final ProjectActivityMapper projectActivityMapper;
 
     @Override
-    public void recordActivity(Long projectId, Long userId, String activityType, String content) {
-        ProjectActivity activity = new ProjectActivity();
+    public void recordActivity(final Long projectId, final Long userId, final String activityType, final String content) {
+        final ProjectActivity activity = new ProjectActivity();
         activity.setProjectId(projectId);
         activity.setUserId(userId);
         activity.setActivityType(activityType);
@@ -36,12 +36,12 @@ public class ProjectActivityServiceImpl extends ServiceImpl<ProjectActivityMappe
 
     @Override
     @Transactional(readOnly = true)
-    public PageResult<ProjectActivity> getProjectActivities(Long projectId, Integer page, Integer pageSize) {
-        Page<ProjectActivity> pageRequest = new Page<>(page, pageSize);
-        LambdaQueryWrapper<ProjectActivity> queryWrapper = new LambdaQueryWrapper<>();
+    public PageResult<ProjectActivity> getProjectActivities(final Long projectId, final Integer page, final Integer pageSize) {
+        final Page<ProjectActivity> pageRequest = new Page<>(page, pageSize);
+        final LambdaQueryWrapper<ProjectActivity> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(ProjectActivity::getProjectId, projectId)
                 .orderByDesc(ProjectActivity::getCreateTime);
-        Page<ProjectActivity> pageResult = projectActivityMapper.selectPage(pageRequest, queryWrapper);
+        final Page<ProjectActivity> pageResult = projectActivityMapper.selectPage(pageRequest, queryWrapper);
         return PageResult.of(pageResult.getRecords(), pageResult.getTotal(), (int)pageResult.getCurrent(), (int)pageResult.getSize());
     }
 }

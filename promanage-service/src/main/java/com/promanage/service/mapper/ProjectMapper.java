@@ -121,47 +121,26 @@ public interface ProjectMapper extends BaseMapper<Project> {
     /**
      * 搜索项目（用于搜索服务）
      *
-     * @param params 搜索参数
-     * @return 项目列表
-     */
-    List<Project> searchProjects(@Param("params") java.util.Map<String, Object> params);
-
-    /**
-     * 统计搜索项目数量
-     *
-     * @param params 搜索参数
-     * @return 项目数量
-     */
-    long countSearchProjects(@Param("params") java.util.Map<String, Object> params);
-
-    /**
-     * 根据关键词获取不重复的项目名称
-     *
-     * @param keyword 关键词
-     * @param limit 限制数量
-     * @return 项目名称列表
-     */
-    List<String> getDistinctNamesByKeyword(@Param("keyword") String keyword, @Param("limit") Integer limit);
-
-    /**
-     * 搜索项目（用于搜索服务）
-     *
      * @param keyword 关键词
      * @param offset 偏移量
      * @param limit 限制数量
+     * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
      * @return 项目搜索结果列表
      */
-    List<SearchResultDTO> searchProjects(@Param("keyword") String keyword, 
-                                        @Param("offset") Integer offset, 
-                                        @Param("limit") Integer limit);
+    List<SearchResultDTO> searchProjects(@Param("keyword") String keyword,
+                                        @Param("offset") Integer offset,
+                                        @Param("limit") Integer limit,
+                                        @Param("organizationId") Long organizationId);
 
     /**
      * 统计搜索项目数量
      *
      * @param keyword 关键词
+     * @param organizationId 组织ID（SP-2 S1 租户隔离必传）
      * @return 项目数量
      */
-    Long countSearchProjects(@Param("keyword") String keyword);
+    Long countSearchProjects(@Param("keyword") String keyword,
+                             @Param("organizationId") Long organizationId);
 
     /**
      * 根据关键词获取不重复的项目名称（用于搜索建议）
@@ -169,5 +148,5 @@ public interface ProjectMapper extends BaseMapper<Project> {
      * @param keyword 关键词
      * @return 项目名称列表
      */
-    List<String> getDistinctNamesByKeyword(@Param("keyword") String keyword);
+    List<String> getDistinctNamesByKeyword(@Param("keyword") String keyword, @Param("organizationId") Long organizationId);
 }

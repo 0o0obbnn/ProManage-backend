@@ -1,10 +1,12 @@
 package com.promanage.service.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.promanage.service.dto.response.NotificationDigestDispatchCandidate;
 import com.promanage.service.entity.Notification;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -56,5 +58,22 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     /**
      * 根据相关数据查找通知
      */
-    List<Notification> findByRelatedData(@Param("relatedId") Long relatedId, @Param("relatedType") String relatedType);
+    List<Notification> findByRelatedData(@Param("relatedId") Long relatedId, @Param("relatedType") String relatedType, @Param("userId") Long userId);
+
+    /**
+     * 查询已达到摘要窗口、可分发的通知分组。
+     */
+    List<NotificationDigestDispatchCandidate> findDispatchableDigestCandidates();
+
+    /**
+     * 将某个用户某类通知在指定截止时间前标记为“摘要已分发”。
+     */
+    int markDigestDispatched(@Param("userId") Long userId,
+                             @Param("eventType") String eventType,
+                             @Param("cutoffTime") LocalDateTime cutoffTime);
+
+    /**
+     * 查询用户当前待摘要分发的通知总数。
+     */
+    long countPendingDigestByUserId(@Param("userId") Long userId);
 }

@@ -1,5 +1,6 @@
 package com.promanage.api.dto.request;
 
+import com.promanage.common.enums.ProjectStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -29,11 +30,11 @@ public class ProjectQueryRequest {
     /**
      * 项目状态
      * <p>
-     * 可选项，0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消
+     * 可选项，PLANNING/ACTIVE/COMPLETED/ARCHIVED/SUSPENDED
      * </p>
      */
-    @Schema(description = "项目状态：0-未开始，1-进行中，2-已完成，3-已暂停，4-已取消", example = "1")
-    private Integer status;
+    @Schema(description = "项目状态 (PLANNING/ACTIVE/COMPLETED/ARCHIVED/SUSPENDED)", example = "ACTIVE")
+    private ProjectStatus status;
 
     /**
      * 项目负责人ID

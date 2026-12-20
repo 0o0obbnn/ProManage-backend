@@ -19,46 +19,46 @@ public class WebSocketMessageService implements IWebSocketMessageService {
     private final WebSocketSessionManager sessionManager;
 
     @Override
-    public boolean sendNotificationToUser(Long userId, String title, String content) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
+    public boolean sendNotificationToUser(final Long userId, final String title, final String content) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
         return sessionManager.sendMessageToUser(userId, message);
     }
 
     @Override
-    public boolean sendNotificationToUser(Long userId, String title, String content, Long relatedId, String relatedType) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
+    public boolean sendNotificationToUser(final Long userId, final String title, final String content, final Long relatedId, final String relatedType) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
         return sessionManager.sendMessageToUser(userId, message);
     }
 
     @Override
-    public void sendNotificationToUsers(Collection<Long> userIds, String title, String content) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
+    public void sendNotificationToUsers(final Collection<Long> userIds, final String title, final String content) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
         sessionManager.sendMessageToUsers(userIds, message);
     }
 
     @Override
-    public void sendNotificationToUsers(Collection<Long> userIds, String title, String content, Long relatedId, String relatedType) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
+    public void sendNotificationToUsers(final Collection<Long> userIds, final String title, final String content, final Long relatedId, final String relatedType) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
         sessionManager.sendMessageToUsers(userIds, message);
     }
 
     @Override
-    public void broadcastNotification(String title, String content) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
+    public void broadcastNotification(final String title, final String content) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, null, null);
         sessionManager.broadcastMessage(message);
     }
 
     @Override
-    public void broadcastNotification(String title, String content, Long relatedId, String relatedType) {
-        WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
+    public void broadcastNotification(final String title, final String content, final Long relatedId, final String relatedType) {
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, relatedId, relatedType);
         sessionManager.broadcastMessage(message);
     }
 
     @Override
-    public void sendProjectNotification(Long projectId, String title, String content) {
+    public void sendProjectNotification(final Long projectId, final String title, final String content) {
         // 这里需要根据项目ID获取项目成员列表
         // 暂时简化实现
-        WebSocketMessage message = WebSocketMessage.notification(title, content, projectId, "project");
+        final WebSocketMessage message = WebSocketMessage.notification(title, content, projectId, "project");
         sessionManager.broadcastMessage(message);
         log.info("发送项目通知: 项目ID={}, 标题={}", projectId, title);
     }

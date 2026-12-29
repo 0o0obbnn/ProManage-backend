@@ -56,7 +56,7 @@
         "total": 322121494528,
         "free": 220104986624,
         "threshold": 10485760,
-        "path": "G:\\nifa\\ProManage\\backend\\promanage-api\\.",
+        "path": "<local-path>\\ProManage\\backend\\promanage-api\\.",
         "exists": true
       }
     },

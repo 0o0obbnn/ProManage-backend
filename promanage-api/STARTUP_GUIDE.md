@@ -60,7 +60,7 @@ mvn spring-boot:run
 
 ```bash
 # 1. 编译整个项目
-cd G:\nifa\ProManage\backend
+cd <local-path>\ProManage\backend
 mvn clean install -DskipTests
 
 # 2. 运行应用
